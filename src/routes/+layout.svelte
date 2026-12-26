@@ -289,7 +289,8 @@
 						<ul
 							class="absolute right-0 mt-2 max-h-[70dvh] w-72 max-w-[80vw] overflow-y-auto rounded-panel border border-line bg-raised p-1.5 text-sm max-sm:-right-24"
 						>
-							{#each notifications as notice (notice.athleteId ? notice.href + notice.athleteId : notice.text)}
+							<!-- Two sessions can share a name and date, and one session can have two notices. -->
+							{#each notifications as notice (`${notice.athleteId} ${notice.href} ${notice.text}`)}
 								<li>
 									<a
 										href={notice.href}

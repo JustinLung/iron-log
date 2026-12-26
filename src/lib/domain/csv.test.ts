@@ -35,6 +35,9 @@ test('writes one row per set, oldest first, with quoting and formulas defused', 
 				weight: 182.5,
 				reps: 3,
 				rpe: null,
+				targetVelocity: 0.45,
+				velocity: 0.42,
+				lastVelocity: 0.35,
 				status: 'done' as const
 			}
 		]
@@ -45,21 +48,21 @@ test('writes one row per set, oldest first, with quoting and formulas defused', 
 	);
 	const [header, empty, set, ...rest] = csv.split('\r\n');
 	assert.equal(rest.length, 0);
-	assert.equal(header.split(',').length, 18);
+	assert.equal(header.split(',').length, 22);
 	assert.equal(
 		empty,
-		`2026-01-05,"Heavy, ""squat"" day",Week 1,completed,,,,,,,,,,,,,"'=HYPERLINK(""x"")",`
+		`2026-01-05,"Heavy, ""squat"" day",Week 1,completed,,,,,,,,,,,,,,,,,"'=HYPERLINK(""x"")",`
 	);
 	assert.equal(
 		set,
-		`2026-02-02,"Heavy, ""squat"" day",Week 1,completed,Squat,1,Top set,3,180,8,3,182.5,,done,"two\nlines",,"'=HYPERLINK(""x"")",`
+		`2026-02-02,"Heavy, ""squat"" day",Week 1,completed,Squat,1,Top set,3,180,8,0.45,3,182.5,,0.42,0.35,17,done,"two\nlines",,"'=HYPERLINK(""x"")",`
 	);
 });
 
 test('defuses formulas that a ";" separator would split into their own cell', () => {
 	const notes = (value: string) =>
 		sessionsCsv([session('2026-01-05', { name: 'Day', notes: value })], () => '')
-			.split(',,,,,,,,,,,,,')[1]
+			.split(',,,,,,,,,,,,,,,,,')[1]
 			.slice(0, -1); // the empty bodyweight column
 
 	assert.equal(notes('x;=1+1;y'), `"x;'=1+1;y"`);

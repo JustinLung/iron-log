@@ -1,3 +1,4 @@
+import { velocityLoss } from './calc.ts';
 import { SET_TYPE_LABEL, type Session } from './types.ts';
 
 const HEADER = [
@@ -11,9 +12,13 @@ const HEADER = [
 	'Target reps',
 	'Target weight (kg)',
 	'Target RPE',
+	'Target velocity (m/s)',
 	'Reps',
 	'Weight (kg)',
 	'RPE',
+	'Best rep velocity (m/s)',
+	'Last rep velocity (m/s)',
+	'Velocity loss (%)',
 	'Set status',
 	'Exercise notes',
 	'Coach notes',
@@ -50,9 +55,13 @@ export function sessionsCsv(sessions: Session[], exerciseName: (id: string) => s
 					set.targetReps,
 					set.targetWeight,
 					set.targetRpe,
+					set.targetVelocity,
 					set.reps,
 					set.weight,
 					set.rpe,
+					set.velocity,
+					set.lastVelocity,
+					velocityLoss(set),
 					set.status,
 					exercise.notes,
 					exercise.coachNotes

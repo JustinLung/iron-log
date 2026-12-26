@@ -54,7 +54,7 @@ async function readAll(table: Table, athleteIds: string[]) {
 
 /** A coach gets their accepted athletes, an athlete their own log. */
 export async function readAthletes(account: Account): Promise<Workspace['athletes']> {
-	const query = client().from('athletes').select('id, profile_id, profile, settings, training_max');
+	const query = client().from('athletes').select('*');
 	const { data, error } = await query;
 	if (error) throw error;
 	const rows = (data as (AthleteRow & { profile_id: string })[]).filter(

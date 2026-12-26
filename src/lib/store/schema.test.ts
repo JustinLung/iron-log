@@ -27,8 +27,10 @@ const [COACH, ANNA, BO] = ['c', 'a', 'b'].map((c) => `${c.repeat(8)}-0000-0000-0
 test('row level security keeps the coach and athlete rules', async () => {
 	const db = new PGlite();
 	await db.exec(SUPABASE);
-	const migration = new URL('../../../supabase/migrations/0001_init.sql', import.meta.url);
-	await db.exec(readFileSync(migration, 'utf8'));
+	for (const file of ['0001_init.sql', '0002_velocity_tracking.sql']) {
+		const migration = new URL(`../../../supabase/migrations/${file}`, import.meta.url);
+		await db.exec(readFileSync(migration, 'utf8'));
+	}
 	for (const [id, email] of [
 		[COACH, 'coach@x.test'],
 		[ANNA, 'anna@x.test'],
@@ -46,8 +48,11 @@ test('row level security keeps the coach and athlete rules', async () => {
 	const refused = (sql: string) => assert.rejects(db.query(sql), /row-level|permission|only|coach/);
 
 	await as(ANNA);
-	await db.query(`insert into athletes (profile, training_max) values ('{}', '{"squat": 300}')`);
-	const [anna] = await rows('select id, training_max from athletes');
+	await db.query(
+		`insert into athletes (profile, training_max, velocity_tracking) values ('{}', '{"squat": 300}', true)`
+	);
+	const [anna] = await rows('select id, training_max, velocity_tracking from athletes');
+	assert.equal(anna.velocity_tracking as unknown as boolean, false);
 	assert.equal((anna.training_max as unknown as { squat: number }).squat, 0);
 	const item = (table: string, id: string, data = {}) =>
 		`insert into ${table} (athlete_id, id, data) values ('${anna.id}', '${id}', '${JSON.stringify({ id, ...data })}')`;
@@ -56,6 +61,7 @@ test('row level security keeps the coach and athlete rules', async () => {
 	await db.query(item('custom_exercises', 'mine'));
 	await refused(item('programs', 'p1'));
 	await refused(`update athletes set training_max = '{"squat": 200}'`);
+	await refused(`update athletes set velocity_tracking = true`);
 	await refused(`update profiles set is_coach = true`);
 	await db.query(`insert into storage.objects values ('training-videos', '${anna.id}/v1')`);
 
@@ -72,6 +78,7 @@ test('row level security keeps the coach and athlete rules', async () => {
 	assert.equal((await rows('select * from storage.objects')).length, 1);
 	await db.query(item('programs', 'p1', { days: [{ exerciseId: 'mine' }] }));
 	await db.query(`update athletes set training_max = '{"squat": 200}'`);
+	await db.query(`update athletes set velocity_tracking = true`);
 	await refused(`update athletes set profile = '{"name": "x"}'`);
 	await refused(item('sessions', 's2'));
 	assert.equal(await changed(`delete from sessions`), 0);

@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bodyweightTrend, deloadWeeks, dots, e1rm, wilks, roundTo } from './calc.ts';
+import {
+	velocityLoss,
+	velocityNotes,
+	bodyweightTrend,
+	deloadWeeks,
+	dots,
+	e1rm,
+	wilks,
+	roundTo
+} from './calc.ts';
 import type { Session } from './types.ts';
 import { createSeed } from '../data/seed.ts';
 import { exerciseLibrary } from '../data/exercises.ts';
@@ -56,4 +65,17 @@ test('body weight compares the latest check-in with one at least four weeks olde
 		previous: { date: '2026-11-22', value: 82 }
 	});
 	assert.deepEqual(bodyweightTrend([], '2026-12-26'), { latest: undefined, previous: undefined });
+});
+
+test('velocity loss and target notes come from the entered velocities', () => {
+	assert.equal(velocityLoss({ velocity: 0.6, lastVelocity: 0.48 }), 20);
+	assert.equal(velocityLoss({ velocity: 0.6 }), null);
+	assert.equal(velocityLoss({ velocity: 0.4, lastVelocity: 0.5 }), null);
+	assert.deepEqual(velocityNotes({ velocity: 0.5, targetVelocity: 0.45 }), [
+		'0.05 m/s faster than target'
+	]);
+	assert.deepEqual(velocityNotes({ velocity: 0.43, targetVelocity: 0.45 }), []);
+	assert.deepEqual(velocityNotes({ velocity: 0.4, lastVelocity: 0.5 }), [
+		'Last rep is faster than the best rep'
+	]);
 });

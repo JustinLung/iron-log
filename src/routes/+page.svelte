@@ -66,8 +66,10 @@
 	]);
 
 	// The profile weight stands in until there is a check-in.
-	const weight = $derived(bodyweightTrend(store.db.sessions, today()));
-	const weightNow = $derived(weight.latest?.value ?? store.db.athlete.bodyweight);
+	const { latest: weighIn, previous: earlierWeighIn } = $derived(
+		bodyweightTrend(store.db.sessions, today())
+	);
+	const weightNow = $derived(weighIn?.value ?? store.db.athlete.bodyweight);
 
 	const recent = $derived(completedSessions(store.db.sessions).slice(-5).reverse());
 	const upcoming = $derived(store.upcoming(4));
@@ -147,11 +149,11 @@
 			{weightNow}<span class="ml-1 text-base text-soft">kg</span>
 		</p>
 		<p class="text-[0.8125rem] text-soft">
-			{#if weight.latest && weight.previous}
-				{const diff = $derived(round1(weight.latest!.value - weight.previous!.value))}
-				{diff > 0 ? '+' : ''}{diff} kg since {formatDate(weight.previous.date)}
-			{:else if weight.latest}
-				Checked in {formatDate(weight.latest.date)}
+			{#if weighIn && earlierWeighIn}
+				{const diff = $derived(round1(weighIn.value - earlierWeighIn.value))}
+				{diff > 0 ? '+' : ''}{diff} kg since {formatDate(earlierWeighIn.date)}
+			{:else if weighIn}
+				Checked in {formatDate(weighIn.date)}
 			{:else}
 				From profile, no check-ins yet
 			{/if}

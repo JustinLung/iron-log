@@ -119,8 +119,12 @@ Videos over 50 MB need a paid plan. On one, raise the global file size limit in 
 
 ## Hosting
 
-The app builds for Vercel. Link the folder, add `PUBLIC_SUPABASE_URL` and
-`PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the project's environment, and deploy:
+The app builds for Vercel. The project is connected to the GitHub repository, so **pushing to
+`main` deploys to production automatically**. The deployment does not wait for CI, so run the checks
+under "Before finishing a change" in [`spec/rules.md`](spec/rules.md) before pushing.
+
+To set up a new Vercel project, link the folder, add `PUBLIC_SUPABASE_URL` and
+`PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the project's environment, and deploy by hand:
 
 ```bash
 vercel link
@@ -131,6 +135,8 @@ vercel deploy --prod
 
 Then set the new address as the Site URL in Supabase, as in step 5 above. A public address lets
 anyone create an athlete account; turn sign-ups off in the Auth settings if that is not wanted.
+
+For a new project to deploy on push as well, connect it to the repository with `vercel git connect`.
 
 ## Removing a deleted account's videos
 

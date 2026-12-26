@@ -28,3 +28,10 @@ export const formatFullDate = (iso: string) =>
 
 export const formatClock = (seconds: number) =>
 	`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+/** For the local time of day. The small hours still count as evening. */
+export function greeting(now = new Date()): string {
+	const hour = now.getHours();
+	if (hour < 5 || hour >= 18) return 'Good evening';
+	return hour < 12 ? 'Good morning' : 'Good afternoon';
+}

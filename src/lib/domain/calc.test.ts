@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deloadWeeks, dots, e1rm, wilks, roundTo } from './calc.ts';
+import { bodyweightTrend, deloadWeeks, dots, e1rm, wilks, roundTo } from './calc.ts';
+import type { Session } from './types.ts';
 import { createSeed } from '../data/seed.ts';
 import { exerciseLibrary } from '../data/exercises.ts';
 import { searchExercises } from './search.ts';
@@ -38,4 +39,21 @@ test('exercise search needs every word, in any order', () => {
 		found.map((e) => e.id),
 		['pause-squat']
 	);
+});
+
+test('body weight compares the latest check-in with one at least four weeks older', () => {
+	const at = (date: string, bodyweight?: number) => ({ date, bodyweight }) as Session;
+	const sessions = [
+		at('2026-12-20', 83),
+		at('2026-11-02', 81),
+		at('2026-11-22', 82),
+		at('2026-12-01', 90),
+		at('2026-12-24'),
+		at('2027-01-02', 99)
+	];
+	assert.deepEqual(bodyweightTrend(sessions, '2026-12-26'), {
+		latest: { date: '2026-12-20', value: 83 },
+		previous: { date: '2026-11-22', value: 82 }
+	});
+	assert.deepEqual(bodyweightTrend([], '2026-12-26'), { latest: undefined, previous: undefined });
 });

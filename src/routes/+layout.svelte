@@ -38,11 +38,13 @@
 		collapsed = localStorage.getItem('ironlog:sidebar') === 'collapsed';
 		store.load();
 	});
-	afterNavigate(({ from, to }) => {
+	afterNavigate(({ from, to, type }) => {
 		drawer = false;
 		notices = false;
 		// Tabs and filters only change the query, which is no reason to read everything again.
-		if (from?.url.pathname !== to?.url.pathname) void store.refresh();
+		// The first load ('enter') has no page to come from: `from.url` is null despite its type.
+		// Reading it would throw, which stops SvelteKit from starting its router.
+		if (type !== 'enter' && from?.url.pathname !== to?.url.pathname) void store.refresh();
 	});
 
 	// Deep-reads the whole log, so any change anywhere is written back.

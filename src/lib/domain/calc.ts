@@ -289,3 +289,15 @@ export function wilks(total: number, bodyweight: number, sex: Athlete['sex']): n
 	];
 	return round1((total * 500) / poly(bodyweight, sex === 'male' ? male : female));
 }
+
+/**
+ * The newest check-in weight up to `asOf`, and the newest one at least four weeks older than it.
+ */
+export function bodyweightTrend(sessions: Session[], asOf: string) {
+	const entries = sessions
+		.flatMap((s) => (s.bodyweight && s.date <= asOf ? [{ date: s.date, value: s.bodyweight }] : []))
+		.toSorted((a, b) => a.date.localeCompare(b.date));
+	const latest = entries.at(-1);
+	const cutoff = latest && addDays(latest.date, -28);
+	return { latest, previous: cutoff ? entries.findLast((e) => e.date <= cutoff) : undefined };
+}

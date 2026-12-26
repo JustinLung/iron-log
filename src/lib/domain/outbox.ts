@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { changeKey, COLUMNS, TABLES, type Change } from './sync.ts';
 import {
 	athleteSchema,
+	commentSchema,
 	competitionSchema,
 	exerciseDefSchema,
 	programSchema,
@@ -80,6 +81,7 @@ export const schemas = {
 	records: recordSchema,
 	competitions: competitionSchema,
 	custom_exercises: exerciseDefSchema,
+	comments: commentSchema,
 	profile: athleteSchema.omit({ trainingMax: true }),
 	settings: settingsSchema,
 	training_max: athleteSchema.shape.trainingMax,
@@ -133,6 +135,8 @@ export function applyChanges(athletes: { id: string; log: Db }[], list: Iterable
 
 /**
  * Whether the database answered that it will not take a change, as opposed to not being reached.
- * Postgres: bad data (22), broken constraint (23) or not permitted (42501).
+ * Postgres: bad data (22), broken constraint (23), not permitted (42501) or a table that a
+ * migration has not made yet (42P01, PGRST205).
  */
-export const isRefusal = (code: string | undefined) => /^(22|23|42501)/.test(code ?? '');
+export const isRefusal = (code: string | undefined) =>
+	/^(22|23|42501|42P01|PGRST205)/.test(code ?? '');

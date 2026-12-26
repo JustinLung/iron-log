@@ -1,6 +1,7 @@
 import { clearVideos } from './videos';
 import {
 	createOwnAthlete,
+	has,
 	readAccount,
 	readAthletes,
 	readCurrent,
@@ -22,7 +23,8 @@ import {
 	type Outbox
 } from '$lib/domain/outbox';
 import { parseCache, serializeCache } from '$lib/domain/cache';
-import { sendAll, type Conflict } from '$lib/domain/send';
+import { combine, sendAll, type Conflict, type Sent } from '$lib/domain/send';
+import { syncSeen } from '$lib/seen.svelte';
 import { readCopy, removeCopy, writeCopy } from './offline';
 import { today, weekStart, addDays } from '$lib/domain/date';
 import {
@@ -33,7 +35,15 @@ import {
 	type Change,
 	type Snapshot
 } from '$lib/domain/sync';
-import type { Athlete, Day, Db, ExerciseDef, Program, Session } from '$lib/domain/types';
+import {
+	commentSchema,
+	type Athlete,
+	type Day,
+	type Db,
+	type ExerciseDef,
+	type Program,
+	type Session
+} from '$lib/domain/types';
 import { emptyLog, parseWorkspace, type Role, type Workspace } from '$lib/domain/workspace';
 
 const KEY = 'ironlog:db';
@@ -65,6 +75,8 @@ class Store {
 	uploading = $state(0);
 	/** True while showing the copy on this device because the database cannot be reached. */
 	offline = $state(false);
+	/** False when the database has not had migration 0003, so there is nowhere to put comments. */
+	canComment = $state(true);
 	/** Athletes left out of the last read because their saved profile is invalid. */
 	unreadable = $state.raw<string[]>([]);
 	/** Changes the database will not take. They stay queued until discarded. */
@@ -150,6 +162,7 @@ class Store {
 			}
 			const sent = this.sent;
 			const { athletes, unreadable } = await readAthletes(account);
+			this.canComment = has.comments;
 			// The copy is already on screen: like `refresh`, this gives way to whatever is being done.
 			if (this.ready && this.offline && (sent !== this.sent || this.busy())) return;
 			this.unreadable = unreadable;
@@ -168,6 +181,7 @@ class Store {
 			this.offline = false;
 			this.adopt(account.role, chosen, athletes);
 			this.gate = 'open';
+			void this.syncSeen();
 		} catch (error) {
 			// A code means the database answered; without one it was not reached.
 			if (!(error as { code?: string }).code) {
@@ -256,6 +270,7 @@ class Store {
 			const sent = this.sent;
 			const { athletes, unreadable } = await readAthletes(this.account);
 			if (sent !== this.sent || this.busy()) return;
+			void this.syncSeen();
 			this.offline = false;
 			this.unreadable = unreadable;
 			// Losing the last athlete changes which screen is shown.
@@ -269,6 +284,10 @@ class Store {
 		} finally {
 			this.refreshing = false;
 		}
+	}
+
+	private syncSeen() {
+		return syncSeen(new Set(this.workspace.athletes.map((a) => a.id)));
 	}
 
 	async createProfile(athlete: Athlete) {
@@ -343,13 +362,7 @@ class Store {
 				{ read: readCurrent, send },
 				this.attempted
 			);
-			for (const change of sent) {
-				this.sent++;
-				const key = changeKey(change);
-				this.bases.delete(key);
-				if (change.removed) this.saved.delete(key);
-				else this.saved.set(key, change);
-			}
+			for (const done of sent) this.settle(done);
 			this.conflicts = conflicts;
 			this.persist();
 			if (this.sent !== before) {
@@ -359,6 +372,31 @@ class Store {
 			await this.report(refused, waiting);
 		})().finally(() => (this.sending = undefined));
 		return this.sending;
+	}
+
+	/** Takes note that a change reached the database, with anything it was merged with. */
+	private settle({ change, written }: Sent) {
+		this.sent++;
+		const key = changeKey(change);
+		this.bases.delete(key);
+		if (written.removed) return void this.saved.delete(key);
+		this.saved.set(key, written);
+		if (written.value === change.value) return;
+		// The other side's edit came in with ours, so show it. Anything typed here while the
+		// request was away is folded in on top and goes in the next round.
+		const now = snapshot(this.workspace.athletes).get(key);
+		if (!now) return;
+		const value =
+			now.value === change.value
+				? written.value
+				: combine({ ...change, value: now.value, base: change.value }, written.value)?.value;
+		if (!value) return;
+		applyChanges(this.workspace.athletes, [{ ...written, value }]);
+		// Read back, so that a difference in key order does not look like another edit.
+		if (now.value === change.value) {
+			const applied = snapshot(this.workspace.athletes).get(key);
+			if (applied) this.saved.set(key, applied);
+		}
 	}
 
 	private async report(refused: Change[], waiting: boolean) {
@@ -396,26 +434,44 @@ class Store {
 		this.conflicts = this.conflicts.filter((c) => changeKey(c.change) !== key);
 	}
 
-	/** Sends this device's version after all, over the one found in the database. */
-	keepMine({ change, theirs }: Conflict) {
+	/**
+	 * Settles a conflict. What only one side changed is kept either way; `prefer` decides the rest.
+	 * A removal on either side cannot be combined, so then one version replaces the other.
+	 */
+	private resolve({ change, theirs }: Conflict, prefer: 'mine' | 'theirs') {
 		const key = changeKey(change);
-		this.bases.set(key, theirs);
-		this.dismiss(key);
+		const mine = snapshot(this.workspace.athletes).get(key);
+		const combined = combine(
+			{ ...change, value: mine?.value ?? change.value, removed: !mine },
+			theirs,
+			prefer
+		);
+		// What the database holds, as this tab would write it, becomes the version built on.
+		const version = { ...change, value: theirs ?? change.value, removed: theirs === null };
+		if (theirs !== null || prefer === 'theirs') applyChanges(this.workspace.athletes, [version]);
+		const now = snapshot(this.workspace.athletes).get(key);
+		if (theirs !== null && now) this.saved.set(key, now);
+		else this.saved.delete(key);
+		this.bases.delete(key);
+		if (combined) {
+			applyChanges(this.workspace.athletes, [{ ...change, value: combined.value, removed: false }]);
+		} else if (prefer === 'mine') {
+			const original = mine ? { ...mine, removed: false } : { ...change, removed: true };
+			applyChanges(this.workspace.athletes, [original]);
+			// Our removal of something they changed still has to be sent over their version.
+			if (!mine && theirs !== null) this.bases.set(key, theirs);
+		}
+		this.conflicts = this.conflicts.filter((c) => changeKey(c.change) !== key);
+		this.keepCache();
 		this.save();
 	}
 
-	/** Drops this device's change for the version found in the database. */
-	useTheirs({ change, theirs }: Conflict) {
-		const key = changeKey(change);
-		const version = { ...change, value: theirs ?? change.value, removed: theirs === null };
-		applyChanges(this.workspace.athletes, [version]);
-		const now = snapshot(this.workspace.athletes).get(key);
-		if (now) this.saved.set(key, now);
-		else this.saved.delete(key);
-		this.bases.delete(key);
-		this.dismiss(key);
-		this.keepCache();
-		this.save();
+	keepMine(conflict: Conflict) {
+		this.resolve(conflict, 'mine');
+	}
+
+	useTheirs(conflict: Conflict) {
+		this.resolve(conflict, 'theirs');
 	}
 
 	save(data = JSON.stringify(this.workspace)) {
@@ -474,6 +530,37 @@ class Store {
 		return this.byId.get(id);
 	}
 
+	/** The log the app kept in this browser before it had an account, as stored. */
+	localLog() {
+		try {
+			return localStorage.getItem(KEY);
+		} catch {
+			return null;
+		}
+	}
+
+	/** Removes the files of videos, and what was said about them. */
+	forgetComments(videoIds: string[]) {
+		const gone = new Set(videoIds);
+		if (!this.db.comments.some((c) => gone.has(c.videoId))) return;
+		this.db.comments = this.db.comments.filter((c) => !gone.has(c.videoId));
+	}
+
+	addComment(videoId: string, text: string) {
+		const comment = commentSchema.parse({
+			id: uid(),
+			videoId,
+			author: this.isCoach ? 'coach' : 'athlete',
+			text,
+			createdAt: Date.now()
+		});
+		this.db.comments.push(comment);
+	}
+
+	removeComment(id: string) {
+		this.db.comments = this.db.comments.filter((c) => c.id !== id);
+	}
+
 	findDay(dayId: string) {
 		for (const program of this.db.programs) {
 			for (const block of program.blocks) {
@@ -502,7 +589,7 @@ class Store {
 			startedAt: Date.now(),
 			durationMin: 0,
 			notes: '',
-			exercises: prescribe(found.day, this.exercises, this.db.athlete, this.db.settings.roundTo)
+			exercises: prescribe(found.day, this.exercises, this.db.athlete, this.db.settings)
 		};
 		this.db.sessions.push(session);
 		return session.id;

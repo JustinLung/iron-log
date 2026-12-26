@@ -1,7 +1,8 @@
 import { velocityLoss } from './calc.ts';
-import { SET_TYPE_LABEL, type Session } from './types.ts';
+import { SET_TYPE_LABEL, type Session, type Unit } from './types.ts';
+import { toUnit } from './units.ts';
 
-const HEADER = [
+const header = (unit: Unit) => [
 	'Date',
 	'Session',
 	'Week',
@@ -10,11 +11,11 @@ const HEADER = [
 	'Set',
 	'Set type',
 	'Target reps',
-	'Target weight (kg)',
+	`Target weight (${unit})`,
 	'Target RPE',
 	'Target velocity (m/s)',
 	'Reps',
-	'Weight (kg)',
+	`Weight (${unit})`,
 	'RPE',
 	'Best rep velocity (m/s)',
 	'Last rep velocity (m/s)',
@@ -23,7 +24,7 @@ const HEADER = [
 	'Exercise notes',
 	'Coach notes',
 	'Session notes',
-	'Bodyweight (kg)'
+	`Bodyweight (${unit})`
 ];
 
 type Cell = string | number | null | undefined;
@@ -40,12 +41,18 @@ function cell(value: Cell) {
 }
 
 /** The training log as a spreadsheet: one row per set, oldest session first. */
-export function sessionsCsv(sessions: Session[], exerciseName: (id: string) => string) {
+export function sessionsCsv(
+	sessions: Session[],
+	exerciseName: (id: string) => string,
+	unit: Unit = 'kg'
+) {
+	const HEADER = header(unit);
+	const weight = (kg: number | null | undefined) => (kg == null ? kg : toUnit(kg, unit));
 	const rows: Cell[][] = [HEADER];
 	for (const s of sessions.toSorted((a, b) => a.date.localeCompare(b.date))) {
 		// The session's own columns go around those of the set.
 		const row = (...set: Cell[]) =>
-			rows.push([s.date, s.name, s.week, s.status, ...set, s.notes, s.bodyweight]);
+			rows.push([s.date, s.name, s.week, s.status, ...set, s.notes, weight(s.bodyweight)]);
 		for (const exercise of s.exercises) {
 			for (const [i, set] of exercise.sets.entries()) {
 				row(
@@ -53,11 +60,11 @@ export function sessionsCsv(sessions: Session[], exerciseName: (id: string) => s
 					i + 1,
 					SET_TYPE_LABEL[set.type],
 					set.targetReps,
-					set.targetWeight,
+					weight(set.targetWeight),
 					set.targetRpe,
 					set.targetVelocity,
 					set.reps,
-					set.weight,
+					weight(set.weight),
 					set.rpe,
 					set.velocity,
 					set.lastVelocity,

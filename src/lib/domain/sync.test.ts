@@ -42,7 +42,8 @@ test('a log read back from its rows is the same, and a bad row is left out', () 
 		sessions: [...log.sessions, { id: 'broken' }],
 		records: log.records,
 		competitions: log.competitions,
-		custom_exercises: []
+		custom_exercises: [],
+		comments: []
 	};
 	const { trainingMax, ...profile } = log.athlete;
 	log.velocityTracking = true;
@@ -64,7 +65,8 @@ test('an athlete with an invalid row is named and does not stop the others', () 
 		sessions: [],
 		records: [],
 		competitions: [],
-		custom_exercises: []
+		custom_exercises: [],
+		comments: []
 	});
 	const [{ log }] = athletes();
 	const { trainingMax, ...profile } = log.athlete;

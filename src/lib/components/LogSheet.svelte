@@ -1,4 +1,7 @@
 <script lang="ts">
+	import PlateCalculator from './PlateCalculator.svelte';
+	import { fromUnit, toUnit } from '$lib/domain/units';
+	import { shown as inUnit, unit } from '$lib/units';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import Check from '@lucide/svelte/icons/check';
 	import X from '@lucide/svelte/icons/x';
@@ -24,7 +27,7 @@
 	const session = $derived(store.db.sessions.find((s) => s.dayId === day.id));
 	const logged = $derived(session?.exercises.find((e) => e.id === `log-${exercise.id}`));
 	const planned = $derived(
-		prescribe(day, store.exercises, store.db.athlete, store.db.settings.roundTo).find(
+		prescribe(day, store.exercises, store.db.athlete, store.db.settings).find(
 			(e) => e.id === `log-${exercise.id}`
 		)!
 	);
@@ -92,6 +95,10 @@
 		{#if planned.coachNotes}
 			<p class="text-sm whitespace-pre-line">{planned.coachNotes}</p>
 		{/if}
+		{#if store.exercise(exercise.exerciseId)?.equipment === 'Barbell'}
+			{const next = $derived(shown.sets.find((s) => s.status === 'pending'))}
+			<PlateCalculator {name} target={next?.weight ?? next?.targetWeight ?? null} />
+		{/if}
 		<LastTime
 			exerciseId={exercise.exerciseId}
 			dayId={day.id}
@@ -106,7 +113,7 @@
 			]}
 			aria-hidden="true"
 		>
-			<span>Load, kg</span>
+			<span>Load, {unit()}</span>
 			<span>Reps</span>
 			<span>RPE</span>
 			{#if velocity}<span>Best m/s</span><span>Last m/s</span>{/if}
@@ -122,13 +129,13 @@
 					]}
 				>
 					<NumberInput
-						label="{name} set {i + 1} load in kg"
-						placeholder={set.targetWeight === null ? 'kg' : `${set.targetWeight}`}
+						label="{name} set {i + 1} load in {unit()}"
+						placeholder={set.targetWeight === null ? unit() : `${inUnit(set.targetWeight)}`}
 						error={weightError(set, unweighted)}
-						value={set.weight}
+						value={set.weight === null ? null : inUnit(set.weight)}
 						min={0}
-						max={1000}
-						oncommit={(v) => edit(i, (s) => (s.weight = v))}
+						max={toUnit(1000, unit())}
+						oncommit={(v) => edit(i, (s) => (s.weight = v === null ? null : fromUnit(v, unit())))}
 					/>
 					<NumberInput
 						label="{name} set {i + 1} reps"
@@ -181,13 +188,14 @@
 						{const load = $derived(
 							suggestLoad(store.db.sessions, exercise.exerciseId, set, {
 								date: before,
-								step: store.db.settings.roundTo,
+								rounding: store.db.settings,
 								skip: session?.id
 							})
 						)}
 						{#if load}
 							<p class="col-span-full text-[0.8125rem] text-accent">
-								Set {i + 1}: suggested {load} kg
+								Set {i + 1}: suggested {inUnit(load)}
+								{unit()}
 							</p>
 						{/if}
 					{/if}

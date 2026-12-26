@@ -18,7 +18,7 @@ pnpm dev
 | `pnpm check`  | Type and Svelte checks      |
 | `pnpm lint`   | Prettier check and ESLint   |
 | `pnpm format` | Rewrite files with Prettier |
-| `pnpm test`   | Tests for `src/lib/domain`  |
+| `pnpm test`   | Domain and database tests   |
 | `pnpm build`  | Production build            |
 
 Without a Supabase project the app starts in the coach view with three generated sample athletes.
@@ -41,6 +41,13 @@ Without a Supabase project the app starts in the coach view with three generated
 - **Videos:** the athlete adds a video to any set (MP4, MOV or WebM, up to 200 MB); the coach
   watches it in the session.
 - **Records and meets:** personal records, attempts, totals, DOTS and Wilks (original formula).
+- **Video comments:** coach and athlete talk under a set's video; each is told of the other's.
+- **Plates and warm-up:** plates per side and ramp-up sets for any barbell exercise.
+- **Suggestions:** training maxes for the coach (**Profile**) and meet attempts, from the last six
+  weeks of estimated 1RM. Nothing changes until someone uses one.
+- **Kilograms or pounds:** per athlete, under **Settings**. The log is stored in kg, and meet
+  attempts stay in kg.
+- **Home screen:** the app can be installed on a phone.
 - **Exercise library:** for the coach: search, plus custom exercises.
 
 ## Coach and athlete
@@ -58,12 +65,13 @@ over HTTPS (or on localhost) the app also opens without a connection, showing wh
 loaded; signing out removes that copy. Changes that have not reached Supabase are kept in this
 browser and sent the next time it can; videos are not, so keep the page open while one uploads.
 If the same item was also
-changed elsewhere, the app asks which version to keep. The check is made just before the write, not
-within it, so two writes in the same instant can still overwrite each other. Another person's changes
-show when you return to the tab, change page or switch athlete.
+changed elsewhere, the two edits are combined; only when both changed the same thing does the app
+ask which to keep. A write only lands on the version it was checked against. Another person's changes
+show when you return to the tab, change page or switch athlete, and only rows written since the last
+read are downloaded. Signed in, **Settings** can import a log from the app's local mode.
 
 Without a project, everything is in this browser: the log in `localStorage`, videos in IndexedDB.
-**Settings** exports the selected athlete's log as JSON, without videos.
+**Settings** exports the selected athlete's log as JSON (always kg), without videos.
 
 ## Stack
 
@@ -79,6 +87,7 @@ client-only (`src/routes/+layout.ts`).
 | `src/lib/store`                    | The only place the training log is read or written      |
 | `src/lib/components`, `src/routes` | UI                                                      |
 | `supabase/migrations`              | Postgres schema and row level security                  |
+| `supabase/functions`               | Edge function that removes a deleted athlete's videos   |
 | `scripts`                          | Exercise catalogue import                               |
 | [`spec`](spec/README.md)           | Project, design and motion rules                        |
 
@@ -106,12 +115,21 @@ where id = (select id from auth.users where email = 'coach@example.com');
 
 Videos over 50 MB need a paid plan. On one, raise the global file size limit in Storage settings.
 
+## Removing a deleted account's videos
+
+Deleting a user removes their rows but not their files. To remove those automatically:
+
+1. Deploy the function: `supabase functions deploy remove-videos`.
+2. In the dashboard under **Database → Webhooks**, add a webhook on the `athletes` table for
+   **Delete** events, of type **Supabase Edge Function**, calling `remove-videos`, and add the
+   **service key authorization header** there.
+
+The function only empties the folder of an athlete who no longer exists.
+
 ## Not built yet
 
-- Video comments, and uploading videos offline.
-- Importing a local prototype log into an account.
+- Uploading videos offline.
 - Records and custom exercises can only link to a video elsewhere.
-- Deleting an account leaves its video files in the bucket; remove that athlete's folder by hand.
 
 ## Exercise catalogue
 

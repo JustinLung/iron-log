@@ -166,6 +166,15 @@ export const competitionSchema = z.object({
 	attempts: z.object({ squat: attempts, bench: attempts, deadlift: attempts })
 });
 
+/** What either side says about a set's video. */
+export const commentSchema = z.object({
+	id,
+	videoId: id,
+	author: z.enum(['coach', 'athlete']),
+	text: z.string().trim().min(1, 'Write a comment').max(2000, 'Keep it under 2000 characters'),
+	createdAt: z.number()
+});
+
 export const athleteSchema = z.object({
 	name: z.string().trim().min(2, 'Enter your name'),
 	sex: z.enum(['male', 'female']),
@@ -175,7 +184,10 @@ export const athleteSchema = z.object({
 });
 
 export const settingsSchema = z.object({
+	/** In the athlete's unit. */
 	roundTo: z.number().min(0.5).max(5),
+	/** What weights are shown and typed in. The log itself is always in kg. */
+	unit: z.enum(['kg', 'lb']).default('kg'),
 	restTimerSound: z.boolean()
 });
 
@@ -190,7 +202,9 @@ export const dbSchema = z.object({
 	programs: z.array(programSchema),
 	sessions: z.array(sessionSchema),
 	records: z.array(recordSchema.extend({ videoUrl: link.catch('') })),
-	competitions: z.array(competitionSchema)
+	competitions: z.array(competitionSchema),
+	// Absent from logs saved before there were comments.
+	comments: z.array(commentSchema).default([])
 });
 
 export type Lift = z.infer<typeof liftSchema>;
@@ -210,6 +224,8 @@ export type Session = z.infer<typeof sessionSchema>;
 export type PersonalRecord = z.infer<typeof recordSchema>;
 export type Attempt = z.infer<typeof attemptSchema>;
 export type Competition = z.infer<typeof competitionSchema>;
+export type VideoComment = z.infer<typeof commentSchema>;
+export type Unit = z.infer<typeof settingsSchema>['unit'];
 export type Athlete = z.infer<typeof athleteSchema>;
 export type Db = z.infer<typeof dbSchema>;
 

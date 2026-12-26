@@ -1,6 +1,7 @@
 import { plannedSessions, resolveWeight } from './calc.ts';
 import { addDays, weekStart } from './date.ts';
-import type { Block, Db, Session, SetType } from './types.ts';
+import type { Block, Db, Session, SetType, Unit } from './types.ts';
+import { formatWeight, toUnit } from './units.ts';
 
 export type CalendarStatus = 'done' | 'in_progress' | 'skipped' | 'missed' | 'today' | 'planned';
 
@@ -27,17 +28,17 @@ type SetLine = {
 
 type Row = { count: number; reps: number; weight: number | null; rpe: number[] };
 
-function describe({ count, reps, weight, rpe }: Row): string {
+function describe({ count, reps, weight, rpe }: Row, unit?: Unit): string {
 	const [low, high] = [Math.min(...rpe), Math.max(...rpe)];
 	return (
 		`${count}×${reps}` +
-		(weight === null ? '' : ` @ ${weight} kg`) +
+		(weight === null ? '' : ` @ ${formatWeight(weight, unit)}`) +
 		(rpe.length ? `, RPE ${low === high ? low : `${low}–${high}`}` : '')
 	);
 }
 
 /** Warm-ups are left out; sets in a row at the same reps and weight are counted together. */
-export function summariseSets(sets: SetLine[]): string {
+export function summariseSets(sets: SetLine[], unit?: Unit): string {
 	const rows: Row[] = [];
 	for (const set of sets) {
 		if (set.type === 'warmup') continue;
@@ -48,16 +49,18 @@ export function summariseSets(sets: SetLine[]): string {
 			last.rpe.push(...rpe);
 		} else rows.push({ count: set.count, reps: set.reps, weight: set.weight, rpe });
 	}
-	return rows.map(describe).join(', then ');
+	return rows.map((row) => describe(row, unit)).join(', then ');
 }
 
-function headlineOf(sets: SetLine[]): string {
+function headlineOf(sets: SetLine[], unit?: Unit): string {
 	const work = sets.filter((s) => s.type !== 'warmup');
 	const top =
 		work.find((s) => s.type === 'top') ??
 		work.toSorted((a, b) => (b.weight ?? 0) - (a.weight ?? 0))[0];
 	if (!top) return '';
-	return top.weight === null ? `${top.count} × ${top.reps}` : `${top.weight} × ${top.reps}`;
+	return top.weight === null
+		? `${top.count} × ${top.reps}`
+		: `${toUnit(top.weight, unit)} × ${top.reps}`;
 }
 
 /** "Primary squat and lower body" reads as a "Primary" tag on "Squat + lower body". */
@@ -101,8 +104,11 @@ export function calendarEntries(db: Db, todayIso: string): Map<string, CalendarE
 			dayId: session.dayId,
 			sessionId: session.id,
 			durationMin: session.durationMin,
-			headline: headlineOf(exercises[0]?.lines ?? []),
-			exercises: exercises.map((e) => ({ name: e.name, sets: summariseSets(e.lines) }))
+			headline: headlineOf(exercises[0]?.lines ?? [], db.settings.unit),
+			exercises: exercises.map((e) => ({
+				name: e.name,
+				sets: summariseSets(e.lines, db.settings.unit)
+			}))
 		};
 	};
 	for (const session of db.sessions) add(logged(session));
@@ -123,7 +129,7 @@ export function calendarEntries(db: Db, todayIso: string): Map<string, CalendarE
 					type: s.type,
 					count: s.sets,
 					reps: s.reps,
-					weight: resolveWeight(s, category, db.athlete, db.settings.roundTo),
+					weight: resolveWeight(s, category, db.athlete, db.settings),
 					rpe: s.rpe
 				}))
 			};
@@ -135,8 +141,11 @@ export function calendarEntries(db: Db, todayIso: string): Map<string, CalendarE
 			status: plan.date < todayIso ? 'missed' : plan.date === todayIso ? 'today' : 'planned',
 			dayId: plan.dayId,
 			durationMin: plan.durationMin,
-			headline: headlineOf(exercises[0]?.lines ?? []),
-			exercises: exercises.map((e) => ({ name: e.name, sets: summariseSets(e.lines) }))
+			headline: headlineOf(exercises[0]?.lines ?? [], db.settings.unit),
+			exercises: exercises.map((e) => ({
+				name: e.name,
+				sets: summariseSets(e.lines, db.settings.unit)
+			}))
 		});
 	}
 	return byDate;

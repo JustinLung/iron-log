@@ -12,6 +12,11 @@
 - Supabase holds one JSON row per program, session, record, meet and custom exercise
   (`domain/sync.ts`), so a new field needs no migration. A change to the schema or a policy is a new
   migration file once a project exists, with a case in `store/schema.test.ts`.
+- Signed in, every row has a `revision`. A write names the one it was checked against, and a read
+  downloads only rows whose revision moved. Edits to different parts of one item are merged
+  (`domain/merge.ts`). The app must keep working on a database that has not had migration 0003.
+- Weights are stored in kg. Pounds are a display and input unit (`domain/units.ts`, `$lib/units`);
+  meet attempts stay in kg.
 - View state that should survive a reload (tabs, ranges, pages) goes in the URL through `$lib/url`.
 
 ## Coach and athlete
@@ -22,6 +27,7 @@
 | Velocity tracking on or off     | writes               | reads                                 |
 | Sessions, records, competitions | reads                | writes                                |
 | Set videos                      | watches              | adds, watches, removes                |
+| Video comments                  | adds; removes own    | adds; removes any                     |
 | Name, sex, weight, weight class | reads                | writes                                |
 | Custom exercises                | adds, edits, deletes | adds, deletes; edits until programmed |
 

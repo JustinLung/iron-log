@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { fromUnit } from '$lib/domain/units';
+	import { shown, unit } from '$lib/units';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Confirm from '$lib/components/Confirm.svelte';
 	import Empty from '$lib/components/Empty.svelte';
@@ -102,7 +104,7 @@
 		}));
 		// One typed in by hand stands for the same lift found in the log.
 		const same = (r: { kind: string; date: string; weight: number; reps: number }) =>
-			`${r.kind} ${r.date} ${r.weight} ${r.reps}`;
+			`${r.kind} ${r.date} ${shown(r.weight)} ${r.reps}`;
 		const typed = new Set(stored.map(same));
 		const found = loggedRecords(store.db.sessions, lift)
 			.filter((record) => !typed.has(same(record)))
@@ -128,7 +130,9 @@
 		})
 	);
 	const describe = (r: Row) =>
-		r.reps > 1 ? `${r.weight} kg for ${r.reps}` : `${round1(r.weight)} kg`;
+		r.reps > 1
+			? `${shown(r.weight)} ${unit()} for ${r.reps}`
+			: `${round1(shown(r.weight))} ${unit()}`;
 
 	let adding = $state(false);
 	let removing = $state<Row>();
@@ -139,7 +143,7 @@
 		const result = parseForm(event, recordSchema, (data) => ({
 			...data,
 			id: uid(),
-			weight: Number(data.weight),
+			weight: fromUnit(Number(data.weight), unit()),
 			reps: Number(data.reps)
 		}));
 		errors = result.errors;
@@ -252,7 +256,7 @@
 		</label>
 		<div class="grid grid-cols-3 gap-3">
 			<label class="field">
-				Weight, kg<input
+				Weight, {unit()}<input
 					class="input"
 					name="weight"
 					type="number"

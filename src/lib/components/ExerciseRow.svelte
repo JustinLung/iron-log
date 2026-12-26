@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { weight as formatted } from '$lib/units';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { resolveWeight, rowLabel } from '$lib/domain/calc';
@@ -47,14 +48,14 @@
 				]}
 			>
 				{#each exercise.sets as set (set.id)}
-					{const weight = $derived(
-						resolveWeight(set, lift, store.db.athlete, store.db.settings.roundTo)
-					)}
+					{const weight = $derived(resolveWeight(set, lift, store.db.athlete, store.db.settings))}
 					<span>
 						{set.type === 'working' ? '' : SET_TYPE_LABEL[set.type]}
 						{rowLabel(set, store.db.velocityTracking)}
 					</span>
-					{#if weight !== null}<span class={result ? '' : 'text-ink'}>{weight} kg</span>{/if}
+					{#if weight !== null}<span class={result ? '' : 'text-ink'}>
+							{formatted(weight)}
+						</span>{/if}
 				{/each}
 			</span>
 		</span>

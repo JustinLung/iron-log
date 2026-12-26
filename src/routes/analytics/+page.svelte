@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shown, unit, weight } from '$lib/units';
 	import Chart from '$lib/components/Chart.svelte';
 	import Empty from '$lib/components/Empty.svelte';
 	import Progression from '$lib/components/Progression.svelte';
@@ -59,8 +60,8 @@
 			{#each estimates as row (row.lift)}
 				<tr>
 					<td>{LIFT_LABEL[row.lift]}</td>
-					<td>{row.best === null ? 'No data' : `${row.best} kg`}</td>
-					<td>{row.latest === null ? 'No data' : `${row.latest} kg`}</td>
+					<td>{row.best === null ? 'No data' : weight(row.best)}</td>
+					<td>{row.latest === null ? 'No data' : weight(row.latest)}</td>
 					<td
 						class={row.change === null
 							? 'text-soft'
@@ -70,7 +71,7 @@
 					>
 						{row.change === null
 							? 'Not enough data'
-							: `${row.change > 0 ? '+' : ''}${row.change} kg`}
+							: `${row.change > 0 ? '+' : ''}${weight(row.change)}`}
 					</td>
 				</tr>
 			{/each}
@@ -84,10 +85,14 @@
 		<h2 id="persession">Volume per session</h2>
 		<Chart
 			label="Volume of each logged session"
-			unit="kg"
+			unit={unit()}
 			labels={inRange.map((s) => formatDate(s.date))}
 			series={[
-				{ name: 'Volume', tone: 'soft', data: inRange.map((s) => Math.round(sessionVolume(s))) }
+				{
+					name: 'Volume',
+					tone: 'soft',
+					data: inRange.map((s) => Math.round(shown(sessionVolume(s))))
+				}
 			]}
 		/>
 	</section>
@@ -97,10 +102,15 @@
 			horizontal
 			height="h-80"
 			label="Volume by exercise"
-			unit="kg"
+			unit={unit()}
 			labels={byExercise.map((r) => r.label)}
 			series={[
-				{ name: 'Volume', tone: 'muted', type: 'bar', data: byExercise.map((r) => r.value) }
+				{
+					name: 'Volume',
+					tone: 'muted',
+					type: 'bar',
+					data: byExercise.map((r) => Math.round(shown(r.value)))
+				}
 			]}
 		/>
 	</section>
@@ -110,9 +120,16 @@
 			horizontal
 			height="h-80"
 			label="Volume by primary muscle group"
-			unit="kg"
+			unit={unit()}
 			labels={byMuscle.map((r) => r.label)}
-			series={[{ name: 'Volume', tone: 'muted', type: 'bar', data: byMuscle.map((r) => r.value) }]}
+			series={[
+				{
+					name: 'Volume',
+					tone: 'muted',
+					type: 'bar',
+					data: byMuscle.map((r) => Math.round(shown(r.value)))
+				}
+			]}
 		/>
 	</section>
 </div>

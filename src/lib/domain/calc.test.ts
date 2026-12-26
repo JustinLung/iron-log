@@ -152,7 +152,7 @@ test('an RPE set gets a load from recent sets of the same exercise', () => {
 	// 150 for 5 at RPE 8 is 7 reps to failure.
 	const sessions = [session('2026-12-01', 150, 5, 8), session('2026-09-01', 300, 5, 8)];
 	const target = { type: 'working', targetReps: 5, targetRpe: 8, targetWeight: null } as const;
-	const at = { date: '2026-12-26', step: 2.5 };
+	const at = { date: '2026-12-26', rounding: { roundTo: 2.5 } };
 	assert.equal(suggestLoad(sessions, 'comp-squat', target, at), 150);
 	assert.equal(
 		suggestLoad(sessions, 'comp-squat', { ...target, targetReps: 1, targetRpe: 10 }, at),

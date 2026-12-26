@@ -1,4 +1,7 @@
 <script lang="ts">
+	import PlateCalculator from '$lib/components/PlateCalculator.svelte';
+	import { fromUnit, toUnit } from '$lib/domain/units';
+	import { shown, unit, volume, weight as formatted } from '$lib/units';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
@@ -21,7 +24,7 @@
 	} from '$lib/domain/calc';
 	import { finishSession, lacksWeight, markDone, weightError } from '$lib/domain/log';
 	import { formatClock, formatDate } from '$lib/domain/date';
-	import { newsKey, signature } from '$lib/domain/news';
+	import { newsKey, replyKey, replySignature, signature } from '$lib/domain/news';
 	import { markSeen } from '$lib/seen.svelte';
 	import { primeSound } from '$lib/sound';
 	import { keepAwake } from '$lib/wake';
@@ -43,13 +46,15 @@
 			: 'grid-cols-3 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_14rem]'
 	);
 
-	// Opening a session is what takes it off the coach's notifications.
+	// Opening a session is what takes it off the notifications.
 	$effect(() => {
-		if (store.isCoach && session) {
-			const key = newsKey(store.workspace.activeId, session.id);
-			const current = signature(session);
-			untrack(() => markSeen(key, current));
-		}
+		if (!session) return;
+		const id = store.workspace.activeId;
+		const [key, current] = store.isCoach
+			? [newsKey(id, session.id), signature(session, store.db.comments)]
+			: [replyKey(id, session.id), replySignature(session, store.db.comments)];
+		// Nothing to remember for an athlete whose coach has said nothing.
+		if (current !== '0') untrack(() => markSeen(key, current));
 	});
 
 	// A phone on the floor should still show the timer between sets.
@@ -124,6 +129,7 @@
 		await goto('/sessions');
 		store.db.sessions = store.db.sessions.filter((s) => s.id !== id);
 		// A file that cannot be removed now is only left over; the workout is gone either way.
+		store.forgetComments(videos);
 		await deleteVideos(store.workspace.activeId, videos).catch(() => {});
 	}
 
@@ -158,7 +164,7 @@
 			</div>
 			<div>
 				<dt class="text-[0.8125rem] text-soft">Volume</dt>
-				<dd class="figure">{Math.round(sessionVolume(session)).toLocaleString()} kg</dd>
+				<dd class="figure">{volume(sessionVolume(session))}</dd>
 			</div>
 		</dl>
 		<progress
@@ -190,6 +196,10 @@
 							: ''}
 					</p>
 				</div>
+				{#if store.exercise(exercise.exerciseId)?.equipment === 'Barbell'}
+					{const next = $derived(exercise.sets.find((s) => s.status === 'pending'))}
+					<PlateCalculator {name} target={next?.weight ?? next?.targetWeight ?? null} />
+				{/if}
 				{#if exercise.coachNotes}<p class="text-sm text-soft">Coach: {exercise.coachNotes}</p>{/if}
 
 				<!-- Visual column names only; each input already carries its own label. -->
@@ -198,7 +208,7 @@
 					aria-hidden="true"
 				>
 					<span class="max-md:hidden">Set</span>
-					<span>Weight, kg</span>
+					<span>Weight, {unit()}</span>
 					<span>Reps</span>
 					<span>RPE</span>
 					{#if velocity}<span>Best m/s</span><span>Last m/s</span>{/if}
@@ -222,16 +232,16 @@
 						>
 							<p class="text-sm max-md:col-span-full md:pt-2.5">
 								<span class="font-medium">{i + 1}. {SET_TYPE_LABEL[set.type]}</span>
-								<span class="text-soft">{targetLabel(set, velocity)}</span>
+								<span class="text-soft">{targetLabel(set, velocity, unit())}</span>
 								{#if set.status === 'pending'}
 									{const load = $derived(
 										suggestLoad(store.db.sessions, exercise.exerciseId, set, {
 											date: session.date,
-											step: store.db.settings.roundTo,
+											rounding: store.db.settings,
 											skip: session.id
 										})
 									)}
-									{#if load}<span class="block text-accent">Suggested {load} kg</span>{/if}
+									{#if load}<span class="block text-accent">Suggested {formatted(load)}</span>{/if}
 								{/if}
 								{#if velocity}
 									{const loss = $derived(velocityLoss(set))}
@@ -247,13 +257,13 @@
 								{/if}
 							</p>
 							<NumberInput
-								label="{name} set {i + 1} weight in kg"
+								label="{name} set {i + 1} weight in {unit()}"
 								error={weightError(set, unweighted)}
-								placeholder="kg"
-								value={set.weight}
+								placeholder={unit()}
+								value={set.weight === null ? null : shown(set.weight)}
 								min={0}
-								max={1000}
-								oncommit={(v) => (set.weight = v)}
+								max={toUnit(1000, unit())}
+								oncommit={(v) => (set.weight = v === null ? null : fromUnit(v, unit()))}
 							/>
 							<NumberInput
 								label="{name} set {i + 1} reps"

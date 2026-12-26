@@ -2,6 +2,7 @@
 	import Loader from '@lucide/svelte/icons/loader-circle';
 	import Play from '@lucide/svelte/icons/play';
 	import Upload from '@lucide/svelte/icons/video';
+	import Comments from './Comments.svelte';
 	import Confirm from './Confirm.svelte';
 	import Modal from './Modal.svelte';
 	import type { LoggedSet } from '$lib/domain/types';
@@ -84,6 +85,7 @@
 		if (!id) return;
 		try {
 			await deleteVideos(athlete, [id]);
+			store.forgetComments([id]);
 			watching = false;
 			set.video = undefined;
 		} catch {
@@ -157,6 +159,7 @@
 				{set.video.name}, {(set.video.size / 1024 / 1024).toFixed(1)} MB
 			</p>
 		{/if}
+		{#if set.video && watching}<Comments videoId={set.video.id} />{/if}
 		{#if !store.isCoach}
 			<button
 				type="button"
@@ -176,7 +179,7 @@
 <Confirm
 	bind:open={removing}
 	title="Remove this video?"
-	body="The video is deleted. This cannot be undone."
+	body="The video and its comments are deleted. This cannot be undone."
 	action="Remove video"
 	danger
 	onconfirm={remove}

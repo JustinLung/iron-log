@@ -1,6 +1,7 @@
+import { createSampleWorkspace } from '../data/seed.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { coachNews, newsKey, signature } from './news.ts';
+import { athleteNews, coachNews, replyKey, replySignature, newsKey, signature } from './news.ts';
 import { createSeed } from '../data/seed.ts';
 
 test('a session is news until opened, and again when the athlete adds to it', () => {
@@ -21,4 +22,35 @@ test('a session is news until opened, and again when the athlete adds to it', ()
 	session.notes = 'Knee felt off';
 	assert.match(news()[0].text, /with a note$/);
 	assert.deepEqual(coachNews(athletes, {}, '2027-02-01'), []);
+});
+
+test('comments are news to the other side until opened, and deleting one is not', () => {
+	const [{ id, log }] = createSampleWorkspace('2026-12-26').athletes;
+	const session = log.sessions.toSorted((a, b) => b.date.localeCompare(a.date))[0];
+	session.exercises[0].sets[0].video = { id: 'v', name: 'a.mp4', size: 1, addedAt: 0 };
+	const comment = (author: 'coach' | 'athlete', createdAt: number) => ({
+		id: `c${createdAt}`,
+		videoId: 'v',
+		author,
+		text: 'x',
+		createdAt
+	});
+	log.comments = [comment('coach', 1), comment('coach', 2)];
+	const read = { [replyKey(id, session.id)]: replySignature(session, log.comments) };
+	assert.equal(athleteNews(id, log, {}).length, 1);
+	assert.equal(athleteNews(id, log, read).length, 0);
+	log.comments.pop();
+	assert.equal(athleteNews(id, log, read).length, 0);
+
+	log.comments = [comment('athlete', 5), comment('athlete', 6)];
+	const key = newsKey(id, session.id);
+	const opened = { [key]: signature(session, log.comments) };
+	assert.ok(coachNews([{ id, log }], {}, '2026-12-26').some((n) => n.sessionId === session.id));
+	const about = (seen: Record<string, string>) =>
+		coachNews([{ id, log }], seen, '2026-12-26').some((n) => n.sessionId === session.id);
+	assert.equal(about(opened), false);
+	log.comments.pop();
+	assert.equal(about(opened), false);
+	log.comments.push(comment('athlete', 9));
+	assert.equal(about(opened), true);
 });

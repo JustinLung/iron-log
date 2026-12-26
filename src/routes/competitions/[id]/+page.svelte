@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { suggestAttempts, recentE1rm } from '$lib/domain/lifting';
+	import { today } from '$lib/domain/date';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import CompetitionForm from '$lib/components/CompetitionForm.svelte';
@@ -6,7 +8,7 @@
 	import Empty from '$lib/components/Empty.svelte';
 	import NumberInput from '$lib/components/NumberInput.svelte';
 	import { bestAttempt, dots, meetTotal, wilks } from '$lib/domain/calc';
-	import { LIFTS, LIFT_LABEL, type Attempt } from '$lib/domain/types';
+	import { LIFTS, LIFT_LABEL, type Attempt, type Lift } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 
 	const meet = $derived(store.db.competitions.find((c) => c.id === page.params.id));
@@ -22,6 +24,20 @@
 			['Wilks', total ? wilks(total, bodyweight, sex) : 'None']
 		];
 	});
+	// From the six weeks up to the meet, or up to now while it is further off.
+	const suggestions = $derived.by(() => {
+		if (!meet || meet.status !== 'upcoming') return {};
+		const asOf = meet.date < today() ? meet.date : today();
+		return Object.fromEntries(
+			LIFTS.map((lift) => [lift, suggestAttempts(recentE1rm(store.db.sessions, lift, asOf))])
+		) as Partial<Record<Lift, number[] | null>>;
+	});
+
+	/** Fills only what is still empty, so a chosen weight is never replaced. */
+	function fill(lift: Lift, weights: number[]) {
+		meet?.attempts[lift].forEach((attempt, i) => (attempt.weight ??= weights[i]));
+	}
+
 	let removing = $state(false);
 	let saved = $state(false);
 
@@ -51,10 +67,27 @@
 		<p class="text-soft">Only {store.db.athlete.name} can change this meet.</p>
 	{/if}
 
+	{#if Object.values(suggestions).some(Boolean)}
+		<p class="text-[0.8125rem] text-soft">
+			Suggestions are about 91, 96 and 101% of the best estimated 1RM of the last six weeks. They
+			are a starting point, not a plan.
+		</p>
+	{/if}
+
 	<fieldset class="grid min-w-0 gap-4 lg:grid-cols-3" disabled={store.isCoach} data-stagger>
 		{#each LIFTS as lift (lift)}
 			<section class="panel grid content-start gap-3" aria-label={LIFT_LABEL[lift]}>
 				<h2>{LIFT_LABEL[lift]}</h2>
+				{#if suggestions[lift]}
+					<div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+						<p class="text-soft">Suggested {suggestions[lift].join(', ')} kg</p>
+						{#if !store.isCoach && meet.attempts[lift].some((a) => a.weight === null)}
+							<button type="button" class="btn" onclick={() => fill(lift, suggestions[lift]!)}>
+								Fill empty<span class="sr-only">&nbsp;{LIFT_LABEL[lift]} attempts</span>
+							</button>
+						{/if}
+					</div>
+				{/if}
 				{#each meet.attempts[lift] as attempt, i (i)}
 					<div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
 						<div class="field">

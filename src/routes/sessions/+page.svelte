@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { volume } from '$lib/units';
 	import { page } from '$app/state';
 	import Empty from '$lib/components/Empty.svelte';
 	import UpcomingList from '$lib/components/UpcomingList.svelte';
@@ -51,7 +52,7 @@
 									? 'Skipped'
 									: 'Completed'}
 						</td>
-						<td>{Math.round(sessionVolume(session)).toLocaleString()} kg</td>
+						<td>{volume(sessionVolume(session))}</td>
 						<td>{session.durationMin} min</td>
 					</tr>
 				{/each}

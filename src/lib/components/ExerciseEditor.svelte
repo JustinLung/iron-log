@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { fromUnit, toUnit } from '$lib/domain/units';
+	import { shown, unit } from '$lib/units';
 	import type { Snippet } from 'svelte';
 	import Confirm from './Confirm.svelte';
 	import Modal from './Modal.svelte';
@@ -129,17 +131,16 @@
 					/>
 				</div>
 				<div class="field">
-					Weight, kg
+					{const resolved = $derived(resolveWeight(set, lift, store.db.athlete, store.db.settings))}
+					Weight, {unit()}
 					<NumberInput
 						label="{name} row {i + 1} weight"
-						value={set.percent === null ? set.weight : null}
-						placeholder={set.percent === null
-							? 'Open'
-							: `${resolveWeight(set, lift, store.db.athlete, store.db.settings.roundTo)}`}
+						value={set.percent === null && set.weight !== null ? shown(set.weight) : null}
+						placeholder={set.percent === null || resolved === null ? 'Open' : `${shown(resolved)}`}
 						min={0}
-						max={1000}
+						max={toUnit(1000, unit())}
 						oncommit={(v) => {
-							set.weight = v;
+							set.weight = v === null ? null : fromUnit(v, unit());
 							if (v !== null) set.percent = null;
 						}}
 					/>

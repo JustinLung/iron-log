@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shown, unit } from '$lib/units';
 	import ExerciseEditor from './ExerciseEditor.svelte';
 	import ExerciseRow from './ExerciseRow.svelte';
 	import LastTime from './LastTime.svelte';
@@ -12,9 +13,7 @@
 	let { week, day, date, full, openId = $bindable() }: Props = $props();
 
 	const session = $derived(store.db.sessions.find((s) => s.dayId === day.id));
-	const planned = $derived(
-		prescribe(day, store.exercises, store.db.athlete, store.db.settings.roundTo)
-	);
+	const planned = $derived(prescribe(day, store.exercises, store.db.athlete, store.db.settings));
 	const logged = (id: string) => session?.exercises.find((e) => e.id === `log-${id}`);
 
 	/** Finished once no set is left to do. */
@@ -76,7 +75,7 @@
 							{logged(exercise.id)!
 								.sets.map((s) =>
 									s.status === 'done'
-										? `${s.weight ?? '–'} kg × ${s.reps ?? '–'}${s.rpe === null ? '' : ` @${s.rpe}`}`
+										? `${s.weight === null ? '–' : shown(s.weight)} ${unit()} × ${s.reps ?? '–'}${s.rpe === null ? '' : ` @${s.rpe}`}`
 										: s.status === 'skipped'
 											? 'skipped'
 											: 'to do'

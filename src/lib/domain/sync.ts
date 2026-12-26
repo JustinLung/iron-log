@@ -2,6 +2,7 @@
 import { ZodError } from 'zod';
 import {
 	athleteSchema,
+	commentSchema,
 	competitionSchema,
 	exerciseDefSchema,
 	programSchema,
@@ -18,7 +19,8 @@ export const TABLES = [
 	'sessions',
 	'records',
 	'competitions',
-	'custom_exercises'
+	'custom_exercises',
+	'comments'
 ] as const;
 export const COLUMNS = ['profile', 'settings', 'training_max', 'velocity_tracking'] as const;
 export type Table = (typeof TABLES)[number];
@@ -74,6 +76,7 @@ export function snapshot(athletes: { id: string; log: Db }[]): Snapshot {
 		items('sessions', log.sessions);
 		items('records', log.records);
 		items('competitions', log.competitions);
+		items('comments', log.comments);
 		// Built-in exercises ship with the app.
 		items(
 			'custom_exercises',
@@ -95,8 +98,13 @@ export function changes(before: Snapshot, after: Snapshot): Change[] {
 }
 
 /** What the database lets this side write. The policies enforce it; this avoids doomed requests. */
-export function writable(role: Role, change: Cell): boolean {
+export function writable(role: Role, change: Cell & { removed?: boolean }): boolean {
 	if (change.table === 'custom_exercises') return true;
+	// Each side writes its own comments, and the athlete can also remove the coach's.
+	if (change.table === 'comments') {
+		if (role === 'athlete' && change.removed) return true;
+		return (JSON.parse(change.value) as { author?: unknown }).author === role;
+	}
 	if (change.table === 'programs') return role === 'coach';
 	if (change.table === 'athletes') return COACH_COLUMNS.includes(change.id) === (role === 'coach');
 	return role === 'athlete';
@@ -105,7 +113,7 @@ export function writable(role: Role, change: Cell): boolean {
 /** A row that does not parse is left out, and so is neither shown nor deleted. */
 export function buildLog(athlete: AthleteRow, rows: ItemRows, builtIn: ExerciseDef[]): Db {
 	const valid = <T>(
-		list: unknown[],
+		list: unknown[] = [],
 		schema: { safeParse(x: unknown): { success: boolean; data?: T } }
 	) =>
 		list.flatMap((row) => {
@@ -127,7 +135,8 @@ export function buildLog(athlete: AthleteRow, rows: ItemRows, builtIn: ExerciseD
 		programs: valid(rows.programs, programSchema),
 		sessions: valid(rows.sessions, sessionSchema),
 		records: valid(rows.records, recordSchema),
-		competitions: valid(rows.competitions, competitionSchema)
+		competitions: valid(rows.competitions, competitionSchema),
+		comments: valid(rows.comments, commentSchema)
 	};
 }
 

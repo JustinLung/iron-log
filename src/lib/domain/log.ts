@@ -1,4 +1,5 @@
 import { resolveWeight } from './calc.ts';
+import type { Rounding } from './units.ts';
 import type {
 	Athlete,
 	Day,
@@ -40,9 +41,16 @@ export function toLogged(
 }
 
 /** A planned day as the athlete will log it, with percentages worked out to weights. */
-export function prescribe(day: Day, exercises: ExerciseDef[], athlete: Athlete, step: number) {
+export function prescribe(
+	day: Day,
+	exercises: ExerciseDef[],
+	athlete: Athlete,
+	rounding: Rounding
+) {
 	const category = new Map(exercises.map((e) => [e.id, e.category]));
-	return toLogged(day, (set, ex) => resolveWeight(set, category.get(ex.exerciseId), athlete, step));
+	return toLogged(day, (set, ex) =>
+		resolveWeight(set, category.get(ex.exerciseId), athlete, rounding)
+	);
 }
 
 /** Nothing typed and nothing prescribed, so there is no weight to log. Zero has to be typed. */

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shown, unit } from '$lib/units';
 	import Chart from './Chart.svelte';
 	import Segmented from './Segmented.svelte';
 	import { deloadWeeks, weeklyVolume, type VolumeFilter } from '$lib/domain/calc';
@@ -37,8 +38,8 @@
 		/>
 	</div>
 	<Chart
-		label="Training volume per week in kilograms"
-		unit="kg"
+		label="Training volume per week in {unit()}"
+		unit={unit()}
 		{marked}
 		labels={points.map((p) => formatDate(p.date))}
 		series={[
@@ -46,7 +47,7 @@
 				name: 'Volume',
 				tone: 'muted',
 				type: 'bar',
-				data: points.map((p) => p.value)
+				data: points.map((p) => Math.round(shown(p.value)))
 			}
 		]}
 	/>

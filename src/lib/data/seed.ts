@@ -386,13 +386,14 @@ export function createSeed(todayIso: string): Db {
 			bodyweight: 82.5,
 			trainingMax: { squat: 195, bench: 142.5, deadlift: 227.5 }
 		},
-		settings: { roundTo: 2.5, restTimerSound: true },
+		settings: { roundTo: 2.5, unit: 'kg', restTimerSound: true },
 		velocityTracking: false,
 		exercises: exerciseLibrary,
 		programs,
 		sessions,
 		records,
-		competitions
+		competitions,
+		comments: []
 	};
 }
 

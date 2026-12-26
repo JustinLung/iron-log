@@ -1,4 +1,7 @@
 <script lang="ts">
+	import MaxSuggestions from '$lib/components/MaxSuggestions.svelte';
+	import { keep } from '$lib/domain/units';
+	import { shown, unit } from '$lib/units';
 	import CoachLinks from '$lib/components/CoachLinks.svelte';
 	import { athleteSchema } from '$lib/domain/types';
 	import { linkErrors, parseForm } from '$lib/forms';
@@ -8,6 +11,8 @@
 	let saved = $state(false);
 	const athlete = $derived(store.db.athlete);
 
+	const typed = (value: FormDataEntryValue, kg: number) => keep(Number(value), kg, unit());
+
 	function submit(event: SubmitEvent) {
 		// Disabled fields are not submitted, so what this role may not change stays as it is.
 		const result = parseForm(event, athleteSchema, (data) =>
@@ -15,16 +20,16 @@
 				? {
 						...athlete,
 						trainingMax: {
-							squat: Number(data.squat),
-							bench: Number(data.bench),
-							deadlift: Number(data.deadlift)
+							squat: typed(data.squat, athlete.trainingMax.squat),
+							bench: typed(data.bench, athlete.trainingMax.bench),
+							deadlift: typed(data.deadlift, athlete.trainingMax.deadlift)
 						}
 					}
 				: {
 						name: data.name,
 						sex: data.sex,
 						weightClass: data.weightClass,
-						bodyweight: Number(data.bodyweight),
+						bodyweight: typed(data.bodyweight, athlete.bodyweight),
 						trainingMax: athlete.trainingMax
 					}
 		);
@@ -63,18 +68,20 @@
 			</span>
 		</label>
 		<label class="field">
-			Bodyweight, kg<input
+			Bodyweight, {unit()}<input
 				class="input"
 				type="number"
 				step="0.05"
 				name="bodyweight"
-				value={athlete.bodyweight}
+				value={shown(athlete.bodyweight)}
 			/><span class="text-error">{errors.bodyweight}</span>
 		</label>
 	</fieldset>
 	<fieldset class="grid grid-cols-3 gap-3 sm:col-span-2" disabled={!store.isCoach}>
 		<legend class="mb-2 text-sm">
-			Training max, used for percentage prescriptions{store.isCoach ? '' : '. Set by your coach'}
+			Training max in {unit()}, used for percentage prescriptions{store.isCoach
+				? ''
+				: '. Set by your coach'}
 		</legend>
 		<label class="field">
 			Squat<input
@@ -82,7 +89,7 @@
 				type="number"
 				step="0.5"
 				name="squat"
-				value={athlete.trainingMax.squat}
+				value={shown(athlete.trainingMax.squat)}
 			/><span class="text-error">{errors['trainingMax.squat']}</span>
 		</label>
 		<label class="field">
@@ -91,7 +98,7 @@
 				type="number"
 				step="0.5"
 				name="bench"
-				value={athlete.trainingMax.bench}
+				value={shown(athlete.trainingMax.bench)}
 			/><span class="text-error">{errors['trainingMax.bench']}</span>
 		</label>
 		<label class="field">
@@ -100,7 +107,7 @@
 				type="number"
 				step="0.5"
 				name="deadlift"
-				value={athlete.trainingMax.deadlift}
+				value={shown(athlete.trainingMax.deadlift)}
 			/><span class="text-error">{errors['trainingMax.deadlift']}</span>
 		</label>
 	</fieldset>
@@ -109,6 +116,10 @@
 		<p role="status" class="text-sm text-success">{saved ? 'Profile saved.' : ''}</p>
 	</div>
 </form>
+
+{#if store.isCoach}
+	<MaxSuggestions onuse={() => (saved = false)} />
+{/if}
 
 {#if store.remote && !store.isCoach}
 	<CoachLinks />

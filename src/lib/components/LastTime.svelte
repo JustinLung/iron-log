@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shown, unit } from '$lib/units';
 	import History from '@lucide/svelte/icons/history';
 	import { formatDate } from '$lib/domain/date';
 	import { lastTime, sameProtocol } from '$lib/domain/log';
@@ -33,7 +34,7 @@
 				<li>
 					{i + 1}.
 					{set.status === 'done'
-						? `${set.weight ?? '–'} kg × ${set.reps ?? '–'}${set.rpe === null ? '' : ` @${set.rpe} RPE`}`
+						? `${set.weight === null ? '–' : shown(set.weight)} ${unit()} × ${set.reps ?? '–'}${set.rpe === null ? '' : ` @${set.rpe} RPE`}`
 						: 'Skipped'}
 				</li>
 			{/each}

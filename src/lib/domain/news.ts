@@ -1,6 +1,6 @@
-/** What athletes have logged that the coach has not opened yet. */
+/** What the other side has done that you have not opened yet. */
 import { addDays } from './date.ts';
-import type { Db, Session } from './types.ts';
+import type { Db, Session, VideoComment } from './types.ts';
 import { sessionVideoIds } from './video.ts';
 
 const DAYS = 14;
@@ -8,12 +8,31 @@ const DAYS = 14;
 const noteLength = (session: Session) =>
 	session.exercises.reduce((sum, e) => sum + e.notes.length, session.notes.length);
 
-/** Changes when a session is finished or gains a video or a note, which makes it news again. */
-export const signature = (session: Session) =>
-	`${session.status}|${sessionVideoIds(session).length}|${noteLength(session)}`;
+const commentsBy = (author: VideoComment['author'], session: Session, comments: VideoComment[]) => {
+	const videos = new Set(sessionVideoIds(session));
+	return comments.filter((c) => c.author === author && videos.has(c.videoId));
+};
+
+/** When the last of them was written, so that deleting one does not make the rest news again. */
+const latest = (comments: VideoComment[]) => Math.max(0, ...comments.map((c) => c.createdAt));
+
+const count = (n: number, noun: string) => `${n} ${n === 1 ? noun : `${noun}s`}`;
+
+/**
+ * Changes when a session is finished or gains a video, a note or a comment from the athlete, which
+ * makes it news to the coach again.
+ */
+export function signature(session: Session, comments: VideoComment[] = []) {
+	const said = latest(commentsBy('athlete', session, comments));
+	// Left off when there are none, so that what was opened before comments stays opened.
+	return `${session.status}|${sessionVideoIds(session).length}|${noteLength(session)}${
+		said ? `|${said}` : ''
+	}`;
+}
 
 export const newsKey = (athleteId: string, sessionId: string) => `${athleteId}/${sessionId}`;
 
+/** What athletes have logged that the coach has not opened yet. */
 export function coachNews(
 	athletes: { id: string; log: Db }[],
 	seen: Record<string, string>,
@@ -25,12 +44,25 @@ export function coachNews(
 			log.sessions.flatMap((session) => {
 				const videos = sessionVideoIds(session).length;
 				const notes = noteLength(session) > 0;
+				const said = commentsBy('athlete', session, log.comments);
 				const done = session.status === 'completed';
-				if (session.date < from || (!done && !videos && !notes)) return [];
-				if (seen[newsKey(id, session.id)] === signature(session)) return [];
+				// A comment on an old session is still new.
+				const recent = session.date >= from || said.some((c) => c.createdAt >= Date.parse(from));
+				if (!recent || (!done && !videos && !notes)) return [];
+				const opened = seen[newsKey(id, session.id)]?.split('|');
+				const now = signature(session, log.comments).split('|');
+				// The comment part only counts when it is newer than what was opened.
+				if (
+					opened &&
+					opened.slice(0, 3).join() === now.slice(0, 3).join() &&
+					Number(opened[3] ?? 0) >= Number(now[3] ?? 0)
+				) {
+					return [];
+				}
 				const extras = [
-					videos && `${videos} ${videos === 1 ? 'video' : 'videos'}`,
-					notes && 'a note'
+					videos && count(videos, 'video'),
+					notes && 'a note',
+					said.length && count(said.length, 'comment')
 				].filter(Boolean);
 				const text =
 					`${log.athlete.name} ${done ? 'finished' : 'logged'} ${session.name}` +
@@ -38,5 +70,23 @@ export function coachNews(
 				return [{ athleteId: id, sessionId: session.id, date: session.date, text }];
 			})
 		)
+		.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export const replyKey = (athleteId: string, sessionId: string) =>
+	`comments/${athleteId}/${sessionId}`;
+
+export const replySignature = (session: Session, comments: VideoComment[]) =>
+	String(latest(commentsBy('coach', session, comments)));
+
+/** Sessions with comments from the coach that the athlete has not opened. */
+export function athleteNews(athleteId: string, log: Db, seen: Record<string, string>) {
+	return log.sessions
+		.flatMap((session) => {
+			const said = latest(commentsBy('coach', session, log.comments));
+			if (!said || Number(seen[replyKey(athleteId, session.id)] ?? 0) >= said) return [];
+			const text = `Your coach commented on ${session.name}`;
+			return [{ sessionId: session.id, date: session.date, text }];
+		})
 		.sort((a, b) => b.date.localeCompare(a.date));
 }

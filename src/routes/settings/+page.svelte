@@ -1,11 +1,19 @@
 <script lang="ts">
+	import { DEFAULT_STEP } from '$lib/domain/units';
 	import Confirm from '$lib/components/Confirm.svelte';
+	import ImportLog from '$lib/components/ImportLog.svelte';
 	import { sessionsCsv } from '$lib/domain/csv';
 	import { today } from '$lib/domain/date';
-	import { dbSchema, type Db } from '$lib/domain/types';
+	import { dbSchema, type Db, type Unit } from '$lib/domain/types';
 	import { logVideoIds } from '$lib/domain/video';
 	import { store } from '$lib/store/db.svelte';
 	import { deleteVideos } from '$lib/store/videos';
+
+	const STEPS: Record<Unit, number[]> = { kg: [0.5, 1, 2.5, 5], lb: [1, 2.5, 5] };
+
+	// The step means a different weight in the other unit, so it starts over.
+	const setUnit = (unit: Unit) =>
+		(store.db.settings = { ...store.db.settings, unit, roundTo: DEFAULT_STEP[unit] });
 
 	let resetting = $state(false);
 	let message = $state('');
@@ -24,7 +32,8 @@
 	function exportCsv() {
 		const csv = sessionsCsv(
 			store.db.sessions,
-			(id) => store.exercise(id)?.name ?? 'Unknown exercise'
+			(id) => store.exercise(id)?.name ?? 'Unknown exercise',
+			store.db.settings.unit
 		);
 		// The byte order mark makes Excel read the file as UTF-8.
 		download(`\uFEFF${csv}`, 'text/csv;charset=utf-8', 'csv');
@@ -71,18 +80,30 @@
 {#if !(store.remote && store.isCoach)}
 	<section class="panel grid max-w-2xl gap-4" aria-labelledby="training">
 		<h2 id="training">Training</h2>
-		<label class="field max-w-xs">
-			Round percentage weights to
-			<select
-				class="input"
-				value={store.db.settings.roundTo}
-				onchange={(e) => (store.db.settings.roundTo = Number(e.currentTarget.value))}
-			>
-				<option value={0.5}>0.5 kg</option><option value={1}>1 kg</option><option value={2.5}>
-					2.5 kg
-				</option><option value={5}>5 kg</option>
-			</select>
-		</label>
+		<div class="flex flex-wrap gap-3">
+			<label class="field w-40">
+				Weights in
+				<select
+					class="input"
+					value={store.db.settings.unit}
+					onchange={(e) => setUnit(e.currentTarget.value as Unit)}
+				>
+					<option value="kg">Kilograms</option><option value="lb">Pounds</option>
+				</select>
+			</label>
+			<label class="field max-w-xs">
+				Round percentage weights to
+				<select
+					class="input"
+					value={store.db.settings.roundTo}
+					onchange={(e) => (store.db.settings.roundTo = Number(e.currentTarget.value))}
+				>
+					{#each STEPS[store.db.settings.unit] as step (step)}
+						<option value={step}>{step} {store.db.settings.unit}</option>
+					{/each}
+				</select>
+			</label>
+		</div>
 		<label class="flex min-h-10 items-center gap-2 text-sm">
 			<input
 				type="checkbox"
@@ -99,7 +120,7 @@
 	<p class="text-soft">
 		{store.remote ? 'Logs are saved to your account.' : 'Logs are stored in this browser only.'}
 		CSV lists {store.db.athlete.name}'s logged sets for a spreadsheet. JSON is a full copy of their
-		log, including programs and competitions. Neither includes videos.
+		log, including programs and competitions, always in kg. Neither includes videos.
 	</p>
 	<div class="flex flex-wrap gap-2">
 		<button type="button" class="btn" onclick={exportCsv}>Export CSV</button>
@@ -124,6 +145,10 @@
 	</div>
 	<p role="status" class="text-sm {failed ? 'text-error' : 'text-success'}">{message}</p>
 </section>
+
+{#if store.remote}
+	<ImportLog />
+{/if}
 
 <Confirm
 	bind:open={resetting}

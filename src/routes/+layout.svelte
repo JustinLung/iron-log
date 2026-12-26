@@ -18,7 +18,7 @@
 	import ViewSwitcher from '$lib/components/ViewSwitcher.svelte';
 	import { consistency } from '$lib/domain/calc';
 	import { addDays, formatDate, today } from '$lib/domain/date';
-	import { coachNews } from '$lib/domain/news';
+	import { athleteNews, coachNews } from '$lib/domain/news';
 	import type { Conflict } from '$lib/domain/send';
 	import { changeKey } from '$lib/domain/sync';
 	import { seenSessions } from '$lib/seen.svelte';
@@ -99,6 +99,14 @@
 					athleteId: news.athleteId
 				});
 			}
+		} else {
+			const replies = athleteNews(store.workspace.activeId, store.db, seenSessions());
+			for (const news of replies.slice(0, 10)) {
+				list.push({
+					text: `${news.text}, ${formatDate(news.date)}`,
+					href: `/sessions/${news.sessionId}`
+				});
+			}
 		}
 		if (openSession) {
 			list.push({
@@ -129,7 +137,8 @@
 		profile: 'Profile',
 		settings: 'Settings',
 		training_max: 'Training maxes',
-		velocity_tracking: 'Velocity tracking'
+		velocity_tracking: 'Velocity tracking',
+		comments: 'Comment'
 	};
 
 	/** Such as "Workout Primary squat of 26 Dec (Sam)". */
@@ -324,7 +333,7 @@
 					{#each store.conflicts as conflict (changeKey(conflict.change))}
 						<li class="flex flex-wrap items-center gap-2">
 							<p role="alert" class="text-warning">
-								{describe(conflict)} was also changed elsewhere.
+								{describe(conflict)} was also changed elsewhere, in the same place.
 							</p>
 							<button type="button" class="btn" onclick={() => store.keepMine(conflict)}>
 								Keep mine

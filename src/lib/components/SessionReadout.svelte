@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shown, unit } from '$lib/units';
 	import { targetLabel, velocityLoss, velocityNotes } from '$lib/domain/calc';
 	import CheckIn from './CheckIn.svelte';
 	import SetVideoButton from './SetVideoButton.svelte';
@@ -10,7 +11,9 @@
 
 	const STATUS = { done: 'Done', skipped: 'Skipped', pending: 'To do' };
 	const lifted = (set: LoggedSet) =>
-		set.weight === null && set.reps === null ? '–' : `${set.weight ?? '–'} kg × ${set.reps ?? '–'}`;
+		set.weight === null && set.reps === null
+			? '–'
+			: `${set.weight === null ? '–' : shown(set.weight)} ${unit()} × ${set.reps ?? '–'}`;
 	// Also shown after tracking is switched off, so that what was logged stays readable.
 	const velocity = $derived(
 		store.db.velocityTracking ||
@@ -51,7 +54,7 @@
 					<tr>
 						<td>
 							<span class="font-medium">{i + 1}. {SET_TYPE_LABEL[set.type]}</span>
-							<span class="text-soft">{targetLabel(set, velocity)}</span>
+							<span class="text-soft">{targetLabel(set, velocity, unit())}</span>
 							{#if Math.abs(gap(set)) >= 1}
 								<span class="block text-warning">
 									{Math.abs(gap(set))} RPE {gap(set) > 0 ? 'harder' : 'easier'} than planned

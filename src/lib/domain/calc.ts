@@ -11,9 +11,11 @@ import type {
 	PrescribedSet,
 	Program,
 	Session,
+	Unit,
 	Week
 } from './types.ts';
 import { addDays, weekStart } from './date.ts';
+import { formatWeight, roundWeight, type Rounding } from './units.ts';
 
 export const round1 = (n: number) => Math.round(n * 10) / 10;
 export const roundTo = (n: number, step: number) => Math.round(n / step) * step;
@@ -39,10 +41,10 @@ export function resolveWeight(
 	set: PrescribedSet,
 	category: Category | null | undefined,
 	athlete: Athlete,
-	step: number
+	rounding: Rounding
 ): number | null {
 	if (set.percent !== null && category && category !== 'accessory') {
-		return roundTo((athlete.trainingMax[category] * set.percent) / 100, step);
+		return roundWeight((athlete.trainingMax[category] * set.percent) / 100, rounding);
 	}
 	return set.weight;
 }
@@ -336,9 +338,9 @@ export const rowLabel = (row: PrescribedSet, showVelocity: boolean) =>
 	velocityTarget(row.velocity, showVelocity);
 
 /** What a logged set was meant to be. */
-export const targetLabel = (set: LoggedSet, showVelocity: boolean) =>
+export const targetLabel = (set: LoggedSet, showVelocity: boolean, unit?: Unit) =>
 	`${set.targetReps} reps` +
-	(set.targetWeight === null ? '' : ` at ${set.targetWeight} kg`) +
+	(set.targetWeight === null ? '' : ` at ${formatWeight(set.targetWeight, unit)}`) +
 	(set.targetRpe === null ? '' : `, RPE ${set.targetRpe}`) +
 	velocityTarget(set.targetVelocity, showVelocity);
 
@@ -396,7 +398,7 @@ export function suggestLoad(
 	sessions: Session[],
 	exerciseId: string,
 	set: Pick<LoggedSet, 'type' | 'targetReps' | 'targetRpe' | 'targetWeight'>,
-	{ date, step, skip }: { date: string; step: number; skip?: string }
+	{ date, rounding, skip }: { date: string; rounding: Rounding; skip?: string }
 ): number | null {
 	if (set.targetWeight !== null || set.targetRpe === null || set.type === 'warmup') return null;
 	const from = addDays(date, -RECENT_DAYS);
@@ -409,7 +411,7 @@ export function suggestLoad(
 		}
 	}
 	if (!best) return null;
-	return roundTo(best / e1rm(1, set.targetReps + 10 - set.targetRpe), step) || null;
+	return roundWeight(best / e1rm(1, set.targetReps + 10 - set.targetRpe), rounding) || null;
 }
 
 export type LoggedRecord = {

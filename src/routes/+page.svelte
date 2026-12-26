@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shown, unit, volume, weight } from '$lib/units';
 	import Empty from '$lib/components/Empty.svelte';
 	import Progression from '$lib/components/Progression.svelte';
 	import UpcomingList from '$lib/components/UpcomingList.svelte';
@@ -127,8 +128,10 @@
 		<article class="panel grid gap-2">
 			<h2 class="text-sm font-medium text-soft">{card.title}</h2>
 			<p class="figure text-[2.5rem]">
-				{card.current || 'None'}{#if card.current}<span class="ml-1 text-base text-soft">
-						kg
+				{card.current ? shown(card.current) : 'None'}{#if card.current}<span
+						class="ml-1 text-base text-soft"
+					>
+						{unit()}
 					</span>{/if}
 			</p>
 			<p class="text-[0.8125rem] text-soft">
@@ -136,7 +139,7 @@
 					<span class={change > 0 ? 'text-success' : change < 0 ? 'text-warning' : ''}>
 						{change > 0 ? '+' : ''}{change}%
 					</span>
-					from {card.previous} kg, {card.previousLabel}
+					from {weight(card.previous)}, {card.previousLabel}
 				{:else}
 					Nothing earlier to compare
 				{/if}
@@ -147,12 +150,13 @@
 	<article class="panel grid gap-2">
 		<h2 class="text-sm font-medium text-soft">Body weight</h2>
 		<p class="figure text-[2.5rem]">
-			{weightNow}<span class="ml-1 text-base text-soft">kg</span>
+			{shown(weightNow)}<span class="ml-1 text-base text-soft">{unit()}</span>
 		</p>
 		<p class="text-[0.8125rem] text-soft">
 			{#if weighIn && earlierWeighIn}
-				{const diff = $derived(round1(weighIn.value - earlierWeighIn.value))}
-				{diff > 0 ? '+' : ''}{diff} kg since {formatDate(earlierWeighIn.date)}
+				{const diff = $derived(round1(shown(weighIn.value) - shown(earlierWeighIn.value)))}
+				{diff > 0 ? '+' : ''}{diff}
+				{unit()} since {formatDate(earlierWeighIn.date)}
 			{:else if weighIn}
 				Checked in {formatDate(weighIn.date)}
 			{:else}
@@ -193,7 +197,7 @@
 						<td>
 							{session.exercises.filter((e) => e.sets.some((s) => s.status === 'done')).length}
 						</td>
-						<td>{Math.round(sessionVolume(session)).toLocaleString()} kg</td>
+						<td>{volume(sessionVolume(session))}</td>
 						<td>{session.durationMin} min</td>
 					</tr>
 				{/each}

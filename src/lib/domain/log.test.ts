@@ -30,7 +30,8 @@ const day = (exerciseId: string, weight: number | null, percent: number | null):
 	]
 });
 
-const target = (planned: Day) => prescribe(planned, exerciseLibrary, athlete, 2.5)[0].sets[0];
+const target = (planned: Day) =>
+	prescribe(planned, exerciseLibrary, athlete, { roundTo: 2.5 })[0].sets[0];
 
 test('a percentage uses the training max of the lift, variations included', () => {
 	assert.equal(target(day('comp-squat', null, 70)).targetWeight, 140);
@@ -45,7 +46,9 @@ test('accessories keep their written weight', () => {
 });
 
 const logged = (dayId: string, date: string, status: Session['status'] = 'completed'): Session => {
-	const exercises = prescribe(day('comp-squat', 100, null), exerciseLibrary, athlete, 2.5);
+	const exercises = prescribe(day('comp-squat', 100, null), exerciseLibrary, athlete, {
+		roundTo: 2.5
+	});
 	markDone(exercises[0].sets[0]);
 	return {
 		id: `s-${dayId}`,
@@ -67,7 +70,9 @@ test('a ticked set with nothing typed is logged as prescribed', () => {
 });
 
 test('a set with no weight typed or prescribed cannot be ticked off', () => {
-	const [set] = prescribe(day('comp-squat', null, null), exerciseLibrary, athlete, 2.5)[0].sets;
+	const [set] = prescribe(day('comp-squat', null, null), exerciseLibrary, athlete, {
+		roundTo: 2.5
+	})[0].sets;
 	markDone(set);
 	assert.deepEqual([set.weight, set.reps, set.status], [null, null, 'pending']);
 	set.weight = 0;

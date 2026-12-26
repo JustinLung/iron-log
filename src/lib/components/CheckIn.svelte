@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { fromUnit, toUnit } from '$lib/domain/units';
+	import { shown, unit, weight } from '$lib/units';
 	import BicepsFlexed from '@lucide/svelte/icons/biceps-flexed';
 	import Brain from '@lucide/svelte/icons/brain';
 	import Moon from '@lucide/svelte/icons/moon';
@@ -69,20 +71,21 @@
 			</span>
 			{#if readOnly}
 				<span class="text-sm text-soft">
-					{session?.bodyweight ? `${session.bodyweight} kg` : '–'}
+					{session?.bodyweight ? weight(session.bodyweight) : '–'}
 				</span>
 			{:else}
 				<span class="flex items-center gap-2 text-sm text-soft">
 					<span class="w-24">
 						<NumberInput
-							label="Body weight in kg"
-							value={session?.bodyweight ?? null}
-							min={30}
-							max={250}
-							oncommit={(v) => change((s) => (s.bodyweight = v))}
+							label="Body weight in {unit()}"
+							value={session?.bodyweight ? shown(session.bodyweight) : null}
+							min={toUnit(30, unit())}
+							max={toUnit(250, unit())}
+							oncommit={(v) =>
+								change((s) => (s.bodyweight = v === null ? null : fromUnit(v, unit())))}
 						/>
 					</span>
-					kg
+					{unit()}
 				</span>
 			{/if}
 		</li>

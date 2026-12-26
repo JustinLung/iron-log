@@ -1,8 +1,10 @@
 /** The signed-in side of the store. Only used when `supabase` is configured. */
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { exerciseLibrary } from '$lib/data/exercises';
+import type { Current } from '$lib/domain/send';
 import {
 	buildAthletes,
+	TABLES,
 	type AthleteRow,
 	type Change,
 	type ItemRows,
@@ -13,9 +15,17 @@ import type { Role, Workspace } from '$lib/domain/workspace';
 import { supabase } from './supabase';
 
 const client = () => supabase!;
-const TABLES: Table[] = ['programs', 'sessions', 'records', 'competitions', 'custom_exercises'];
 /** The API returns at most this many rows a request by default. */
 const PAGE = 1000;
+/** How many ids go in one request, so that its address stays short enough. */
+const CHUNK = 100;
+
+/** What migration 0003 adds. Without it the app works as before it. */
+export const has = { revisions: true, comments: true, seen: true };
+
+const code = (error: unknown) => (error as { code?: string } | null)?.code;
+const noColumn = (error: unknown) => code(error) === '42703';
+const noTable = (error: unknown) => ['42P01', 'PGRST205'].includes(code(error) ?? '');
 
 export type Account = { id: string; name: string; role: Role };
 
@@ -38,20 +48,79 @@ export async function readAccount(): Promise<Account | null> {
 	};
 }
 
-async function readAll(table: Table, athleteIds: string[]) {
-	const rows: { athlete_id: string; data: unknown }[] = [];
+type ItemRow = { athlete_id: string; id: string; data: unknown; revision?: number };
+
+/** What this tab last read of each table, so that only rows written since are read again. */
+const read = new Map<Table, Map<string, ItemRow>>();
+const rowKey = (row: { athlete_id: string; id: string }) => `${row.athlete_id}/${row.id}`;
+
+async function pages(table: Table, athleteIds: string[], columns: string) {
+	const rows: ItemRow[] = [];
 	for (let from = 0; ; from += PAGE) {
 		const { data, error } = await client()
 			.from(table)
-			.select('athlete_id, data')
+			.select(columns)
 			.in('athlete_id', athleteIds)
 			.order('athlete_id')
 			.order('created_at')
 			.order('id')
 			.range(from, from + PAGE - 1);
 		if (error) throw error;
-		rows.push(...data);
+		rows.push(...(data as unknown as ItemRow[]));
 		if (data.length < PAGE) return rows;
+	}
+}
+
+/** Lists every row by revision, then reads the ones this tab does not already hold. */
+async function readChanged(table: Table, athleteIds: string[]) {
+	const known = read.get(table);
+	if (!known) {
+		const all = await pages(table, athleteIds, 'athlete_id, id, data, revision');
+		read.set(table, new Map(all.map((r) => [rowKey(r), r])));
+		return all;
+	}
+	const index = await pages(table, athleteIds, 'athlete_id, id, revision');
+	const stale = index.filter((r) => known.get(rowKey(r))?.revision !== r.revision);
+	const fetched = new Map<string, ItemRow>();
+	for (const athlete of new Set(stale.map((r) => r.athlete_id))) {
+		const ids = stale.filter((r) => r.athlete_id === athlete).map((r) => r.id);
+		for (let from = 0; from < ids.length; from += CHUNK) {
+			const { data, error } = await client()
+				.from(table)
+				.select('athlete_id, id, data, revision')
+				.eq('athlete_id', athlete)
+				.in('id', ids.slice(from, from + CHUNK));
+			if (error) throw error;
+			for (const row of data as ItemRow[]) fetched.set(rowKey(row), row);
+		}
+	}
+	// Built from the list, so that deleted rows drop out. One deleted since is skipped.
+	const rows = index.flatMap((r) => {
+		const row =
+			fetched.get(rowKey(r)) ??
+			(known.get(rowKey(r))?.revision === r.revision ? known.get(rowKey(r)) : undefined);
+		return row ? [row] : [];
+	});
+	read.set(table, new Map(rows.map((r) => [rowKey(r), r])));
+	return rows;
+}
+
+async function readAll(table: Table, athleteIds: string[]): Promise<ItemRow[]> {
+	try {
+		if (has.revisions) return await readChanged(table, athleteIds);
+	} catch (error) {
+		if (noColumn(error)) has.revisions = false;
+		else if (noTable(error) && table === 'comments') {
+			has.comments = false;
+			return [];
+		} else throw error;
+	}
+	try {
+		return await pages(table, athleteIds, 'athlete_id, id, data');
+	} catch (error) {
+		if (!noTable(error) || table !== 'comments') throw error;
+		has.comments = false;
+		return [];
 	}
 }
 
@@ -85,19 +154,52 @@ export async function createOwnAthlete({ name, sex, weightClass, bodyweight }: A
 	if (error) throw error;
 }
 
-export async function send(change: Change) {
+/**
+ * Writes one change. Given a revision, only over that revision, and given null only as a new row;
+ * false when the row has moved on, so nothing was written.
+ */
+export async function send(change: Change, revision?: number | null): Promise<boolean> {
 	const { athleteId, table, id, value, removed } = change;
 	const data = JSON.parse(value);
-	const result =
-		table === 'athletes'
-			? await client()
-					.from('athletes')
-					.update({ [id]: data })
-					.eq('id', athleteId)
-			: removed
-				? await client().from(table).delete().eq('athlete_id', athleteId).eq('id', id)
-				: await client().from(table).upsert({ athlete_id: athleteId, id, data });
+	const at = typeof revision === 'number';
+	if (table === 'athletes') {
+		const update = client()
+			.from('athletes')
+			.update({ [id]: data })
+			.eq('id', athleteId);
+		const result = at ? await update.eq('revision', revision).select('id') : await update;
+		if (result.error) throw result.error;
+		return !at || !!result.data?.length;
+	}
+	if (removed) {
+		if (revision === null) return true;
+		const remove = client().from(table).delete().eq('athlete_id', athleteId).eq('id', id);
+		const result = at ? await remove.eq('revision', revision).select('id') : await remove;
+		if (result.error) throw result.error;
+		return !at || !!result.data?.length;
+	}
+	const row = { athlete_id: athleteId, id, data };
+	if (at) {
+		const result = await client()
+			.from(table)
+			.update({ data })
+			.eq('athlete_id', athleteId)
+			.eq('id', id)
+			.eq('revision', revision)
+			.select('id');
+		if (result.error) throw result.error;
+		return !!result.data.length;
+	}
+	if (revision === null) {
+		const result = await client().from(table).insert(row);
+		// Someone else made it first.
+		if (result.error?.code === '23505') return false;
+		if (result.error) throw result.error;
+		return true;
+	}
+	const result = await client().from(table).upsert(row);
 	if (result.error) throw result.error;
+	return true;
 }
 
 export type Link = { coachId: string; athleteId: string; name: string; accepted: boolean };
@@ -154,17 +256,54 @@ export async function removeLink(link: Pick<Link, 'coachId' | 'athleteId'>) {
 }
 
 /** What the database holds for a change's row or column now. */
-export async function readCurrent({ athleteId, table, id }: Change): Promise<string | null> {
+export async function readCurrent(change: Change): Promise<Current> {
+	const { athleteId, table, id } = change;
+	const column = table === 'athletes' ? id : 'data';
+	const columns: string = has.revisions ? `${column}, revision` : column;
 	const result =
 		table === 'athletes'
-			? await client().from('athletes').select(id).eq('id', athleteId).maybeSingle()
+			? await client().from('athletes').select(columns).eq('id', athleteId).maybeSingle()
 			: await client()
 					.from(table)
-					.select('data')
+					.select(columns)
 					.eq('athlete_id', athleteId)
 					.eq('id', id)
 					.maybeSingle();
-	if (result.error) throw result.error;
+	if (result.error) {
+		if (!has.revisions || !noColumn(result.error)) throw result.error;
+		has.revisions = false;
+		return readCurrent(change);
+	}
 	const row = result.data as unknown as Record<string, unknown> | null;
-	return row ? JSON.stringify(row[table === 'athletes' ? id : 'data']) : null;
+	return {
+		value: row ? JSON.stringify(row[column]) : null,
+		...(has.revisions && { revision: row ? (row.revision as number) : null })
+	};
+}
+
+/** What this profile has opened on any device. Empty until migration 0003 has run. */
+export async function readSeen(): Promise<Record<string, string>> {
+	const seen: Record<string, string> = {};
+	for (let from = 0; has.seen; from += PAGE) {
+		const { data, error } = await client()
+			.from('seen')
+			.select('key, signature')
+			.order('key')
+			.range(from, from + PAGE - 1);
+		if (error) {
+			if (noTable(error)) has.seen = false;
+			else throw error;
+			break;
+		}
+		for (const row of data) seen[row.key] = row.signature;
+		if (data.length < PAGE) break;
+	}
+	return seen;
+}
+
+export async function writeSeen(entries: Record<string, string>) {
+	const rows = Object.entries(entries).map(([key, signature]) => ({ key, signature }));
+	if (!rows.length || !has.seen) return;
+	const { error } = await client().from('seen').upsert(rows);
+	if (error && !noTable(error)) throw error;
 }

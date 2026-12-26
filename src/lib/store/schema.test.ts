@@ -27,7 +27,11 @@ const [COACH, ANNA, BO] = ['c', 'a', 'b'].map((c) => `${c.repeat(8)}-0000-0000-0
 test('row level security keeps the coach and athlete rules', async () => {
 	const db = new PGlite();
 	await db.exec(SUPABASE);
-	for (const file of ['0001_init.sql', '0002_velocity_tracking.sql']) {
+	for (const file of [
+		'0001_init.sql',
+		'0002_velocity_tracking.sql',
+		'0003_revisions_comments_seen.sql'
+	]) {
 		const migration = new URL(`../../../supabase/migrations/${file}`, import.meta.url);
 		await db.exec(readFileSync(migration, 'utf8'));
 	}
@@ -96,7 +100,40 @@ test('row level security keeps the coach and athlete rules', async () => {
 	await refused(`insert into storage.objects values ('training-videos', '${anna.id}/v3')`);
 	await refused(item('sessions', 's3'));
 
+	// Comments: each side writes under its own name, and the athlete can clear a thread.
+	const say = (id: string, author: string) => item('comments', id, { author });
+	await as(COACH);
+	await db.query(say('c1', 'coach'));
+	await refused(say('c2', 'athlete'));
+	await as(ANNA);
+	await db.query(say('c3', 'athlete'));
+	await refused(say('c4', 'coach'));
+	assert.equal(
+		await changed(`update comments set data = data || '{"text": "x"}' where id = 'c1'`),
+		0
+	);
+	assert.equal(await changed(`delete from comments where id = 'c1'`), 1);
+	await as(COACH);
+	assert.equal(await changed(`delete from comments where id = 'c3'`), 0);
+
+	// Every write gets a new revision, and a write aimed at an old one changes nothing.
+	await as(ANNA);
+	const revision = async () => (await rows(`select revision from sessions where id = 's1'`))[0];
+	const before = (await revision()).revision;
+	const edit = `update sessions set data = data || '{"notes": "n"}' where id = 's1' and revision = ${before}`;
+	assert.equal(await changed(edit), 1);
+	assert.notEqual((await revision()).revision, before);
+	assert.equal(await changed(edit), 0);
+
+	// What has been opened is each profile's own.
+	await db.query(`insert into seen (key, signature) values ('k', 's')`);
+	await as(COACH);
+	assert.equal((await rows('select * from seen')).length, 0);
+	await refused(`insert into seen (profile_id, key, signature) values ('${ANNA}', 'x', 's')`);
+
 	await db.exec(`reset role; set test.uid = ''; set role anon`);
+	await assert.rejects(db.query('select * from seen'), /permission/);
+	await assert.rejects(db.query('select * from comments'), /permission/);
 	await assert.rejects(db.query('select * from sessions'), /permission/);
 	await assert.rejects(db.query(`select invite_coach('coach@x.test')`), /permission/);
 });

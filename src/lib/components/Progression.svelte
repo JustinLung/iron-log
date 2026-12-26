@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shown as inUnit, unit } from '$lib/units';
 	import Chart from './Chart.svelte';
 	import Segmented from './Segmented.svelte';
 	import LegendLine from '$lib/icons/legend-line.svg?component';
@@ -55,14 +56,17 @@
 	</div>
 	<Chart
 		label="Weekly estimated one-rep max by lift"
-		unit="kg"
+		unit={unit()}
 		{marked}
 		labels={rows.map((r) => formatDate(r.week))}
 		series={LINES.filter(([key]) => shown[key]).map(([key, name, tone, dash]) => ({
 			name,
 			tone,
 			dash,
-			data: rows.map((r) => r[key] ?? null)
+			data: rows.map((r) => {
+				const value = r[key];
+				return value === undefined ? null : inUnit(value);
+			})
 		}))}
 	/>
 	{#if marked.includes(true)}

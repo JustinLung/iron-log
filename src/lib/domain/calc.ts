@@ -64,7 +64,11 @@ export function e1rmSeries(sessions: Session[], lift: Lift): Point[] {
 				if (set.status === 'done') best = Math.max(best, e1rm(set.weight ?? 0, set.reps ?? 0));
 			}
 		}
-		if (best > 0) points.push({ date: session.date, value: round1(best) });
+		if (best <= 0) continue;
+		// Sessions come in date order, so another on the same day is the point just added.
+		const last = points.at(-1);
+		if (last?.date === session.date) last.value = Math.max(last.value, round1(best));
+		else points.push({ date: session.date, value: round1(best) });
 	}
 	return points;
 }

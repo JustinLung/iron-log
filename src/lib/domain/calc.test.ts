@@ -10,7 +10,8 @@ import {
 	wilks,
 	roundTo,
 	consistency,
-	setArchived
+	setArchived,
+	e1rmSeries
 } from './calc.ts';
 import type { Session } from './types.ts';
 import { createSeed } from '../data/seed.ts';
@@ -96,4 +97,22 @@ test('archiving a program keeps what was already missed and drops the rest', () 
 	assert.equal(missed('2027-03-01'), before);
 	for (const program of db.programs) setArchived(program, false, '2027-03-01');
 	assert.equal(missed('2027-03-01'), later);
+});
+
+// The records page keys its rows by date, so a repeated date crashes it.
+test('two sessions on one day give a single estimated 1RM, the best', () => {
+	const session = (weight: number) =>
+		({
+			date: '2026-12-26',
+			status: 'completed',
+			exercises: [{ exerciseId: 'comp-deadlift', sets: [{ status: 'done', weight, reps: 1 }] }]
+		}) as unknown as Session;
+	for (const weights of [
+		[200, 210],
+		[210, 200]
+	]) {
+		assert.deepEqual(e1rmSeries(weights.map(session), 'deadlift'), [
+			{ date: '2026-12-26', value: 210 }
+		]);
+	}
 });

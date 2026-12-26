@@ -77,6 +77,11 @@ export function fakeSupabase() {
 			});
 		}
 
+		// Asked about an account that has been deleted.
+		if (url.pathname === '/auth/v1/user' && !fake.rows('profiles').length) {
+			return json(route, { code: 403, error_code: 'user_not_found', msg: 'User not found' }, 403);
+		}
+
 		if (url.pathname.startsWith('/storage/v1/upload/resumable')) {
 			if (fake.uploadsFail) return route.abort('internetdisconnected');
 			if (fake.uploadsHang) return;
@@ -102,7 +107,11 @@ export function fakeSupabase() {
 		const single = request.headers()['accept']?.includes('vnd.pgrst.object');
 		if (method === 'GET') {
 			const found = matching(table, params);
-			return json(route, single ? (found[0] ?? null) : found);
+			// As PostgREST answers when exactly one row was asked for and there is none.
+			if (single && !found.length) {
+				return json(route, { code: 'PGRST116', message: 'No rows' }, 406);
+			}
+			return json(route, single ? found[0] : found);
 		}
 		if (method === 'POST') {
 			const body = request.postDataJSON();

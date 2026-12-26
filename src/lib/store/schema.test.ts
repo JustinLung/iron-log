@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 
 const SUPABASE = `
-	create role anon; create role authenticated;
+	create role anon; create role authenticated; create role service_role bypassrls;
 	create schema auth;
 	create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
 	create function auth.uid() returns uuid language sql stable as
@@ -17,7 +17,7 @@ const SUPABASE = `
 	alter table storage.objects enable row level security;
 	create function storage.foldername(name text) returns text[] language sql immutable as
 		$$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
-	grant usage on schema auth, storage, public to anon, authenticated;
+	grant usage on schema auth, storage, public to anon, authenticated, service_role;
 	grant execute on function auth.uid() to anon, authenticated;
 	grant select, insert, delete on storage.objects to authenticated;
 `;
@@ -31,7 +31,8 @@ test('row level security keeps the coach and athlete rules', async () => {
 		'0001_init.sql',
 		'0002_velocity_tracking.sql',
 		'0003_revisions_comments_seen.sql',
-		'0004_coach_exercise_videos.sql'
+		'0004_coach_exercise_videos.sql',
+		'0005_video_cleanup_access.sql'
 	]) {
 		const migration = new URL(`../../../supabase/migrations/${file}`, import.meta.url);
 		await db.exec(readFileSync(migration, 'utf8'));
@@ -135,6 +136,10 @@ test('row level security keeps the coach and athlete rules', async () => {
 	await as(COACH);
 	assert.equal((await rows('select * from seen')).length, 0);
 	await refused(`insert into seen (profile_id, key, signature) values ('${ANNA}', 'x', 's')`);
+
+	// The function that removes a deleted athlete's videos first checks that the athlete is gone.
+	await db.exec(`reset role; set role service_role`);
+	await db.query('select id from athletes');
 
 	await db.exec(`reset role; set test.uid = ''; set role anon`);
 	await assert.rejects(db.query('select * from seen'), /permission/);

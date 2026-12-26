@@ -30,6 +30,12 @@ const noTable = (error: unknown) => ['42P01', 'PGRST205'].includes(code(error) ?
 
 export type Account = { id: string; name: string; role: Role };
 
+/** Asks the auth server, since a missing profile alone could also be a setup fault. */
+async function isDeleted() {
+	const { error } = await client().auth.getUser();
+	return code(error) === 'user_not_found' || error?.name === 'AuthSessionMissingError';
+}
+
 export async function readAccount(): Promise<Account | null> {
 	const { data, error } = await client().auth.getSession();
 	const user = data.session?.user;
@@ -41,7 +47,12 @@ export async function readAccount(): Promise<Account | null> {
 		.select('display_name, is_coach')
 		.eq('id', user.id)
 		.single();
-	if (profile.error) throw profile.error;
+	if (profile.error) {
+		// A deleted account's session stays on the device, and there is no profile behind it.
+		if (code(profile.error) !== 'PGRST116' || !(await isDeleted())) throw profile.error;
+		await client().auth.signOut({ scope: 'local' });
+		return null;
+	}
 	return {
 		id: user.id,
 		name: profile.data.display_name,

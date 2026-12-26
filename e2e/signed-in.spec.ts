@@ -30,6 +30,15 @@ test('an edit is saved to the account', async ({ page, context }) => {
 	await expect.poll(() => fake.rows('records').length).toBe(1);
 });
 
+test('a deleted account is signed out, not stuck loading', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	await fake.attach(context);
+	await signIn(page);
+	fake.tables.profiles = [];
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+});
+
 test('a video waits through a reload and goes on its record later', async ({ page, context }) => {
 	const fake = fakeSupabase();
 	fake.add('records', record);

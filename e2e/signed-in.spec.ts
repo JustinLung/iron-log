@@ -176,3 +176,17 @@ test('making a video smaller can be cancelled', async ({ page, context }) => {
 	await expect(page.getByRole('alert')).toHaveCount(0);
 	expect(fake.files.size).toBe(0);
 });
+
+test('a saved record that is invalid is warned about rather than silently missing', async ({
+	page,
+	context
+}) => {
+	const fake = fakeSupabase();
+	fake.add('records', { ...record, weight: -1 });
+	await fake.attach(context);
+	await signIn(page);
+	await expect(
+		page.getByRole('alert').filter({ hasText: '1 record cannot be shown' })
+	).toBeVisible();
+	expect(fake.rows('records')).toHaveLength(1);
+});

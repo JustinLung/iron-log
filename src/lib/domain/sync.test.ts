@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildAthletes, buildLog, changes, snapshot, writable, type ItemRows } from './sync.ts';
+import {
+	buildAthletes,
+	buildLog,
+	changes,
+	describeHidden,
+	snapshot,
+	writable,
+	type ItemRows
+} from './sync.ts';
 import { createSeed } from '../data/seed.ts';
 import { exerciseLibrary } from '../data/exercises.ts';
 
@@ -81,4 +89,27 @@ test('an athlete with an invalid row is named and does not stop the others', () 
 		['a1']
 	);
 	assert.deepEqual(read.unreadable, ['Sam', 'An athlete']);
+});
+
+test('rows left out of a log are counted for the athlete they belong to', () => {
+	const [{ log }] = athletes();
+	const { trainingMax, ...profile } = log.athlete;
+	const row = { id: 'a1', profile, settings: log.settings, training_max: trainingMax };
+	const rows: ItemRows = {
+		programs: log.programs,
+		sessions: [...log.sessions, { id: 'broken' }, { id: 'also broken' }],
+		records: [{ id: 'broken' }],
+		competitions: log.competitions,
+		custom_exercises: [{ id: 'broken' }],
+		comments: []
+	};
+	const { hidden } = buildAthletes([row], () => rows, exerciseLibrary);
+	assert.deepEqual(hidden, [
+		{
+			athleteId: 'a1',
+			name: profile.name,
+			counts: { sessions: 2, records: 1, custom_exercises: 1 }
+		}
+	]);
+	assert.equal(describeHidden(hidden[0].counts), '2 workouts, 1 record and 1 custom exercise');
 });

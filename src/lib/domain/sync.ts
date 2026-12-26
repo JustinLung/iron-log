@@ -140,6 +140,39 @@ export function buildLog(athlete: AthleteRow, rows: ItemRows, builtIn: ExerciseD
 	};
 }
 
+/** The rows of an athlete that are saved but did not parse, so are left out of their log. */
+export type Hidden = { athleteId: string; name: string; counts: Partial<Record<Table, number>> };
+
+function hiddenCounts(rows: ItemRows, log: Db, builtIn: number) {
+	const shown = (table: Table) =>
+		table === 'custom_exercises' ? log.exercises.length - builtIn : log[table].length;
+	return Object.fromEntries(
+		TABLES.flatMap((table) => {
+			const n = (rows[table]?.length ?? 0) - shown(table);
+			return n ? [[table, n]] : [];
+		})
+	) as Hidden['counts'];
+}
+
+const NOUNS: Record<Table, string> = {
+	programs: 'program',
+	sessions: 'workout',
+	records: 'record',
+	competitions: 'meet',
+	custom_exercises: 'custom exercise',
+	comments: 'comment'
+};
+
+/** Such as "2 workouts and 1 record". */
+export function describeHidden(counts: Hidden['counts']) {
+	const parts = TABLES.flatMap((table) => {
+		const n = counts[table];
+		return n ? [`${n} ${NOUNS[table]}${n === 1 ? '' : 's'}`] : [];
+	});
+	const last = parts.pop();
+	return parts.length ? `${parts.join(', ')} and ${last}` : (last ?? '');
+}
+
 /**
  * One log per athlete row. An athlete whose own row does not parse is left out and named, so
  * that it does not stop the others from loading.
@@ -151,9 +184,16 @@ export function buildAthletes(
 ) {
 	const read: { id: string; log: Db }[] = [];
 	const unreadable: string[] = [];
+	const hidden: Hidden[] = [];
 	for (const athlete of athletes) {
 		try {
-			read.push({ id: athlete.id, log: buildLog(athlete, rows(athlete.id), builtIn) });
+			const items = rows(athlete.id);
+			const log = buildLog(athlete, items, builtIn);
+			read.push({ id: athlete.id, log });
+			const counts = hiddenCounts(items, log, builtIn.length);
+			if (Object.keys(counts).length) {
+				hidden.push({ athleteId: athlete.id, name: log.athlete.name, counts });
+			}
 		} catch (error) {
 			// Only bad data is the athlete's own problem; anything else is ours and must surface.
 			if (!(error instanceof ZodError)) throw error;
@@ -162,5 +202,5 @@ export function buildAthletes(
 		}
 	}
 	read.sort((a, b) => a.log.athlete.name.localeCompare(b.log.athlete.name));
-	return { athletes: read, unreadable };
+	return { athletes: read, unreadable, hidden };
 }

@@ -35,6 +35,7 @@ import {
 	snapshot,
 	writable,
 	type Change,
+	type Hidden,
 	type Snapshot
 } from '$lib/domain/sync';
 import {
@@ -98,6 +99,8 @@ class Store {
 	canComment = $state(true);
 	/** Athletes left out of the last read because their saved profile is invalid. */
 	unreadable = $state.raw<string[]>([]);
+	/** Saved rows left out of the logs because they are invalid. */
+	hidden = $state.raw<Hidden[]>([]);
 	/** Changes the database will not take. They stay queued until discarded. */
 	refused = $state.raw<Change[]>([]);
 
@@ -180,11 +183,12 @@ class Store {
 				return void (this.gate = 'new-password');
 			}
 			const sent = this.sent;
-			const { athletes, unreadable } = await readAthletes(account);
+			const { athletes, unreadable, hidden } = await readAthletes(account);
 			this.canComment = has.comments;
 			// The copy is already on screen: like `refresh`, this gives way to whatever is being done.
 			if (this.ready && this.offline && (sent !== this.sent || this.busy())) return;
 			this.unreadable = unreadable;
+			this.hidden = hidden;
 			this.error = '';
 			if (!athletes.length) {
 				// An athlete has a row already, so setting up a profile again would fail.
@@ -220,6 +224,7 @@ class Store {
 		if (this.gate !== 'loading') return this.ready;
 		this.account = cached.account;
 		this.offline = true;
+		this.hidden = cached.hidden;
 		this.error = '';
 		const chosen = this.workspace?.activeId ?? localStorage.getItem(ACTIVE);
 		this.adopt(cached.account.role, chosen, cached.athletes);
@@ -230,7 +235,7 @@ class Store {
 
 	/** Keeps what the database is known to hold, never edits it has not taken. */
 	private keepCache() {
-		if (this.account) void writeCopy(serializeCache(this.account, this.saved));
+		if (this.account) void writeCopy(serializeCache(this.account, this.saved, this.hidden));
 	}
 
 	/**
@@ -289,17 +294,20 @@ class Store {
 		this.refreshing = true;
 		try {
 			const sent = this.sent;
-			const { athletes, unreadable } = await readAthletes(this.account);
+			const { athletes, unreadable, hidden } = await readAthletes(this.account);
 			if (sent !== this.sent || this.busy()) return;
 			void this.syncSeen();
 			this.offline = false;
 			this.unreadable = unreadable;
+			const warningChanged = JSON.stringify(hidden) !== JSON.stringify(this.hidden);
+			this.hidden = hidden;
 			// Losing the last athlete changes which screen is shown.
 			if (!athletes.length) return void (await this.loadRemote());
 			const fresh = snapshot(athletes);
 			void this.sendVideos();
 			if (!this.pending().length) this.error = '';
-			if (!changes(this.saved, fresh).length) return;
+			// A new invalid row changes nothing shown, but the copy has to carry its warning.
+			if (!changes(this.saved, fresh).length) return void (warningChanged && this.keepCache());
 			this.adopt(this.workspace.role, this.workspace.activeId, athletes, fresh);
 		} catch {
 			// What is on screen stays usable; the next call tries again.

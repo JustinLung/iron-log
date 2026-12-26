@@ -20,3 +20,10 @@ test('a missing or damaged copy is no copy', () => {
 		assert.equal(parseCache(raw, exerciseLibrary), null);
 	}
 });
+
+test('the warning about hidden rows is kept with the copy', () => {
+	const athletes = [{ id: 'a1', log: createSeed('2026-12-26') }];
+	const hidden = [{ athleteId: 'a1', name: 'Sam', counts: { sessions: 1 } }];
+	const raw = serializeCache(account, snapshot(athletes), hidden);
+	assert.deepEqual(parseCache(raw, exerciseLibrary)!.hidden, hidden);
+});

@@ -5,6 +5,7 @@ import {
 	COLUMNS,
 	TABLES,
 	type AthleteRow,
+	type Hidden,
 	type ItemRows,
 	type Snapshot
 } from './sync.ts';
@@ -21,15 +22,28 @@ const cellSchema = z.object({
 	id: z.string(),
 	value: z.string()
 });
-const cacheSchema = z.object({ account: accountSchema, cells: z.array(cellSchema) });
+const hiddenSchema = z.object({
+	athleteId: z.string(),
+	name: z.string(),
+	counts: z.partialRecord(z.enum(TABLES), z.number())
+});
+const cacheSchema = z.object({
+	account: accountSchema,
+	cells: z.array(cellSchema),
+	// The invalid rows themselves are not kept, so what the warning needs is.
+	hidden: z.array(hiddenSchema).default([])
+});
 
-export const serializeCache = (account: z.infer<typeof accountSchema>, saved: Snapshot) =>
-	JSON.stringify({ account, cells: [...saved.values()] });
+export const serializeCache = (
+	account: z.infer<typeof accountSchema>,
+	saved: Snapshot,
+	hidden: Hidden[] = []
+) => JSON.stringify({ account, cells: [...saved.values()], hidden });
 
 /** Null when there is nothing usable, so a damaged copy is the same as none. */
 export function parseCache(raw: string | null, builtIn: ExerciseDef[]) {
 	try {
-		const { account, cells } = cacheSchema.parse(JSON.parse(raw ?? ''));
+		const { account, cells, hidden } = cacheSchema.parse(JSON.parse(raw ?? ''));
 		const rows = new Map<string, { athlete: Record<string, unknown>; items: ItemRows }>();
 		for (const cell of cells) {
 			let row = rows.get(cell.athleteId);
@@ -46,7 +60,7 @@ export function parseCache(raw: string | null, builtIn: ExerciseDef[]) {
 			(id) => rows.get(id)!.items,
 			builtIn
 		);
-		return athletes.length ? { account, athletes } : null;
+		return athletes.length ? { account, athletes, hidden } : null;
 	} catch {
 		return null;
 	}

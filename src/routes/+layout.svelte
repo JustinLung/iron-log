@@ -20,7 +20,7 @@
 	import { addDays, formatDate, today } from '$lib/domain/date';
 	import { athleteNews, coachNews } from '$lib/domain/news';
 	import type { Conflict } from '$lib/domain/send';
-	import { changeKey } from '$lib/domain/sync';
+	import { changeKey, describeHidden } from '$lib/domain/sync';
 	import { seenSessions } from '$lib/seen.svelte';
 	import { pageItems, staggerIn } from '$lib/motion';
 	import { NAV, initials, isActive } from '$lib/nav';
@@ -322,6 +322,17 @@
 			<ViewSwitcher />
 
 			{@render unreadable()}
+
+			{#if store.hidden.length}
+				<div role="alert" class="bg-raised px-6 py-2 text-sm text-warning">
+					{#each store.hidden as entry (entry.athleteId)}
+						<p>
+							{store.isCoach ? `${entry.name}: ` : ''}{describeHidden(entry.counts)} cannot be shown or
+							exported because the saved data is invalid. Nothing was deleted.
+						</p>
+					{/each}
+				</div>
+			{/if}
 
 			{#if store.offline}
 				<p role="status" class="bg-raised px-6 py-2 text-sm text-warning">

@@ -144,7 +144,8 @@ export async function readAthletes(account: Account) {
 	const rows = (data as (AthleteRow & { profile_id: string })[]).filter(
 		(a) => (a.profile_id === account.id) === (account.role === 'athlete')
 	);
-	if (!rows.length) return { athletes: [] as Workspace['athletes'], unreadable: [] as string[] };
+	if (!rows.length)
+		return { athletes: [] as Workspace['athletes'], unreadable: [] as string[], hidden: [] };
 	const ids = rows.map((a) => a.id);
 	const tables = await Promise.all(TABLES.map((table) => readAll(table, ids)));
 	return buildAthletes(

@@ -58,7 +58,8 @@ export const readAccount = async () => (reach(), account);
 export async function readAthletes() {
 	reach();
 	const copy = serializeCache(account, world.cells as Snapshot);
-	return { athletes: parseCache(copy, exerciseLibrary)!.athletes, unreadable: [] as string[] };
+	const { athletes } = parseCache(copy, exerciseLibrary)!;
+	return { athletes, unreadable: [] as string[], hidden: [] };
 }
 export async function readCurrent(change: Change) {
 	reach();

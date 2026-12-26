@@ -3,6 +3,7 @@
 /// <reference lib="esnext" />
 /// <reference lib="webworker" />
 import { base, build, files, version } from '$service-worker';
+import { answerOrKept } from './lib/domain/fresh';
 
 /** Keeps the app's own files, so that it opens without a connection. The log is not cached here. */
 const worker = self as unknown as ServiceWorkerGlobalScope;
@@ -28,16 +29,12 @@ worker.addEventListener('activate', (event) => {
 	);
 });
 
-/** The server's answer when it gives one, so that a new release shows; otherwise the kept copy. */
-async function fresh(request: Request, key: string) {
-	try {
-		return await fetch(request);
-	} catch (error) {
-		const kept = await caches.match(key, { cacheName: CACHE });
-		if (kept) return kept;
-		throw error;
-	}
-}
+/** How long to wait for the server before opening from the kept copy. */
+const SLOW_MS = 3000;
+
+/** The server's answer when it gives one in time, so that a new release shows. */
+const fresh = (request: Request, key: string) =>
+	answerOrKept(fetch(request), () => caches.match(key, { cacheName: CACHE }), SLOW_MS);
 
 worker.addEventListener('fetch', (event) => {
 	const { request } = event;

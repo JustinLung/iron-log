@@ -9,6 +9,22 @@
 	let errors = $state<Record<string, string>>({});
 	let failure = $state('');
 	let message = $state('');
+	// A reset link that works signs in and never gets here.
+	const expired = new URLSearchParams(location.search).has('reset');
+
+	async function reset(button: HTMLButtonElement) {
+		const email = z.email().safeParse(new FormData(button.form!).get('email'));
+		failure = message = '';
+		errors = email.success ? {} : { email: 'Enter your email address' };
+		if (!email.success) return;
+		busy = true;
+		const { error } = await supabase!.auth.resetPasswordForEmail(email.data, {
+			redirectTo: `${location.origin}/?reset`
+		});
+		busy = false;
+		if (error) failure = error.message;
+		else message = 'If that address has an account, a reset link is on its way.';
+	}
 
 	const schema = $derived(
 		z.object({
@@ -66,9 +82,22 @@
 			autocomplete={creating ? 'new-password' : 'current-password'}
 		/><span class="text-error">{errors.password}</span>
 	</label>
+	{#if expired}
+		<p class="text-sm text-warning">That reset link no longer works. Ask for a new one.</p>
+	{/if}
 	<button type="submit" class="btn btn-primary justify-center" disabled={busy}>
 		{creating ? 'Create account' : 'Sign in'}
 	</button>
+	{#if !creating}
+		<button
+			type="button"
+			class="btn btn-ghost justify-center"
+			disabled={busy}
+			onclick={(e) => reset(e.currentTarget)}
+		>
+			Forgot password?
+		</button>
+	{/if}
 	<p role="alert" class="text-sm text-error">{failure}</p>
 	<p role="status" class="text-sm text-success">{message}</p>
 	<button

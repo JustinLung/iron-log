@@ -1,5 +1,7 @@
 <script lang="ts">
 	import CircleCheck from '@lucide/svelte/icons/circle-check-big';
+	import { blockStatus } from '$lib/domain/calc';
+	import { today } from '$lib/domain/date';
 	import { currentWeek, dayDone } from '$lib/domain/log';
 	import type { Block } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
@@ -8,7 +10,7 @@
 	let { block, weekIndex }: { block: Block; weekIndex: number } = $props();
 
 	const current = $derived(
-		block.status === 'active' ? currentWeek(block.weeks, store.db.sessions) : -1
+		blockStatus(block, today()) === 'active' ? currentWeek(block.weeks, store.db.sessions) : -1
 	);
 </script>
 

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import { formatDate } from '$lib/domain/date';
+	import { blockStatus } from '$lib/domain/calc';
+	import { formatDate, today } from '$lib/domain/date';
 	import type { Block } from '$lib/domain/types';
 	import { setParams } from '$lib/url';
 
@@ -13,7 +14,7 @@
 
 	// Names repeat across seasons, so every option carries its start date.
 	const label = (b: Block) =>
-		`${b.name} · ${formatDate(b.startDate, { day: 'numeric', month: 'short' })} · ${b.weeks.length} wk${b.status === 'active' ? ' · Active' : ''}`;
+		`${b.name} · ${formatDate(b.startDate, { day: 'numeric', month: 'short' })} · ${b.weeks.length} wk${blockStatus(b, today()) === 'active' ? ' · Active' : ''}`;
 	// A new week 1 for the new block, otherwise week 3 would carry over.
 	const go = (id: string) => setParams({ block: id, week: '', day: '' });
 </script>
@@ -34,7 +35,7 @@
 	</button>
 	<select
 		class="input w-0 min-w-0 flex-1 font-medium sm:w-auto sm:min-w-72"
-		aria-label="Block, {STATUS[block.status]}"
+		aria-label="Block, {STATUS[blockStatus(block, today())]}"
 		value={block.id}
 		onchange={(e) => go(e.currentTarget.value)}
 	>

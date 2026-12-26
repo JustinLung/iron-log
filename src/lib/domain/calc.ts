@@ -1,6 +1,7 @@
 import { COMPETITION_ID, LIFTS } from './types.ts';
 import type {
 	Athlete,
+	Block,
 	Category,
 	Competition,
 	Db,
@@ -355,4 +356,55 @@ export function velocityNotes(set: Speeds) {
 		notes.push('Last rep is faster than the best rep');
 	}
 	return notes;
+}
+
+type Dated = Pick<Block, 'startDate' | 'weeks'>;
+
+/** Read off the dates, so that the next block takes over without anyone saying so. */
+export function blockStatus({ startDate, weeks }: Dated, todayIso: string): Block['status'] {
+	const first = weekStart(startDate);
+	if (todayIso < first) return 'planned';
+	return todayIso < addDays(first, weeks.length * 7) ? 'active' : 'completed';
+}
+
+/** Moves every block along with the start date, keeping the gaps between them. */
+export function moveProgram(program: Program, startDate: string) {
+	program.startDate = startDate;
+	if (!program.blocks.length) return;
+	const first = program.blocks.map((b) => weekStart(b.startDate)).sort()[0];
+	const days = Math.round((Date.parse(weekStart(startDate)) - Date.parse(first)) / 86_400_000);
+	for (const block of program.blocks) block.startDate = addDays(weekStart(block.startDate), days);
+}
+
+/** How far back a set still says something about current strength. */
+const RECENT_DAYS = 42;
+/** Estimates from longer sets than this, reps left in reserve included, are too loose to use. */
+const MAX_REPS_TO_FAILURE = 12;
+
+/**
+ * A load for a set prescribed by RPE alone, from the best recent set of the same exercise. RPE is
+ * read as reps left in reserve, and Epley turns reps to failure into a share of the 1RM.
+ */
+export function suggestLoad(
+	sessions: Session[],
+	exerciseId: string,
+	set: Pick<LoggedSet, 'type' | 'targetReps' | 'targetRpe' | 'targetWeight'>,
+	{ date, step, skip }: { date: string; step: number; skip?: string }
+): number | null {
+	if (set.targetWeight !== null || set.targetRpe === null || set.type === 'warmup') return null;
+	const from = addDays(date, -RECENT_DAYS);
+	let best = 0;
+	for (const session of completedSessions(sessions)) {
+		if (session.id === skip || session.date < from || session.date > date) continue;
+		for (const exercise of session.exercises) {
+			if (exercise.exerciseId !== exerciseId) continue;
+			for (const done of exercise.sets) {
+				if (done.status !== 'done' || !done.weight || !done.reps) continue;
+				const toFailure = done.reps + (done.rpe === null ? 0 : 10 - done.rpe);
+				if (toFailure <= MAX_REPS_TO_FAILURE) best = Math.max(best, e1rm(done.weight, toFailure));
+			}
+		}
+	}
+	if (!best) return null;
+	return roundTo(best / e1rm(1, set.targetReps + 10 - set.targetRpe), step) || null;
 }

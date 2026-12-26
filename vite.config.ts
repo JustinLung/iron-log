@@ -15,7 +15,9 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			adapter: adapter(),
+			// One cached page serves every address offline, so its links cannot be relative.
+			paths: { relative: false }
 		}),
 		// SVGO off: it drops stroke-width where the stroke is only set by the caller.
 		svg({ includePaths: ['src/lib/icons/'], svgoOptions: false })

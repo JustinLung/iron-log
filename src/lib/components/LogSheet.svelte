@@ -7,7 +7,7 @@
 	import NumberInput from './NumberInput.svelte';
 	import SetVideoButton from './SetVideoButton.svelte';
 	import VelocityInputs from './VelocityInputs.svelte';
-	import { rowLabel, velocityLoss, velocityNotes } from '$lib/domain/calc';
+	import { rowLabel, suggestLoad, velocityLoss, velocityNotes } from '$lib/domain/calc';
 	import { lacksWeight, lastTime, markDone, prescribe, weightError } from '$lib/domain/log';
 	import type { Day, LoggedSet, ProgramExercise } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
@@ -177,6 +177,20 @@
 							<Check size={16} />
 						</button>
 					</div>
+					{#if set.status === 'pending'}
+						{const load = $derived(
+							suggestLoad(store.db.sessions, exercise.exerciseId, set, {
+								date: before,
+								step: store.db.settings.roundTo,
+								skip: session?.id
+							})
+						)}
+						{#if load}
+							<p class="col-span-full text-[0.8125rem] text-accent">
+								Set {i + 1}: suggested {load} kg
+							</p>
+						{/if}
+					{/if}
 					{#if velocity}
 						{const loss = $derived(velocityLoss(set))}
 						{const notes = $derived(velocityNotes(set))}

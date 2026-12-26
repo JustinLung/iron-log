@@ -15,6 +15,8 @@ import {
 	updateOutbox,
 	type Outbox
 } from '$lib/domain/outbox';
+import { parseCache, serializeCache } from '$lib/domain/cache';
+import { readCopy, removeCopy, writeCopy } from './offline';
 import { today, weekStart, addDays } from '$lib/domain/date';
 import {
 	changeKey,
@@ -38,7 +40,7 @@ const catalog = catalogData as ExerciseDef[];
 export const uid = () => crypto.randomUUID();
 
 /** What stands between a visitor and the app. `open` means the app is shown. */
-export type Gate = 'loading' | 'sign-in' | 'set-up' | 'no-athletes' | 'open';
+export type Gate = 'loading' | 'sign-in' | 'new-password' | 'set-up' | 'no-athletes' | 'open';
 
 /**
  * Components only talk to this class. With a Supabase project configured the log lives there;
@@ -52,6 +54,8 @@ class Store {
 	readonly remote = !!supabase;
 	account = $state.raw<Account | null>(null);
 	uploading = $state(0);
+	/** True while showing the copy on this device because the database cannot be reached. */
+	offline = $state(false);
 	/** Athletes left out of the last read because their saved profile is invalid. */
 	unreadable = $state.raw<string[]>([]);
 	/** Changes the database will not take. They stay queued until discarded. */
@@ -107,6 +111,8 @@ class Store {
 
 	/** Reads everything again, after first sending what has not been sent. */
 	async loadRemote() {
+		// Known to be offline: waiting for the requests to give up would only delay the kept copy.
+		if (!this.ready && !navigator.onLine && (await this.loadCache())) return;
 		try {
 			await this.flush();
 			this.persist();
@@ -116,7 +122,13 @@ class Store {
 				return void location.assign('/');
 			}
 			this.account = account;
-			if (!account) return void (this.gate = 'sign-in');
+			if (!account) {
+				void removeCopy();
+				return void (this.gate = 'sign-in');
+			}
+			if (new URLSearchParams(location.search).has('reset')) {
+				return void (this.gate = 'new-password');
+			}
 			const { athletes, unreadable } = await readAthletes(account);
 			this.unreadable = unreadable;
 			this.error = '';
@@ -131,11 +143,31 @@ class Store {
 				return;
 			}
 			const chosen = this.workspace?.activeId ?? localStorage.getItem(ACTIVE);
+			this.offline = false;
 			this.adopt(account.role, chosen, athletes);
 			this.gate = 'open';
-		} catch {
+		} catch (error) {
+			// A code means the database answered; without one it was not reached.
+			if (!this.ready && !(error as { code?: string }).code && (await this.loadCache())) return;
 			this.error = 'Your training log could not be loaded. Check your connection.';
 		}
+	}
+
+	private async loadCache() {
+		const cached = parseCache(await readCopy(), exerciseLibrary);
+		if (!cached) return false;
+		this.account = cached.account;
+		this.offline = true;
+		this.error = '';
+		const chosen = this.workspace?.activeId ?? localStorage.getItem(ACTIVE);
+		this.adopt(cached.account.role, chosen, cached.athletes);
+		this.gate = 'open';
+		return true;
+	}
+
+	/** Keeps what the database is known to hold, never edits it has not taken. */
+	private keepCache() {
+		if (this.account) void writeCopy(serializeCache(this.account, this.saved));
 	}
 
 	/**
@@ -164,6 +196,7 @@ class Store {
 		const activeId = athletes.some((a) => a.id === chosen) ? chosen! : athletes[0].id;
 		this.workspace = { version: 2, role, activeId, athletes };
 		this.saved = saved;
+		this.keepCache();
 	}
 
 	/**
@@ -183,6 +216,7 @@ class Store {
 			const sent = this.sent;
 			const { athletes, unreadable } = await readAthletes(this.account);
 			if (sent !== this.sent || busy()) return;
+			this.offline = false;
 			this.unreadable = unreadable;
 			// Losing the last athlete changes which screen is shown.
 			if (!athletes.length) return void (await this.loadRemote());
@@ -205,7 +239,10 @@ class Store {
 	async signOut() {
 		await this.flush();
 		if (this.unsaved) return;
-		await supabase?.auth.signOut();
+		await removeCopy();
+		const result = await supabase?.auth.signOut();
+		// Without a connection the server cannot be told, but this device still has to be signed out.
+		if (result?.error) await supabase?.auth.signOut({ scope: 'local' });
 		// Starting over is the surest way to leave nothing of this account in memory.
 		location.assign('/');
 	}
@@ -254,6 +291,7 @@ class Store {
 			clearTimeout(this.retry);
 			const refused: Change[] = [];
 			let waiting = false;
+			const before = this.sent;
 			for (const change of this.pending()) {
 				try {
 					await send(change);
@@ -270,6 +308,10 @@ class Store {
 				}
 			}
 			this.persist();
+			if (this.sent !== before) {
+				this.offline = false;
+				this.keepCache();
+			}
 			await this.report(refused, waiting);
 		})().finally(() => (this.sending = undefined));
 		return this.sending;

@@ -10,7 +10,8 @@
 	import Empty from '$lib/components/Empty.svelte';
 	import NumberInput from '$lib/components/NumberInput.svelte';
 	import WeekRail from '$lib/components/WeekRail.svelte';
-	import { addDays, weekStart } from '$lib/domain/date';
+	import { blockStatus, moveProgram } from '$lib/domain/calc';
+	import { addDays, today, weekStart } from '$lib/domain/date';
 	import { currentWeek, dayDone } from '$lib/domain/log';
 	import type { Block } from '$lib/domain/types';
 	import { swapIn } from '$lib/motion';
@@ -18,9 +19,10 @@
 	import { setParam, setParams } from '$lib/url';
 
 	const program = $derived(store.db.programs.find((p) => p.id === page.params.id));
-	// Without a block in the URL, the program opens on the one that starts last.
+	// Without a block in the URL, the program opens on the running one, else the one that starts last.
 	const block = $derived(
 		program?.blocks.find((b) => b.id === page.url.searchParams.get('block')) ??
+			program?.blocks.find((b) => blockStatus(b, today()) === 'active') ??
 			program?.blocks.toSorted((a, b) => a.startDate.localeCompare(b.startDate)).at(-1)
 	);
 	// Without a week in the URL, the active block opens on the week still being trained.
@@ -29,7 +31,7 @@
 		const asked = page.url.searchParams.get('week');
 		const index = asked
 			? Number(asked) - 1 || 0
-			: block.status === 'active'
+			: blockStatus(block, today()) === 'active'
 				? currentWeek(block.weeks, store.db.sessions)
 				: 0;
 		return Math.min(Math.max(index, 0), block.weeks.length - 1);
@@ -120,7 +122,7 @@
 					type="date"
 					value={program.startDate}
 					onchange={(e) =>
-						keepText(e.currentTarget, program.startDate, (v) => (program.startDate = v))}
+						keepText(e.currentTarget, program.startDate, (v) => moveProgram(program, v))}
 				/>
 			</label>
 			<label class="field sm:col-span-2">
@@ -181,15 +183,7 @@
 						oncommit={(v) => setWeeks(block, v!)}
 					/>
 				</div>
-				<label class="field">
-					Status
-					<select class="input" bind:value={block.status}>
-						<option value="planned">Planned</option>
-						<option value="active">Active</option>
-						<option value="completed">Completed</option>
-					</select>
-				</label>
-				<label class="field sm:col-span-3">
+				<label class="field sm:col-span-4">
 					Training objective
 					<input class="input" bind:value={block.objective} />
 				</label>

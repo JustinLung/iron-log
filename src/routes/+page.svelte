@@ -4,6 +4,7 @@
 	import UpcomingList from '$lib/components/UpcomingList.svelte';
 	import Volume from '$lib/components/Volume.svelte';
 	import {
+		blockStatus,
 		bodyweightTrend,
 		completedSessions,
 		e1rmSeries,
@@ -28,7 +29,7 @@
 		store.db.programs
 			.filter((p) => !p.archived)
 			.flatMap((p) => p.blocks)
-			.find((b) => b.status === 'active')
+			.find((b) => blockStatus(b, today()) === 'active')
 	);
 	const weekNumber = $derived.by(() => {
 		if (!block) return 0;

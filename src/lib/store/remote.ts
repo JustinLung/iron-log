@@ -1,4 +1,5 @@
 /** The signed-in side of the store. Only used when `supabase` is configured. */
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { exerciseLibrary } from '$lib/data/exercises';
 import {
 	buildAthletes,
@@ -19,8 +20,10 @@ const PAGE = 1000;
 export type Account = { id: string; name: string; role: Role };
 
 export async function readAccount(): Promise<Account | null> {
-	const { data } = await client().auth.getSession();
+	const { data, error } = await client().auth.getSession();
 	const user = data.session?.user;
+	// Offline with an expired token there is no answer either way, which is not being signed out.
+	if (!user && isAuthRetryableFetchError(error)) throw error;
 	if (!user) return null;
 	const profile = await client()
 		.from('profiles')

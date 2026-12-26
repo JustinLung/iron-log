@@ -11,7 +11,10 @@ import {
 	roundTo,
 	consistency,
 	setArchived,
-	e1rmSeries
+	e1rmSeries,
+	blockStatus,
+	moveProgram,
+	suggestLoad
 } from './calc.ts';
 import type { Session } from './types.ts';
 import { createSeed } from '../data/seed.ts';
@@ -115,4 +118,45 @@ test('two sessions on one day give a single estimated 1RM, the best', () => {
 			{ date: '2026-12-26', value: 210 }
 		]);
 	}
+});
+
+test('a block is planned, active or completed by its dates', () => {
+	const block = { startDate: '2026-12-07', weeks: [{ id: 'a', days: [] }] };
+	assert.equal(blockStatus(block, '2026-12-06'), 'planned');
+	assert.equal(blockStatus(block, '2026-12-07'), 'active');
+	assert.equal(blockStatus(block, '2026-12-13'), 'active');
+	assert.equal(blockStatus(block, '2026-12-14'), 'completed');
+});
+
+test('moving a program moves its blocks by whole weeks, keeping the gaps', () => {
+	const [program] = createSeed('2026-12-25').programs;
+	const gaps = () =>
+		program.blocks.map((b) => Date.parse(b.startDate) - Date.parse(program.blocks[0].startDate));
+	const before = gaps();
+	moveProgram(program, '2027-03-03');
+	assert.equal(program.startDate, '2027-03-03');
+	assert.equal(program.blocks.map((b) => b.startDate).sort()[0], '2027-03-01');
+	assert.deepEqual(gaps(), before);
+});
+
+test('an RPE set gets a load from recent sets of the same exercise', () => {
+	const session = (date: string, weight: number, reps: number, rpe: number) =>
+		({
+			id: date,
+			date,
+			status: 'completed',
+			exercises: [{ exerciseId: 'comp-squat', sets: [{ status: 'done', weight, reps, rpe }] }]
+		}) as unknown as Session;
+	// 150 for 5 at RPE 8 is 7 reps to failure.
+	const sessions = [session('2026-12-01', 150, 5, 8), session('2026-09-01', 300, 5, 8)];
+	const target = { type: 'working', targetReps: 5, targetRpe: 8, targetWeight: null } as const;
+	const at = { date: '2026-12-26', step: 2.5 };
+	assert.equal(suggestLoad(sessions, 'comp-squat', target, at), 150);
+	assert.equal(
+		suggestLoad(sessions, 'comp-squat', { ...target, targetReps: 1, targetRpe: 10 }, at),
+		185
+	);
+	assert.equal(suggestLoad(sessions, 'comp-bench', target, at), null);
+	assert.equal(suggestLoad(sessions, 'comp-squat', { ...target, type: 'warmup' }, at), null);
+	assert.equal(suggestLoad(sessions, 'comp-squat', { ...target, targetWeight: 100 }, at), null);
 });

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import Plus from '@lucide/svelte/icons/plus';
 	import CheckIn from '$lib/components/CheckIn.svelte';
@@ -12,9 +12,17 @@
 	import SessionReadout from '$lib/components/SessionReadout.svelte';
 	import SetVideoButton from '$lib/components/SetVideoButton.svelte';
 	import VelocityInputs from '$lib/components/VelocityInputs.svelte';
-	import { sessionVolume, targetLabel, velocityLoss, velocityNotes } from '$lib/domain/calc';
+	import {
+		sessionVolume,
+		suggestLoad,
+		targetLabel,
+		velocityLoss,
+		velocityNotes
+	} from '$lib/domain/calc';
 	import { finishSession, lacksWeight, markDone, weightError } from '$lib/domain/log';
 	import { formatClock, formatDate } from '$lib/domain/date';
+	import { newsKey, signature } from '$lib/domain/news';
+	import { markSeen } from '$lib/seen.svelte';
 	import { SET_TYPE_LABEL, type LoggedExercise, type LoggedSet } from '$lib/domain/types';
 	import { sessionVideoIds } from '$lib/domain/video';
 	import { store, uid } from '$lib/store/db.svelte';
@@ -32,6 +40,15 @@
 			? 'grid-cols-5 md:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))_14rem]'
 			: 'grid-cols-3 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_14rem]'
 	);
+
+	// Opening a session is what takes it off the coach's notifications.
+	$effect(() => {
+		if (store.isCoach && session) {
+			const key = newsKey(store.workspace.activeId, session.id);
+			const current = signature(session);
+			untrack(() => markSeen(key, current));
+		}
+	});
 
 	let restEnds = $state(0);
 	let finishing = $state(false);
@@ -197,6 +214,16 @@
 							<p class="text-sm max-md:col-span-full md:pt-2.5">
 								<span class="font-medium">{i + 1}. {SET_TYPE_LABEL[set.type]}</span>
 								<span class="text-soft">{targetLabel(set, velocity)}</span>
+								{#if set.status === 'pending'}
+									{const load = $derived(
+										suggestLoad(store.db.sessions, exercise.exerciseId, set, {
+											date: session.date,
+											step: store.db.settings.roundTo,
+											skip: session.id
+										})
+									)}
+									{#if load}<span class="block text-accent">Suggested {load} kg</span>{/if}
+								{/if}
 								{#if velocity}
 									{const loss = $derived(velocityLoss(set))}
 									{#if loss !== null}<span class="block">{loss}% velocity loss</span>{/if}

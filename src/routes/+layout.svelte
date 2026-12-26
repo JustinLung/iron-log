@@ -14,9 +14,12 @@
 	import ProfileSetup from '$lib/components/ProfileSetup.svelte';
 	import SignIn from '$lib/components/SignIn.svelte';
 	import Nav from '$lib/components/Nav.svelte';
+	import NewPassword from '$lib/components/NewPassword.svelte';
 	import ViewSwitcher from '$lib/components/ViewSwitcher.svelte';
 	import { consistency } from '$lib/domain/calc';
 	import { addDays, formatDate, today } from '$lib/domain/date';
+	import { coachNews } from '$lib/domain/news';
+	import { seenSessions } from '$lib/seen.svelte';
 	import { pageItems, staggerIn } from '$lib/motion';
 	import { NAV, initials, isActive } from '$lib/nav';
 	import { store } from '$lib/store/db.svelte';
@@ -82,7 +85,19 @@
 
 	const notifications = $derived.by(() => {
 		if (!store.ready) return [];
-		const list: { text: string; href: string }[] = [];
+		const list: { text: string; href: string; athleteId?: string }[] = [];
+		if (store.isCoach) {
+			for (const news of coachNews(store.workspace.athletes, seenSessions(), today()).slice(
+				0,
+				10
+			)) {
+				list.push({
+					text: `${news.text}, ${formatDate(news.date)}`,
+					href: `/sessions/${news.sessionId}`,
+					athleteId: news.athleteId
+				});
+			}
+		}
 		if (openSession) {
 			list.push({
 				text: `${openSession.name} is still in progress`,
@@ -144,6 +159,8 @@
 		{@render unreadable()}
 		{#if store.gate === 'sign-in'}
 			<SignIn />
+		{:else if store.gate === 'new-password'}
+			<NewPassword />
 		{:else if store.gate === 'set-up'}
 			<ProfileSetup />
 		{:else if store.gate === 'no-athletes'}
@@ -236,11 +253,15 @@
 					</button>
 					{#if notices}
 						<ul
-							class="absolute right-0 mt-2 w-72 max-w-[80vw] rounded-panel border border-line bg-raised p-1.5 text-sm max-sm:-right-24"
+							class="absolute right-0 mt-2 max-h-[70dvh] w-72 max-w-[80vw] overflow-y-auto rounded-panel border border-line bg-raised p-1.5 text-sm max-sm:-right-24"
 						>
-							{#each notifications as notice (notice.text)}
+							{#each notifications as notice (notice.athleteId ? notice.href + notice.athleteId : notice.text)}
 								<li>
-									<a href={notice.href} class="block rounded-control p-2.5 hover:bg-card">
+									<a
+										href={notice.href}
+										class="block rounded-control p-2.5 hover:bg-card"
+										onclick={() => notice.athleteId && store.select(notice.athleteId)}
+									>
 										{notice.text}
 									</a>
 								</li>
@@ -266,6 +287,12 @@
 			<ViewSwitcher />
 
 			{@render unreadable()}
+
+			{#if store.offline}
+				<p role="status" class="bg-raised px-6 py-2 text-sm text-warning">
+					Offline. This is what this device last loaded. Changes are sent once you reconnect.
+				</p>
+			{/if}
 
 			{#if store.error}
 				<div class="flex flex-wrap items-center gap-3 bg-raised px-6 py-2 text-sm">

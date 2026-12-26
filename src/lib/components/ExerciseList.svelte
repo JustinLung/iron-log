@@ -4,7 +4,7 @@
 	import ExerciseRow from './ExerciseRow.svelte';
 	import LastTime from './LastTime.svelte';
 	import LogSheet from './LogSheet.svelte';
-	import SetVideoButton from './SetVideoButton.svelte';
+	import VideoButton from './VideoButton.svelte';
 	import { prescribe } from '$lib/domain/log';
 	import type { Day, Week } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
@@ -51,7 +51,13 @@
 				{const name = $derived(store.exercise(exercise.exerciseId)?.name ?? 'Unknown exercise')}
 				<div class="flex flex-wrap gap-2 pb-3">
 					{#each filmed as { set, n } (set.id)}
-						<SetVideoButton {set} label="set {n + 1} of {name}" text="Video, set {n + 1}" />
+						<VideoButton
+							holder={set}
+							target={{ kind: 'set', sessionId: session!.id, setId: set.id }}
+							comments
+							label="set {n + 1} of {name}"
+							text="Video, set {n + 1}"
+						/>
 					{/each}
 				</div>
 			{/if}

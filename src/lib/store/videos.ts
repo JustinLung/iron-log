@@ -33,12 +33,12 @@ async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) =>
 }
 
 /** Resumable, so a dropped gym connection does not start the file again. */
-function upload(path: string, file: File, onprogress: (fraction: number) => void) {
+function upload(path: string, file: Blob, onprogress: (fraction: number) => void) {
 	const project = new URL(supabaseUrl);
 	// Supabase serves large uploads from a separate host.
 	project.hostname = project.hostname.replace(/\.supabase\.co$/, '.storage.supabase.co');
 	return new Promise<void>((resolve, reject) => {
-		new Upload(file, {
+		const transfer = new Upload(file, {
 			endpoint: new URL('/storage/v1/upload/resumable', project).href,
 			retryDelays: [0, 3000, 5000, 10000, 20000],
 			// The token can expire during a long upload, so it is read for every request.
@@ -49,25 +49,39 @@ function upload(path: string, file: File, onprogress: (fraction: number) => void
 			},
 			uploadDataDuringCreation: true,
 			removeFingerprintOnSuccess: true,
+			// A file read back from the queue has no name to tell it apart by.
+			fingerprint: async () => `ironlog:${path}`,
 			metadata: { bucketName: BUCKET, objectName: path, contentType: file.type },
 			// Supabase requires exactly this size.
 			chunkSize: 6 * 1024 * 1024,
 			onProgress: (sent, total) => onprogress(sent / total),
 			onSuccess: () => resolve(),
 			onError: reject
-		}).start();
+		});
+		// Carries on where an earlier visit stopped.
+		transfer
+			.findPreviousUploads()
+			.then(([previous]) => {
+				if (previous) transfer.resumeFromPreviousUpload(previous);
+				transfer.start();
+			})
+			.catch(reject);
 	});
 }
 
 export async function saveVideo(
 	athleteId: string,
 	id: string,
-	file: File,
+	file: Blob,
 	onprogress: (fraction: number) => void
 ) {
 	if (supabase) await upload(`${athleteId}/${id}`, file, onprogress);
 	else await run('readwrite', (s) => s.put(file, id));
 }
+
+/** A file kept in this browser, whether or not the app is signed in. */
+export const localVideo = (id: string) =>
+	run<Blob | undefined>('readonly', (s) => s.get(id) as IDBRequest<Blob | undefined>);
 
 /** An address a video element can play, or undefined if there is no file. */
 export async function videoUrl(athleteId: string, id: string): Promise<string | undefined> {
@@ -78,10 +92,7 @@ export async function videoUrl(athleteId: string, id: string): Promise<string | 
 			.createSignedUrl(`${athleteId}/${id}`, 3600);
 		return data?.signedUrl;
 	}
-	const blob = await run<Blob | undefined>(
-		'readonly',
-		(s) => s.get(id) as IDBRequest<Blob | undefined>
-	);
+	const blob = await localVideo(id);
 	return blob && URL.createObjectURL(blob);
 }
 

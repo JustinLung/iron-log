@@ -2,6 +2,8 @@
 	import { competitionSchema, type Competition } from '$lib/domain/types';
 	import { today } from '$lib/domain/date';
 	import { linkErrors, parseForm } from '$lib/forms';
+	import { keep, unitMessage } from '$lib/domain/units';
+	import { shown, unit } from '$lib/units';
 	import { store, uid } from '$lib/store/db.svelte';
 
 	let { competition, onsave }: { competition?: Competition; onsave: (value: Competition) => void } =
@@ -18,7 +20,11 @@
 		const result = parseForm(event, competitionSchema, (data) => ({
 			...data,
 			id: competition?.id ?? uid(),
-			bodyweight: Number(data.bodyweight),
+			bodyweight: keep(
+				Number(data.bodyweight),
+				competition?.bodyweight ?? store.db.athlete.bodyweight,
+				unit()
+			),
 			attempts: competition ? $state.snapshot(competition.attempts) : blank()
 		}));
 		errors = result.errors;
@@ -30,7 +36,7 @@
 		['date', 'Date', 'date'],
 		['federation', 'Federation', 'text'],
 		['weightClass', 'Weight class', 'text'],
-		['bodyweight', 'Bodyweight, kg', 'number'],
+		['bodyweight', 'Bodyweight', 'number'],
 		['location', 'Location', 'text']
 	] as const;
 	const fallback = $derived({
@@ -46,16 +52,18 @@
 <form class="grid gap-3 sm:grid-cols-2" onsubmit={submit} {@attach linkErrors(errors)} novalidate>
 	{#each FIELDS as [key, label, type] (key)}
 		<label class="field">
-			{label}
+			{label}{key === 'bodyweight' ? `, ${unit()}` : ''}
 			<input
 				class="input"
 				name={key}
 				{type}
 				step="0.05"
-				value={competition?.[key] ?? fallback[key]}
+				value={key === 'bodyweight'
+					? shown(competition?.bodyweight ?? fallback.bodyweight)
+					: (competition?.[key] ?? fallback[key])}
 				aria-invalid={!!errors[key]}
 			/>
-			<span class="text-error">{errors[key]}</span>
+			<span class="text-error">{unitMessage(errors[key], unit())}</span>
 		</label>
 	{/each}
 	<label class="field">

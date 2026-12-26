@@ -2,7 +2,7 @@
 	import { shown, unit } from '$lib/units';
 	import { targetLabel, velocityLoss, velocityNotes } from '$lib/domain/calc';
 	import CheckIn from './CheckIn.svelte';
-	import SetVideoButton from './SetVideoButton.svelte';
+	import VideoButton from './VideoButton.svelte';
 	import { SET_TYPE_LABEL, type LoggedSet, type Session } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 
@@ -78,7 +78,13 @@
 						<td class={set.status === 'done' ? '' : 'text-soft'}>{STATUS[set.status]}</td>
 						<td>
 							{#if set.video}
-								<SetVideoButton {set} label="set {i + 1} of {name}" text="Watch" />
+								<VideoButton
+									holder={set}
+									target={{ kind: 'set', sessionId: session.id, setId: set.id }}
+									comments
+									label="set {i + 1} of {name}"
+									text="Watch"
+								/>
 							{:else}
 								<span class="text-soft">–</span>
 							{/if}

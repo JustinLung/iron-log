@@ -8,6 +8,7 @@
 	import { dots, meetTotal, wilks } from '$lib/domain/calc';
 	import { formatDate } from '$lib/domain/date';
 	import { store } from '$lib/store/db.svelte';
+	import { shown, unit, weight } from '$lib/units';
 
 	let creating = $state(false);
 	const list = $derived([...store.db.competitions].sort((a, b) => b.date.localeCompare(a.date)));
@@ -28,9 +29,9 @@
 	<h2 id="totals">Total progression</h2>
 	<Chart
 		label="Competition total by meet"
-		unit="kg"
+		unit={unit()}
 		labels={totals.map((c) => formatDate(c.date, long))}
-		series={[{ name: 'Total', tone: 'accent', data: totals.map(meetTotal) }]}
+		series={[{ name: 'Total', tone: 'accent', data: totals.map((c) => shown(meetTotal(c))) }]}
 	/>
 </section>
 
@@ -55,7 +56,7 @@
 						</td>
 						<td class="text-soft">{formatDate(meet.date, long)}</td>
 						<td class="text-soft capitalize">{meet.status}</td>
-						<td>{total ? `${total} kg` : 'None yet'}</td>
+						<td>{total ? weight(total) : 'None yet'}</td>
 						<td>{total ? dots(total, meet.bodyweight, store.db.athlete.sex) : ''}</td>
 						<td>{total ? wilks(total, meet.bodyweight, store.db.athlete.sex) : ''}</td>
 					</tr>

@@ -1,0 +1,117 @@
+/** Stand-ins for the database, storage and browser behind the store. Only used by its tests. */
+import { exerciseLibrary } from '../data/exercises.ts';
+import { parseCache, serializeCache } from '../domain/cache.ts';
+import { changeKey, snapshot, type Change, type Snapshot } from '../domain/sync.ts';
+import type { Db } from '../domain/types.ts';
+import type { Upload } from '../domain/uploads.ts';
+
+const account = { id: 'me', name: 'Anna', role: 'athlete' as const };
+
+type Cell = { athleteId: string; table: Change['table']; id: string; value: string };
+
+export const world = {
+	cells: new Map<string, Cell & { revision: number }>(),
+	revision: 0,
+	/** False while the database cannot be reached. */
+	online: true,
+	/** Set to have every write turned down with this Postgres code. */
+	refuse: '',
+	queue: new Map<string, { upload: Upload; file: Blob }>(),
+	/** What the next uploads end in: a status, 0 for no answer, or nothing for success. */
+	storage: undefined as number | undefined,
+	stored: new Set<string>(),
+
+	/** Starts over with one athlete holding this log. */
+	seed(athleteId: string, log: Db) {
+		this.cells.clear();
+		this.queue.clear();
+		this.stored.clear();
+		this.online = true;
+		this.refuse = '';
+		this.storage = undefined;
+		for (const [key, cell] of snapshot([{ id: athleteId, log }])) {
+			this.cells.set(key, { ...cell, revision: ++this.revision });
+		}
+	},
+	/** An edit made on another device. */
+	edit(key: string, change: (data: Record<string, unknown>) => void) {
+		const cell = this.cells.get(key)!;
+		const data = JSON.parse(cell.value);
+		change(data);
+		this.cells.set(key, { ...cell, value: JSON.stringify(data), revision: ++this.revision });
+	},
+	data: (key: string) => JSON.parse(world.cells.get(key)!.value)
+};
+
+function reach() {
+	if (!world.online) throw new Error('unreachable');
+}
+
+export const has = { revisions: true, comments: true, seen: true };
+export const readAccount = async () => (reach(), account);
+export async function readAthletes() {
+	reach();
+	const copy = serializeCache(account, world.cells as Snapshot);
+	return { athletes: parseCache(copy, exerciseLibrary)!.athletes, unreadable: [] as string[] };
+}
+export async function readCurrent(change: Change) {
+	reach();
+	const cell = world.cells.get(changeKey(change));
+	return { value: cell?.value ?? null, revision: cell?.revision ?? null };
+}
+export async function send(change: Change, revision?: number | null) {
+	reach();
+	if (world.refuse) throw Object.assign(new Error('Refused'), { code: world.refuse });
+	const key = changeKey(change);
+	const { athleteId, table, id, value, removed } = change;
+	if (revision !== undefined && (world.cells.get(key)?.revision ?? null) !== revision) return false;
+	if (removed) world.cells.delete(key);
+	else world.cells.set(key, { athleteId, table, id, value, revision: ++world.revision });
+	return true;
+}
+export const createOwnAthlete = async () => {};
+
+export const supabase = {
+	auth: {
+		getSession: async () => ({ data: { session: {} } }),
+		signOut: async () => ({ error: null })
+	}
+};
+
+export const readCopy = async () => null;
+export const writeCopy = async () => {};
+export const removeCopy = async () => {};
+export const syncSeen = async () => {};
+
+export async function saveVideo(athleteId: string, id: string) {
+	const status = world.storage;
+	if (status === undefined) return void world.stored.add(`${athleteId}/${id}`);
+	throw Object.assign(new Error('Upload failed'), {
+		originalResponse: status ? { getStatus: () => status } : null
+	});
+}
+export async function deleteVideos(athleteId: string, ids: string[]) {
+	for (const id of ids) world.stored.delete(`${athleteId}/${id}`);
+}
+export const videoUrl = async () => undefined;
+export const localVideo = async () => undefined;
+export const clearVideos = async () => {};
+
+export const listUploads = async () => [...world.queue.values()].map((k) => k.upload);
+export const uploadFile = async (id: string) => world.queue.get(id)?.file;
+export const putUpload = async (upload: Upload, file: Blob) =>
+	void world.queue.set(upload.id, { upload, file });
+export const removeUpload = async (id: string) => void world.queue.delete(id);
+
+const memory = new Map<string, string>();
+Object.assign(globalThis, {
+	localStorage: {
+		getItem: (key: string) => memory.get(key) ?? null,
+		setItem: (key: string, value: string) => void memory.set(key, value),
+		removeItem: (key: string) => void memory.delete(key),
+		clear: () => memory.clear()
+	},
+	document: { querySelector: () => null },
+	location: { search: '', assign: () => {} }
+});
+Object.defineProperty(globalThis.navigator, 'onLine', { get: () => world.online });

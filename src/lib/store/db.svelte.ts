@@ -1,4 +1,5 @@
-import { clearVideos } from './videos';
+import { clearVideos, saveVideo } from './videos';
+import { Uploads } from './uploads.svelte';
 import {
 	createOwnAthlete,
 	has,
@@ -42,9 +43,17 @@ import {
 	type Db,
 	type ExerciseDef,
 	type Program,
-	type Session
+	type Session,
+	type Unit
 } from '$lib/domain/types';
-import { emptyLog, parseWorkspace, type Role, type Workspace } from '$lib/domain/workspace';
+import { holderOf, videoPrefix, type Target } from '$lib/domain/uploads';
+import {
+	emptyLog,
+	parseWorkspace,
+	startingSettings,
+	type Role,
+	type Workspace
+} from '$lib/domain/workspace';
 
 const KEY = 'ironlog:db';
 const ACTIVE = 'ironlog:athlete';
@@ -72,7 +81,16 @@ class Store {
 	/** True when signed in to Supabase rather than running locally. */
 	readonly remote = !!supabase;
 	account = $state.raw<Account | null>(null);
+	/** Uploads that are not queued, so closing the page would lose them. */
 	uploading = $state(0);
+	/** How far the changes being sent have got. */
+	saving = $state.raw<{ done: number; total: number } | null>(null);
+	/** Videos waiting to reach storage. */
+	readonly uploads = new Uploads({
+		accountId: () => this.account?.id,
+		log: (athleteId) => this.workspace?.athletes.find((a) => a.id === athleteId)?.log,
+		save: () => this.save()
+	});
 	/** True while showing the copy on this device because the database cannot be reached. */
 	offline = $state(false);
 	/** False when the database has not had migration 0003, so there is nowhere to put comments. */
@@ -182,6 +200,7 @@ class Store {
 			this.adopt(account.role, chosen, athletes);
 			this.gate = 'open';
 			void this.syncSeen();
+			void this.sendVideos();
 		} catch (error) {
 			// A code means the database answered; without one it was not reached.
 			if (!(error as { code?: string }).code) {
@@ -204,6 +223,7 @@ class Store {
 		const chosen = this.workspace?.activeId ?? localStorage.getItem(ACTIVE);
 		this.adopt(cached.account.role, chosen, cached.athletes);
 		this.gate = 'open';
+		void this.sendVideos();
 		return true;
 	}
 
@@ -276,6 +296,7 @@ class Store {
 			// Losing the last athlete changes which screen is shown.
 			if (!athletes.length) return void (await this.loadRemote());
 			const fresh = snapshot(athletes);
+			void this.sendVideos();
 			if (!this.pending().length) this.error = '';
 			if (!changes(this.saved, fresh).length) return;
 			this.adopt(this.workspace.role, this.workspace.activeId, athletes, fresh);
@@ -286,18 +307,61 @@ class Store {
 		}
 	}
 
+	private async sendVideos() {
+		await this.uploads.load();
+		await this.uploads.run();
+	}
+
+	/**
+	 * Adds a video to a set, record or exercise of an athlete. With an account it is queued, and
+	 * appears on the item once the file has arrived.
+	 */
+	async addVideo(
+		athleteId: string,
+		target: Target,
+		file: Blob & { name?: string },
+		{ name = file.name ?? 'video', onprogress = (() => {}) as (fraction: number) => void } = {}
+	) {
+		const video = {
+			id: videoPrefix(target) + uid(),
+			name,
+			size: file.size,
+			addedAt: Date.now()
+		};
+		if (this.remote) {
+			try {
+				return await this.uploads.add(athleteId, target, video, file);
+			} catch {
+				// No room to keep it for later, so it goes now or not at all.
+			}
+		}
+		this.uploading++;
+		try {
+			await saveVideo(athleteId, video.id, file, onprogress);
+			const log = this.workspace.athletes.find((a) => a.id === athleteId)?.log;
+			const holder = log && holderOf(log, target);
+			if (holder) holder.video = video;
+		} finally {
+			this.uploading--;
+		}
+	}
+
 	private syncSeen() {
 		return syncSeen(new Set(this.workspace.athletes.map((a) => a.id)));
 	}
 
-	async createProfile(athlete: Athlete) {
-		await createOwnAthlete(athlete);
+	async createProfile(athlete: Athlete, unit: Unit) {
+		await createOwnAthlete(athlete, unit);
 		await this.loadRemote();
 	}
 
 	async signOut() {
 		await this.flush();
 		if (this.unsaved) return;
+		if (this.uploads.list.length) {
+			this.error = 'Videos are still waiting to upload. Let them finish, or discard them, first.';
+			return;
+		}
 		await removeCopy();
 		const result = await supabase?.auth.signOut();
 		// Without a connection the server cannot be told, but this device still has to be signed out.
@@ -357,9 +421,17 @@ class Store {
 		this.sending ??= (async () => {
 			clearTimeout(this.retry);
 			const before = this.sent;
+			const queued = this.pending();
+			let done = 0;
+			if (queued.length) this.saving = { done, total: queued.length };
+			const counted: typeof send = async (...args) => {
+				const written = await send(...args);
+				if (written) this.saving = { done: ++done, total: queued.length };
+				return written;
+			};
 			const { sent, refused, conflicts, waiting } = await sendAll(
-				this.pending(),
-				{ read: readCurrent, send },
+				queued,
+				{ read: readCurrent, send: counted },
 				this.attempted
 			);
 			for (const done of sent) this.settle(done);
@@ -370,7 +442,10 @@ class Store {
 				this.keepCache();
 			}
 			await this.report(refused, waiting);
-		})().finally(() => (this.sending = undefined));
+		})().finally(() => {
+			this.sending = undefined;
+			this.saving = null;
+		});
 		return this.sending;
 	}
 
@@ -474,12 +549,18 @@ class Store {
 		this.resolve(conflict, 'theirs');
 	}
 
-	save(data = JSON.stringify(this.workspace)) {
+	/** How many changes the database does not have yet. */
+	get unsentCount() {
+		return this.pending().length;
+	}
+
+	/** Signed in, the promise settles once an attempt to send has finished. */
+	save(data = JSON.stringify(this.workspace)): Promise<void> | void {
 		if (!this.ready) return;
 		if (this.remote) {
 			this.persist();
 			// A change made while sending goes in the next round.
-			return void (this.sending ?? Promise.resolve()).then(() => this.flush());
+			return (this.sending ?? Promise.resolve()).then(() => this.flush());
 		}
 		try {
 			localStorage.setItem(KEY, data);
@@ -514,11 +595,13 @@ class Store {
 		if (athlete) athlete.log.velocityTracking = on;
 	}
 
-	addAthlete(athlete: Athlete) {
+	addAthlete(athlete: Athlete, unit: Unit) {
 		// Athletes with an account add themselves, by inviting their coach.
 		if (!this.isCoach || this.remote) return;
 		const id = uid();
-		this.workspace.athletes.push({ id, log: emptyLog(athlete, exerciseLibrary) });
+		const log = emptyLog(athlete, exerciseLibrary);
+		log.settings = startingSettings(unit);
+		this.workspace.athletes.push({ id, log });
 		this.select(id);
 	}
 

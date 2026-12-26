@@ -17,6 +17,14 @@ export const liftSchema = z.enum(['squat', 'bench', 'deadlift']);
 export const categorySchema = z.enum(['squat', 'bench', 'deadlift', 'accessory']);
 export const setTypeSchema = z.enum(['warmup', 'top', 'backoff', 'amrap', 'technique', 'working']);
 
+/** What a log keeps about an uploaded video. The file itself is stored apart, under the id. */
+export const videoSchema = z.object({
+	id,
+	name: z.string(),
+	size: z.number().int().min(0),
+	addedAt: z.number()
+});
+
 export const exerciseDefSchema = z.object({
 	id,
 	name: z.string().trim().min(2, 'Name needs at least 2 characters'),
@@ -26,6 +34,8 @@ export const exerciseDefSchema = z.object({
 	muscles: z.string().min(1, 'Add the primary muscle group'),
 	description: z.string().default(''),
 	videoUrl: link.default(''),
+	/** An uploaded file, apart from the link. */
+	video: videoSchema.optional(),
 	custom: z.boolean().default(false)
 });
 
@@ -78,14 +88,6 @@ export const programSchema = z.object({
 	/** Days planned before this still count as missed. Absent on programs archived earlier. */
 	archivedAt: isoDate.optional(),
 	blocks: z.array(blockSchema)
-});
-
-/** What a log keeps about a set's video. The file itself is stored apart, under the id. */
-export const videoSchema = z.object({
-	id,
-	name: z.string(),
-	size: z.number().int().min(0),
-	addedAt: z.number()
 });
 
 export const loggedSetSchema = z.object({
@@ -145,7 +147,8 @@ export const recordSchema = z.object({
 		.min(1, 'Enter 1 to 100 reps')
 		.max(100, 'Enter 1 to 100 reps'),
 	date: isoDate,
-	videoUrl: link
+	videoUrl: link,
+	video: videoSchema.optional()
 });
 
 export const attemptSchema = z.object({

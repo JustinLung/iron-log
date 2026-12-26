@@ -1,22 +1,24 @@
 <script lang="ts">
-	import { athleteSchema } from '$lib/domain/types';
+	import { athleteSchema, type Unit } from '$lib/domain/types';
+	import { fromUnit, unitMessage } from '$lib/domain/units';
 	import { linkErrors, parseForm } from '$lib/forms';
 	import { store } from '$lib/store/db.svelte';
 
 	let errors = $state<Record<string, string>>({});
 	let failure = $state('');
+	let unit = $state<Unit>('kg');
 
 	async function submit(event: SubmitEvent) {
 		const result = parseForm(event, athleteSchema, (data) => ({
 			...data,
-			bodyweight: Number(data.bodyweight),
+			bodyweight: fromUnit(Number(data.bodyweight), unit),
 			trainingMax: { squat: 0, bench: 0, deadlift: 0 }
 		}));
 		errors = result.errors;
 		failure = '';
 		if (!result.data) return;
 		try {
-			await store.createProfile(result.data);
+			await store.createProfile(result.data, unit);
 		} catch {
 			failure = 'Your profile could not be saved. Try again.';
 		}
@@ -49,10 +51,15 @@
 		</span>
 	</label>
 	<label class="field">
-		Bodyweight, kg<input class="input" type="number" step="0.05" name="bodyweight" /><span
+		Weights in<select class="input" bind:value={unit}>
+			<option value="kg">Kilograms</option><option value="lb">Pounds</option>
+		</select>
+	</label>
+	<label class="field">
+		Bodyweight, {unit}<input class="input" type="number" step="0.05" name="bodyweight" /><span
 			class="text-error"
 		>
-			{errors.bodyweight}
+			{unitMessage(errors.bodyweight, unit)}
 		</span>
 	</label>
 	<button type="submit" class="btn btn-primary justify-center">Save profile</button>

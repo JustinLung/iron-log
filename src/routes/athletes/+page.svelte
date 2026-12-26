@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { Unit } from '$lib/domain/types';
+	import { fromUnit, unitMessage } from '$lib/domain/units';
 	import { goto } from '$app/navigation';
 	import Plus from '@lucide/svelte/icons/plus';
 	import CoachLinks from '$lib/components/CoachLinks.svelte';
@@ -24,23 +26,24 @@
 
 	let adding = $state(false);
 	let errors = $state<Record<string, string>>({});
+	let unit = $state<Unit>('kg');
 
 	function add(event: SubmitEvent) {
 		const result = parseForm(event, athleteSchema, (data) => ({
 			name: data.name,
 			sex: data.sex,
 			weightClass: data.weightClass,
-			bodyweight: Number(data.bodyweight),
+			bodyweight: fromUnit(Number(data.bodyweight), unit),
 			trainingMax: {
-				squat: Number(data.squat),
-				bench: Number(data.bench),
-				deadlift: Number(data.deadlift)
+				squat: fromUnit(Number(data.squat), unit),
+				bench: fromUnit(Number(data.bench), unit),
+				deadlift: fromUnit(Number(data.deadlift), unit)
 			}
 		}));
 		errors = result.errors;
 		if (!result.data) return;
 		adding = false;
-		store.addAthlete(result.data);
+		store.addAthlete(result.data, unit);
 		goto('/programs');
 	}
 
@@ -161,20 +164,25 @@
 			</span>
 		</label>
 		<label class="field">
-			Bodyweight, kg<input class="input" type="number" step="0.05" name="bodyweight" /><span
+			Weights in<select class="input" bind:value={unit}>
+				<option value="kg">Kilograms</option><option value="lb">Pounds</option>
+			</select>
+		</label>
+		<label class="field">
+			Bodyweight, {unit}<input class="input" type="number" step="0.05" name="bodyweight" /><span
 				class="text-error"
 			>
-				{errors.bodyweight}
+				{unitMessage(errors.bodyweight, unit)}
 			</span>
 		</label>
 		<fieldset class="grid grid-cols-3 gap-3 sm:col-span-2">
-			<legend class="mb-2 text-sm">Training max, kg</legend>
+			<legend class="mb-2 text-sm">Training max, {unit}</legend>
 			{#each MAXES as [key, label] (key)}
 				<label class="field">
 					{label}<input class="input" type="number" step="0.5" name={key} value="0" /><span
 						class="text-error"
 					>
-						{errors[`trainingMax.${key}`]}
+						{unitMessage(errors[`trainingMax.${key}`], unit)}
 					</span>
 				</label>
 			{/each}

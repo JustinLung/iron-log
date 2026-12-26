@@ -162,7 +162,7 @@
 <!-- A modal drawer left open past the lg breakpoint would keep the desktop page inert. -->
 <svelte:window
 	onfocus={() => store.refresh()}
-	ononline={() => store.refresh()}
+	ononline={() => (store.refresh(), store.uploads.run())}
 	onresize={() => matchMedia('(min-width: 64rem)').matches && (drawer = false)}
 	onpagehide={() => store.persist()}
 	onbeforeunload={(event) => {
@@ -345,6 +345,27 @@
 						</li>
 					{/each}
 				</ul>
+			{/if}
+
+			{#if store.uploads.list.length}
+				{const failed = $derived(store.uploads.list.filter((u) => u.problem))}
+				{const waiting = $derived(store.uploads.list.length - failed.length)}
+				<div class="grid gap-2 bg-raised px-6 py-2 text-sm">
+					{#if waiting}
+						<p role="status" class="text-soft">
+							{waiting === 1 ? '1 video is' : `${waiting} videos are`} waiting to upload. Kept on this
+							device.
+						</p>
+					{/if}
+					{#each failed as upload (upload.id)}
+						<div class="flex flex-wrap items-center gap-3">
+							<p role="alert" class="text-error">{upload.video.name}: {upload.problem}</p>
+							<button type="button" class="btn" onclick={() => store.uploads.discard(upload.id)}>
+								Discard<span class="sr-only">&nbsp;{upload.video.name}</span>
+							</button>
+						</div>
+					{/each}
+				</div>
 			{/if}
 
 			{#if store.error}

@@ -8,7 +8,7 @@
 	import LastTime from './LastTime.svelte';
 	import Modal from './Modal.svelte';
 	import NumberInput from './NumberInput.svelte';
-	import SetVideoButton from './SetVideoButton.svelte';
+	import VideoButton from './VideoButton.svelte';
 	import VelocityInputs from './VelocityInputs.svelte';
 	import { rowLabel, suggestLoad, velocityLoss, velocityNotes } from '$lib/domain/calc';
 	import { lacksWeight, lastTime, markDone, prescribe, weightError } from '$lib/domain/log';
@@ -173,7 +173,12 @@
 								<ArrowDown size={15} />
 							</button>
 						{/if}
-						{#if logged}<SetVideoButton {set} label="set {i + 1} of {name}" />{/if}
+						{#if logged}<VideoButton
+								holder={set}
+								target={{ kind: 'set', sessionId: session!.id, setId: set.id }}
+								comments
+								label="set {i + 1} of {name}"
+							/>{/if}
 						<button
 							type="button"
 							class="btn btn-icon {set.status === 'done' ? 'btn-primary' : ''}"

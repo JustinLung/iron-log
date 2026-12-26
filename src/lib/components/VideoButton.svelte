@@ -8,9 +8,10 @@
 	import Modal from './Modal.svelte';
 	import type { SetVideo } from '$lib/domain/types';
 	import type { Target } from '$lib/domain/uploads';
-	import { videoProblem, VIDEO_TYPES } from '$lib/domain/video';
+	import { FREE_PLAN_BYTES, videoProblem, VIDEO_TYPES } from '$lib/domain/video';
+	import { canShrink, shrink } from '$lib/store/shrink';
 	import { store } from '$lib/store/db.svelte';
-	import { deleteVideos, videoUrl } from '$lib/store/videos';
+	import { videoUrl } from '$lib/store/videos';
 
 	/**
 	 * Upload for whoever may add this video, playback for both. `holder` is the set, record or
@@ -39,6 +40,11 @@
 	let url = $state('');
 	let missing = $state(false);
 	let unplayable = $state(false);
+	/** A file over the free plan's limit, waiting for a choice. */
+	let large = $state.raw<File>();
+	let choosing = $state(false);
+	let shrinking = $state(false);
+	const megabytes = (bytes: number) => Math.round(bytes / 1024 / 1024);
 
 	$effect(() => {
 		const id = watching ? holder.video?.id : undefined;
@@ -66,12 +72,42 @@
 		failed = true;
 	}
 
-	async function upload(input: HTMLInputElement) {
+	function pick(input: HTMLInputElement) {
 		const file = input.files?.[0];
 		input.value = '';
 		if (!file) return;
+		// With an account, a large file may be refused, so ask before sending it.
+		const typed = VIDEO_TYPES.includes(file.type);
+		if (store.remote && typed && file.size > FREE_PLAN_BYTES) {
+			large = file;
+			choosing = true;
+		} else void add(file);
+	}
+
+	async function makeSmaller() {
+		const file = large!;
+		choosing = false;
+		shrinking = busy = true;
+		progress = 0;
+		let smaller: File;
+		try {
+			smaller = await shrink(file, (f) => (progress = f));
+		} catch {
+			busy = false;
+			return fail('This browser could not make the video smaller. Trim it, or record at 720p.');
+		} finally {
+			shrinking = false;
+		}
+		await add(smaller);
+	}
+
+	async function add(file: File) {
+		choosing = false;
 		const problem = videoProblem(file);
-		if (problem) return fail(problem);
+		if (problem) {
+			busy = false;
+			return fail(problem);
+		}
 		busy = true;
 		progress = 0;
 		try {
@@ -95,14 +131,10 @@
 		const id = holder.video?.id;
 		const athlete = store.workspace.activeId;
 		if (!id) return;
-		try {
-			await deleteVideos(athlete, [id]);
-			store.forgetComments([id]);
-			watching = false;
-			holder.video = undefined;
-		} catch {
-			fail('The video could not be removed. Check your connection and try again.');
-		}
+		store.forgetComments([id]);
+		watching = false;
+		holder.video = undefined;
+		await store.removeVideos(athlete, [id]);
 	}
 </script>
 
@@ -138,7 +170,7 @@
 		title="Add video"
 	>
 		{#if busy}
-			{#if store.remote}
+			{#if store.remote || shrinking}
 				<span class="text-xs tabular-nums">{Math.round(progress * 100)}%</span>
 			{:else}
 				<Loader size={15} class="motion-safe:animate-spin" />
@@ -146,13 +178,15 @@
 		{:else}
 			<Upload size={15} />
 		{/if}
-		<span class="sr-only">{busy ? 'Saving video' : 'Add video'}, {label}</span>
+		<span class="sr-only">
+			{shrinking ? 'Making the video smaller' : busy ? 'Saving video' : 'Add video'}, {label}
+		</span>
 		<input
 			type="file"
 			accept={VIDEO_TYPES.join(',')}
 			class="sr-only"
 			disabled={busy}
-			onchange={(e) => upload(e.currentTarget)}
+			onchange={(e) => pick(e.currentTarget)}
 		/>
 	</label>
 {/if}
@@ -214,6 +248,25 @@
 			</button>
 		{/if}
 	</div>
+</Modal>
+
+<Modal bind:open={choosing} title="Large video">
+	{#if large}
+		<div class="grid gap-3">
+			<p>
+				This video is {megabytes(large.size)} MB. Supabase's free plan stops at
+				{megabytes(FREE_PLAN_BYTES)} MB.
+			</p>
+			<div class="flex flex-wrap justify-end gap-2">
+				<button type="button" class="btn" onclick={() => add(large!)}>Upload as it is</button>
+				{#if canShrink()}
+					<button type="button" class="btn btn-primary" onclick={makeSmaller}>
+						Make it smaller (720p)
+					</button>
+				{/if}
+			</div>
+		</div>
+	{/if}
 </Modal>
 
 <Confirm

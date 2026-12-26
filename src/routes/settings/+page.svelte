@@ -7,7 +7,6 @@
 	import { dbSchema, type Db, type Unit } from '$lib/domain/types';
 	import { logVideoIds } from '$lib/domain/video';
 	import { store } from '$lib/store/db.svelte';
-	import { deleteVideos } from '$lib/store/videos';
 
 	const STEPS: Record<Unit, number[]> = { kg: [0.5, 1, 2.5, 5], lb: [1, 2.5, 5] };
 
@@ -49,10 +48,10 @@
 	function replaceLog() {
 		if (!pending) return;
 		const kept = new Set(logVideoIds(pending));
-		deleteVideos(
+		void store.removeVideos(
 			store.workspace.activeId,
 			logVideoIds(store.db).filter((id) => !kept.has(id))
-		).catch(() => {});
+		);
 		store.db = pending;
 		failed = false;
 		message = 'Training log imported.';

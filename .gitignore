@@ -17,3 +17,9 @@ vite.config.ts.timestamp-*
 
 # Personal training data
 import/
+
+/test-results
+/playwright-report
+
+# The Supabase CLI keeps its local state here
+/supabase/.temp

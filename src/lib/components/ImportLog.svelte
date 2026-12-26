@@ -1,6 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { addTo, additions, describeAdditions, readLogs } from '$lib/domain/import';
+	import {
+		addTo,
+		additions,
+		describeAdditions,
+		missingComments,
+		readLogs
+	} from '$lib/domain/import';
 	import { missingVideos } from '$lib/domain/uploads';
 	import type { Db } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
@@ -74,6 +80,12 @@
 		const added = what;
 		const uploads = files;
 		const count = filmed;
+		const comments = missingComments(
+			logs[chosen],
+			store.db,
+			role,
+			uploads.map((u) => u.target.video.id)
+		);
 		busy = true;
 		failed = false;
 		message = '';
@@ -87,8 +99,12 @@
 					? `Saved ${added}.`
 					: '';
 			for (const { target, file } of uploads) {
-				await store.addVideo(athleteId, target.target, file, { name: target.video.name });
+				const { name, id } = target.video;
+				await store.addVideo(athleteId, target.target, file, { name, id });
 			}
+			// After the videos are queued, so that a failure leaves no thread without its video.
+			const log = store.workspace.athletes.find((a) => a.id === athleteId)?.log;
+			log?.comments.push(...comments);
 			message = [saved, count ? `${count} queued to upload.` : ''].filter(Boolean).join(' ');
 			failed = !!store.unsentCount;
 		} catch {

@@ -1,0 +1,127 @@
+import { expect, test, type Page } from '@playwright/test';
+import { ATHLETE, fakeSupabase, USER } from './fake-supabase';
+
+const record = {
+	id: 'r1',
+	exerciseId: 'comp-squat',
+	kind: 'gym',
+	weight: 100,
+	reps: 1,
+	date: '2026-01-01',
+	videoUrl: ''
+};
+const clip = { name: 'pr.mp4', mimeType: 'video/mp4', buffer: Buffer.from('not really a video') };
+
+async function signIn(page: Page, path = '/records') {
+	await page.goto(path);
+	await page.getByLabel('Email').fill(USER.email);
+	await page.getByLabel('Password').fill('test-password');
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+	await expect(page.getByRole('main')).toBeVisible();
+}
+
+test('an edit is saved to the account', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	await fake.attach(context);
+	await signIn(page);
+	await page.getByRole('button', { name: 'Add record' }).click();
+	await page.getByLabel(/^Weight/).fill('105');
+	await page.getByRole('button', { name: 'Save record' }).click();
+	await expect.poll(() => fake.rows('records').length).toBe(1);
+});
+
+test('a video waits through a reload and goes on its record later', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.add('records', record);
+	fake.uploadsFail = true;
+	await fake.attach(context);
+	await signIn(page);
+	await page.locator('input[type=file]').setInputFiles(clip);
+	await expect(page.getByText('1 video is waiting to upload')).toBeVisible();
+
+	await page.reload();
+	await expect(page.getByText('1 video is waiting to upload')).toBeVisible();
+
+	fake.uploadsFail = false;
+	await page.reload();
+	await expect(page.getByRole('button', { name: /^Watch video/ })).toBeVisible();
+	await expect(page.getByText('waiting to upload')).toHaveCount(0);
+	const saved = () => (fake.rows('records')[0].data as { video?: { id: string } }).video;
+	await expect.poll(saved).toBeTruthy();
+	expect(fake.files).toContain(`${ATHLETE}/${saved()!.id}`);
+});
+
+test('a local log is imported', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	await fake.attach(context);
+	await signIn(page, '/settings');
+	const log = {
+		version: 1,
+		athlete: {
+			name: 'Anna',
+			sex: 'female',
+			weightClass: '63',
+			bodyweight: 62,
+			trainingMax: { squat: 100, bench: 60, deadlift: 120 }
+		},
+		settings: { roundTo: 2.5, unit: 'kg', restTimerSound: true },
+		exercises: [],
+		programs: [],
+		sessions: [],
+		records: [record],
+		competitions: []
+	};
+	await page
+		.getByRole('region', { name: 'Import a local log' })
+		.locator('input[type=file]')
+		.setInputFiles({
+			name: 'log.json',
+			mimeType: 'application/json',
+			buffer: Buffer.from(JSON.stringify(log))
+		});
+	await page.getByRole('button', { name: 'Add them' }).click();
+	await expect(page.getByText('Saved 1 record.')).toBeVisible();
+	expect(fake.rows('records')).toHaveLength(1);
+});
+
+test('a large video can be made smaller before it is sent', async ({ page, context }) => {
+	test.setTimeout(90_000);
+	const fake = fakeSupabase();
+	fake.add('records', record);
+	await fake.attach(context);
+	await signIn(page);
+
+	// A second of real video, padded past the limit with a box that players skip.
+	await page.evaluate(async () => {
+		const canvas = Object.assign(document.createElement('canvas'), { width: 1280, height: 960 });
+		const paint = canvas.getContext('2d')!;
+		const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/mp4' });
+		const parts: Blob[] = [];
+		recorder.ondataavailable = (e) => parts.push(e.data);
+		recorder.start();
+		for (let frame = 0; frame < 45; frame++) {
+			paint.fillStyle = `hsl(${frame * 8} 80% 50%)`;
+			paint.fillRect(0, 0, 1280, 960);
+			await new Promise((done) => setTimeout(done, 33));
+		}
+		await new Promise((done) => ((recorder.onstop = done), recorder.stop()));
+		const padding = new Uint8Array(55 * 1024 * 1024);
+		new DataView(padding.buffer).setUint32(0, padding.length);
+		padding.set(
+			[...'free'].map((c) => c.charCodeAt(0)),
+			4
+		);
+		const data = new DataTransfer();
+		data.items.add(new File([...parts, padding], 'big.mp4', { type: 'video/mp4' }));
+		const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+		input.files = data.files;
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+	});
+
+	await expect(page.getByText(/This video is 5\d MB/)).toBeVisible();
+	await page.getByRole('button', { name: 'Make it smaller (720p)' }).click();
+	await expect(page.getByRole('button', { name: /^Watch video/ })).toBeVisible({ timeout: 60_000 });
+	const video = (fake.rows('records')[0].data as { video: { name: string; size: number } }).video;
+	expect(video.name).toBe('big-720p.mp4');
+	expect(video.size).toBeLessThan(5 * 1024 * 1024);
+});

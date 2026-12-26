@@ -19,6 +19,8 @@ export const world = {
 	queue: new Map<string, { upload: Upload; file: Blob }>(),
 	/** What the next uploads end in: a status, 0 for no answer, or nothing for success. */
 	storage: undefined as number | undefined,
+	/** True while files cannot be deleted. */
+	keepFiles: false,
 	stored: new Set<string>(),
 
 	/** Starts over with one athlete holding this log. */
@@ -29,6 +31,7 @@ export const world = {
 		this.online = true;
 		this.refuse = '';
 		this.storage = undefined;
+		this.keepFiles = false;
 		for (const [key, cell] of snapshot([{ id: athleteId, log }])) {
 			this.cells.set(key, { ...cell, revision: ++this.revision });
 		}
@@ -91,6 +94,7 @@ export async function saveVideo(athleteId: string, id: string) {
 	});
 }
 export async function deleteVideos(athleteId: string, ids: string[]) {
+	if (world.keepFiles) throw new Error('unreachable');
 	for (const id of ids) world.stored.delete(`${athleteId}/${id}`);
 }
 export const videoUrl = async () => undefined;

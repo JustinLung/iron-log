@@ -13,13 +13,14 @@ pnpm install
 pnpm dev
 ```
 
-| Command       | Does                        |
-| ------------- | --------------------------- |
-| `pnpm check`  | Type and Svelte checks      |
-| `pnpm lint`   | Prettier check and ESLint   |
-| `pnpm format` | Rewrite files with Prettier |
-| `pnpm test`   | Domain and database tests   |
-| `pnpm build`  | Production build            |
+| Command         | Does                                          |
+| --------------- | --------------------------------------------- |
+| `pnpm check`    | Type and Svelte checks                        |
+| `pnpm lint`     | Prettier check and ESLint                     |
+| `pnpm format`   | Rewrite files with Prettier                   |
+| `pnpm test`     | Domain, store and database tests              |
+| `pnpm test:e2e` | Signed-in screens in Chrome, on a fake server |
+| `pnpm build`    | Production build                              |
 
 Without a Supabase project the app starts in the coach view with three generated sample athletes.
 
@@ -40,7 +41,8 @@ Without a Supabase project the app starts in the coach view with three generated
   out the velocity loss, and the coach can set a target velocity per set row in the program.
 - **Videos:** the athlete adds a video to any set or record, and the coach to a custom exercise
   (MP4, MOV or WebM, up to 200 MB). Signed in, an upload that cannot go now is kept on the device
-  and carries on the next time the app is open.
+  and carries on the next time the app is open. A file over 50 MB, the free plan's limit, can be
+  shrunk to 720p in the browser first.
 - **Video comments:** coach and athlete talk under a set's video; each is told of the other's.
 - **Plates and warm-up:** plates per side and ramp-up sets for any barbell exercise.
 - **Suggestions:** training maxes for the coach (**Profile**) and meet attempts, from the last six
@@ -114,6 +116,21 @@ where id = (select id from auth.users where email = 'coach@example.com');
    The coach accepts it under **Athletes**.
 
 Videos over 50 MB need a paid plan. On one, raise the global file size limit in Storage settings.
+
+## Hosting
+
+The app builds for Vercel. Link the folder, add `PUBLIC_SUPABASE_URL` and
+`PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the project's environment, and deploy:
+
+```bash
+vercel link
+vercel env add PUBLIC_SUPABASE_URL production
+vercel env add PUBLIC_SUPABASE_PUBLISHABLE_KEY production
+vercel deploy --prod
+```
+
+Then set the new address as the Site URL in Supabase, as in step 5 above. A public address lets
+anyone create an athlete account; turn sign-ups off in the Auth settings if that is not wanted.
 
 ## Removing a deleted account's videos
 

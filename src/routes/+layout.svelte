@@ -312,7 +312,15 @@
 					</span>
 				</a>
 				{#if !store.isCoach}
-					<button type="button" class="btn btn-primary" onclick={quickStart}>
+					<!-- On a phone this would only reopen the workout already on screen. -->
+					<button
+						type="button"
+						class={[
+							'btn btn-primary',
+							page.url.pathname === `/sessions/${openSession?.id}` && 'max-sm:hidden'
+						]}
+						onclick={quickStart}
+					>
 						<Play size={15} aria-hidden="true" />
 						<span class="max-sm:sr-only">{openSession ? 'Resume workout' : 'Start workout'}</span>
 					</button>

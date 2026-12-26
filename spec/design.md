@@ -15,6 +15,11 @@ Tokens live in `src/lib/css/app.css` (`@theme`). Use them; do not hard-code colo
 - Content sits in `.panel`. Controls use `.btn`, `.input`, `.field`, `.table`.
 - Must work from a phone width up; wide tables scroll inside their panel. A layout that cannot
   shrink gets a phone version instead (the calendar shows a week below `md`, a month above).
+- On a phone the dashboard is a grid of tiles that fits one screen: the next workout, the key
+  numbers and shortcuts. Charts and history stay on their own pages.
+- On a phone the workout log shows one open set, and so one open exercise; the rest are one line
+  each and open on tap. The set just finished stays open until the next one is, so that its video
+  can still be added.
 - Reuse `Modal`, `Confirm`, `Segmented`, `Empty` and `NumberInput` before writing another.
 
 ## Accessibility

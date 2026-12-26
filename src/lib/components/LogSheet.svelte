@@ -11,7 +11,7 @@
 	import VideoButton from './VideoButton.svelte';
 	import VelocityInputs from './VelocityInputs.svelte';
 	import { rowLabel, suggestLoad, velocityLoss, velocityNotes } from '$lib/domain/calc';
-	import { lacksWeight, lastTime, markDone, prescribe, weightError } from '$lib/domain/log';
+	import { lastTime, prescribe, settle } from '$lib/domain/log';
 	import type { Day, LoggedSet, ProgramExercise } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 
@@ -36,8 +36,6 @@
 	const before = $derived(session?.date ?? date);
 	const previous = $derived(lastTime(store.db.sessions, exercise.exerciseId, before, day.id));
 	let open = $state(true);
-	/** The set last ticked without a weight to log. */
-	let unweighted = $state('');
 	const skipped = $derived(shown.sets.every((s) => s.status === 'skipped'));
 
 	/** Opening the sheet starts nothing: the workout begins with the first thing entered. */
@@ -54,25 +52,13 @@
 		change(ensure().sets[i]);
 	}
 
-	function toggle(i: number, button: HTMLElement) {
-		// A rejected entry must be corrected, not silently replaced by the prescription.
-		const rejected = button.closest('li')?.querySelector<HTMLElement>('[aria-invalid="true"]');
-		if (rejected) return rejected.focus();
-		// Checked before `edit`, so that a refused tick does not start a workout.
-		const set = shown.sets[i];
-		if (set.status !== 'done' && lacksWeight(set)) {
-			unweighted = set.id;
-			return button.closest('li')?.querySelector('input')?.focus();
-		}
-		edit(i, (s) => (s.status === 'done' ? (s.status = 'pending') : markDone(s)));
-	}
-
 	function copyDown() {
 		const sets = ensure().sets;
 		for (const set of sets.slice(1)) {
 			if (set.status !== 'pending') continue;
 			set.weight = sets[0].weight;
 			set.reps = sets[0].reps;
+			settle(set, set.reps);
 		}
 	}
 
@@ -83,6 +69,7 @@
 			if (set.status !== 'pending' || old?.status !== 'done') continue;
 			set.weight = old.weight;
 			set.reps = old.reps;
+			settle(set, set.reps);
 		}
 	}
 </script>
@@ -106,10 +93,13 @@
 			planned={planned.sets}
 		/>
 
+		<p class="text-[0.8125rem] text-soft">
+			A set counts once weight, reps and RPE are filled in. Enter 0 {unit()} for bodyweight.
+		</p>
 		<div
 			class={[
 				'grid gap-2 text-center text-[0.8125rem] text-soft sm:pr-36',
-				velocity ? 'grid-cols-5' : 'grid-cols-3'
+				velocity ? 'grid-cols-5' : 'grid-cols-3 max-sm:gap-1.5 max-sm:pr-[7.375rem]'
 			]}
 			aria-hidden="true"
 		>
@@ -125,17 +115,21 @@
 						'grid items-start gap-2',
 						velocity
 							? 'grid-cols-5 sm:grid-cols-[repeat(5,minmax(0,1fr))_8.5rem]'
-							: 'grid-cols-3 sm:grid-cols-[repeat(3,minmax(0,1fr))_8.5rem]'
+							: // Narrow fields, so that a set and its buttons stay on one line on a phone.
+								'grid-cols-[repeat(3,minmax(0,1fr))_7rem] max-sm:gap-1.5 max-sm:[&_.input]:px-1 max-sm:[&_.input]:text-center sm:grid-cols-[repeat(3,minmax(0,1fr))_8.5rem]'
 					]}
 				>
 					<NumberInput
 						label="{name} set {i + 1} load in {unit()}"
 						placeholder={set.targetWeight === null ? unit() : `${inUnit(set.targetWeight)}`}
-						error={weightError(set, unweighted)}
 						value={set.weight === null ? null : inUnit(set.weight)}
 						min={0}
 						max={toUnit(1000, unit())}
-						oncommit={(v) => edit(i, (s) => (s.weight = v === null ? null : fromUnit(v, unit())))}
+						oncommit={(v) =>
+							edit(i, (s) => {
+								s.weight = v === null ? null : fromUnit(v, unit());
+								settle(s, v);
+							})}
 					/>
 					<NumberInput
 						label="{name} set {i + 1} reps"
@@ -144,15 +138,15 @@
 						min={0}
 						max={100}
 						integer
-						oncommit={(v) => edit(i, (s) => (s.reps = v))}
+						oncommit={(v) => edit(i, (s) => ((s.reps = v), settle(s, v)))}
 					/>
 					<NumberInput
 						label="{name} set {i + 1} actual RPE"
 						placeholder={set.targetRpe === null ? '–' : `${set.targetRpe}`}
 						value={set.rpe}
-						min={5}
+						min={1}
 						max={10}
-						oncommit={(v) => edit(i, (s) => (s.rpe = v))}
+						oncommit={(v) => edit(i, (s) => ((s.rpe = v), settle(s, v)))}
 					/>
 					{#if velocity}
 						<VelocityInputs
@@ -162,7 +156,15 @@
 							onedit={(change) => edit(i, change)}
 						/>
 					{/if}
-					<div class="col-span-full flex justify-end gap-1 sm:col-span-1">
+					<!-- Velocity adds two fields, which leaves a phone no room beside them. -->
+					<div
+						class={[
+							'flex justify-end',
+							velocity
+								? 'col-span-full gap-1 sm:col-span-1'
+								: 'gap-0.5 sm:gap-1 max-sm:[&>.btn-icon]:w-9'
+						]}
+					>
 						{#if i === 0 && shown.sets.length > 1}
 							<button
 								type="button"
@@ -179,15 +181,12 @@
 								comments
 								label="set {i + 1} of {name}"
 							/>{/if}
-						<button
-							type="button"
-							class="btn btn-icon {set.status === 'done' ? 'btn-primary' : ''}"
-							aria-pressed={set.status === 'done'}
-							aria-label="Set {i + 1} done"
-							onclick={(e) => toggle(i, e.currentTarget)}
-						>
-							<Check size={16} />
-						</button>
+						<span class="grid h-10 w-9 place-items-center" role="status">
+							{#if set.status === 'done'}
+								<Check size={18} class="text-accent" aria-hidden="true" />
+								<span class="sr-only">Set {i + 1} done</span>
+							{/if}
+						</span>
 					</div>
 					{#if set.status === 'pending'}
 						{const load = $derived(
@@ -233,7 +232,10 @@
 			class="btn btn-danger"
 			onclick={() => {
 				const status = skipped ? 'pending' : 'skipped';
-				for (const set of ensure().sets) set.status = status;
+				for (const set of ensure().sets) {
+					set.status = status;
+					if (status === 'pending') settle(set, set.rpe);
+				}
 			}}
 		>
 			<X size={15} />{skipped ? 'Unskip exercise' : 'Skip exercise'}

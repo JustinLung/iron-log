@@ -53,19 +53,16 @@ export function prescribe(
 	);
 }
 
-/** Nothing typed and nothing prescribed, so there is no weight to log. Zero has to be typed. */
-export const lacksWeight = (set: LoggedSet) => set.weight === null && set.targetWeight === null;
-
-/** What to show on the weight field of the set last refused a tick. */
-export const weightError = (set: LoggedSet, refusedId: string) =>
-	set.id === refusedId && set.weight === null ? 'Enter a weight, 0 if none' : '';
-
-/** Ticks a set off. An untouched field means "as prescribed". Does nothing to a set that lacks a weight. */
-export function markDone(set: LoggedSet) {
-	if (lacksWeight(set)) return;
-	set.weight ??= set.targetWeight;
-	set.reps ??= set.targetReps;
-	set.status = 'done';
+/**
+ * Weight, reps and RPE make a set done; there is nothing else to tick. A weight of 0 counts.
+ * `entered` is what was just typed: emptying a field takes a done set back.
+ */
+export function settle(set: LoggedSet, entered: number | null) {
+	if (entered === null) {
+		if (set.status === 'done') set.status = 'pending';
+	} else if (set.weight !== null && set.reps !== null && set.rpe !== null) {
+		set.status = 'done';
+	}
 }
 
 export const dayDone = (sessions: Session[], dayId: string) =>
@@ -92,10 +89,14 @@ export const sameProtocol = (a: LoggedSet[], b: LoggedSet[]) =>
 	a.length === b.length &&
 	a.every((set, i) => set.targetReps === b[i].targetReps && set.targetRpe === b[i].targetRpe);
 
-/** Closes a workout: what was not done counts as skipped. */
+/** Closes a workout: a set filled in but never settled is done, any other open one skipped. */
 export function finishSession(session: Session, now: number) {
 	for (const exercise of session.exercises) {
-		for (const set of exercise.sets) if (set.status === 'pending') set.status = 'skipped';
+		for (const set of exercise.sets) {
+			if (set.status !== 'pending') continue;
+			settle(set, set.rpe);
+			if (set.status === 'pending') set.status = 'skipped';
+		}
 	}
 	if (session.status === 'in_progress' && session.startedAt) {
 		session.durationMin = Math.round((now - session.startedAt) / 60000);

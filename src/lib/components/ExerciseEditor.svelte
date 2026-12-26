@@ -168,7 +168,7 @@
 					<NumberInput
 						label="{name} row {i + 1} target RPE"
 						value={set.rpe}
-						min={5}
+						min={1}
 						max={10}
 						oncommit={(v) => (set.rpe = v)}
 					/>

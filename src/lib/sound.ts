@@ -1,6 +1,6 @@
 /**
  * The rest timer's beep. iOS only plays sound from audio that was started by a tap, so the context
- * is made when a set is ticked off and kept for the beep that comes later.
+ * is made when a set is touched and kept for the beep that comes later.
  */
 let audio: AudioContext | undefined;
 

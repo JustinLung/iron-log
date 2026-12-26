@@ -1,4 +1,10 @@
 <script lang="ts">
+	import { MediaQuery } from 'svelte/reactivity';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import ChartLine from '@lucide/svelte/icons/chart-line';
+	import Dumbbell from '@lucide/svelte/icons/dumbbell';
+	import ListTree from '@lucide/svelte/icons/list-tree';
+	import Medal from '@lucide/svelte/icons/medal';
 	import { shown, unit, volume, weight } from '$lib/units';
 	import Empty from '$lib/components/Empty.svelte';
 	import Progression from '$lib/components/Progression.svelte';
@@ -43,6 +49,23 @@
 
 	const meets = $derived(scoredMeets(store.db.competitions));
 
+	// A phone gets one screen of tiles. Charts and history are a tap away instead of below them.
+	const phone = new MediaQuery('width < 40rem');
+	const tiles = $derived([
+		{ href: '/calendar', label: 'Calendar', icon: CalendarDays },
+		{ href: '/sessions', label: 'Sessions', icon: Dumbbell },
+		{ href: '/analytics', label: 'Analytics', icon: ChartLine },
+		store.isCoach
+			? { href: '/programs', label: 'Programs', icon: ListTree }
+			: { href: '/records', label: 'Records', icon: Medal }
+	]);
+	// Written out in full so Tailwind finds them. The colours are those of LIFT_TONE.
+	const LIFT_EDGE = {
+		squat: 'max-sm:border-t-accent',
+		bench: 'max-sm:border-t-bench',
+		deadlift: 'max-sm:border-t-ink'
+	};
+
 	/** Best of the last four weeks against the four before. */
 	function liftCard(lift: Lift) {
 		const series = e1rmSeries(store.db.sessions, lift);
@@ -50,7 +73,11 @@
 			Math.max(0, ...series.filter((p) => p.date > from && p.date <= to).map((p) => p.value));
 		const mid = addDays(today(), -28);
 		return {
+			lift,
 			title: `${LIFT_LABEL[lift]} e1RM`,
+			// A third of a phone is too narrow for "Bench press e1RM".
+			shortTitle: `${lift === 'bench' ? 'Bench' : LIFT_LABEL[lift]} e1RM`,
+			shortPeriod: 'vs 4 wk',
 			current: best(mid, today()),
 			previous: best(addDays(mid, -28), mid),
 			previousLabel: 'prior 4 weeks'
@@ -59,7 +86,10 @@
 
 	const cards = $derived([
 		{
+			lift: null,
 			title: 'Competition total',
+			shortTitle: 'Meet total',
+			shortPeriod: 'vs last meet',
 			current: meets.length ? meetTotal(meets[meets.length - 1]) : 0,
 			previous: meets.length > 1 ? meetTotal(meets[meets.length - 2]) : 0,
 			previousLabel: 'last meet'
@@ -79,7 +109,7 @@
 
 <svelte:window onfocus={() => (now = new Date())} />
 
-<header class="flex flex-wrap items-end justify-between gap-4 py-2">
+<header class="flex flex-wrap items-end justify-between gap-4 sm:py-2">
 	<div>
 		<h1 class="text-2xl">
 			{#if store.isCoach}
@@ -97,7 +127,7 @@
 		</p>
 	</div>
 	{#if store.next}
-		<a href="/calendar" class="text-sm text-soft hover:text-ink">
+		<a href="/calendar" class="text-sm text-soft hover:text-ink max-sm:hidden">
 			Next: <span class="text-ink">{store.next.name}</span>,
 			{store.next.date === today() ? 'today' : formatDayDate(store.next.date)}
 		</a>
@@ -114,20 +144,36 @@
 {/snippet}
 
 <!-- The athlete comes here to train, so their workouts come before their progress. -->
-{#if !store.isCoach}
+{#if phone.current}
+	<section class="panel border border-line px-4 py-1" aria-label="Next workout">
+		<UpcomingList plans={upcoming.slice(0, 1)}>
+			{#snippet detail(plan)}{plan.exercises} exercises, {plan.durationMin} min{/snippet}
+		</UpcomingList>
+	</section>
+{:else if !store.isCoach}
 	{@render upcomingPanel()}
 {/if}
 
-<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5" data-stagger>
+<!-- Six columns on a phone: three lifts in a row, then total and body weight side by side. -->
+<div class="grid grid-cols-6 gap-2 sm:grid-cols-2 sm:gap-4 xl:grid-cols-5" data-stagger>
 	{#each cards as card (card.title)}
 		{const change = $derived(
 			card.previous && card.current
 				? round1(((card.current - card.previous) / card.previous) * 100)
 				: null
 		)}
-		<article class="panel grid gap-2">
-			<h2 class="text-sm font-medium text-soft">{card.title}</h2>
-			<p class="figure text-[2.5rem]">
+		<article
+			class={[
+				'panel grid content-start gap-2 max-sm:gap-1 max-sm:border max-sm:border-line max-sm:p-2.5',
+				card.lift
+					? ['max-sm:col-span-2 max-sm:border-t-2', LIFT_EDGE[card.lift]]
+					: 'max-sm:order-1 max-sm:col-span-3'
+			]}
+		>
+			<h2 class="text-sm font-medium text-soft max-sm:text-[0.8125rem]">
+				{phone.current ? card.shortTitle : card.title}
+			</h2>
+			<p class="figure text-[2.5rem] max-sm:text-[clamp(1.125rem,6.2vw,1.5rem)]">
 				{card.current ? shown(card.current) : 'None'}{#if card.current}<span
 						class="ml-1 text-base text-soft"
 					>
@@ -139,17 +185,21 @@
 					<span class={change > 0 ? 'text-success' : change < 0 ? 'text-warning' : ''}>
 						{change > 0 ? '+' : ''}{change}%
 					</span>
-					from {weight(card.previous)}, {card.previousLabel}
+					{phone.current
+						? card.shortPeriod
+						: `from ${weight(card.previous)}, ${card.previousLabel}`}
 				{:else}
-					Nothing earlier to compare
+					{phone.current ? 'No earlier data' : 'Nothing earlier to compare'}
 				{/if}
 			</p>
 		</article>
 	{/each}
 
-	<article class="panel grid gap-2">
-		<h2 class="text-sm font-medium text-soft">Body weight</h2>
-		<p class="figure text-[2.5rem]">
+	<article
+		class="panel grid content-start gap-2 max-sm:order-2 max-sm:col-span-3 max-sm:gap-1 max-sm:border max-sm:border-line max-sm:p-3"
+	>
+		<h2 class="text-sm font-medium text-soft max-sm:text-[0.8125rem]">Body weight</h2>
+		<p class="figure text-[2.5rem] max-sm:text-[clamp(1.125rem,6.2vw,1.5rem)]">
 			{shown(weightNow)}<span class="ml-1 text-base text-soft">{unit()}</span>
 		</p>
 		<p class="text-[0.8125rem] text-soft">
@@ -160,50 +210,63 @@
 			{:else if weighIn}
 				Checked in {formatDate(weighIn.date)}
 			{:else}
-				From profile, no check-ins yet
+				{phone.current ? 'From profile' : 'From profile, no check-ins yet'}
 			{/if}
 		</p>
 	</article>
 </div>
 
-<Progression />
+{#if phone.current}
+	<nav class="grid grid-cols-2 gap-2" aria-label="Shortcuts" data-stagger>
+		{#each tiles as tile (tile.href)}
+			<a
+				href={tile.href}
+				class="panel flex min-h-14 items-center gap-3 border border-line p-3 text-sm font-medium"
+			>
+				<tile.icon size={18} class="shrink-0 text-accent" aria-hidden="true" />{tile.label}
+			</a>
+		{/each}
+	</nav>
+{:else}
+	<Progression />
 
-<div
-	class={['grid gap-4', store.isCoach && 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]']}
-	data-stagger
->
-	<Volume />
+	<div
+		class={['grid gap-4', store.isCoach && 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]']}
+		data-stagger
+	>
+		<Volume />
 
-	{#if store.isCoach}
-		{@render upcomingPanel()}
-	{/if}
-</div>
-
-<section class="panel overflow-x-auto" aria-labelledby="recent">
-	<div class="mb-3 flex items-center justify-between gap-3">
-		<h2 id="recent">Recent activity</h2>
-		<a href="/sessions" class="text-sm text-soft hover:text-ink">All sessions</a>
+		{#if store.isCoach}
+			{@render upcomingPanel()}
+		{/if}
 	</div>
-	{#if recent.length}
-		<table class="table min-w-[34rem]">
-			<thead>
-				<tr><th>Date</th><th>Session</th><th>Exercises</th><th>Volume</th><th>Duration</th></tr>
-			</thead>
-			<tbody>
-				{#each recent as session (session.id)}
-					<tr>
-						<td class="text-soft">{formatDate(session.date)}</td>
-						<td><a href="/sessions/{session.id}" class="hover:text-accent">{session.name}</a></td>
-						<td>
-							{session.exercises.filter((e) => e.sets.some((s) => s.status === 'done')).length}
-						</td>
-						<td>{volume(sessionVolume(session))}</td>
-						<td>{session.durationMin} min</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	{:else}
-		<Empty title="Finish a workout and it shows up here." />
-	{/if}
-</section>
+
+	<section class="panel overflow-x-auto" aria-labelledby="recent">
+		<div class="mb-3 flex items-center justify-between gap-3">
+			<h2 id="recent">Recent activity</h2>
+			<a href="/sessions" class="text-sm text-soft hover:text-ink">All sessions</a>
+		</div>
+		{#if recent.length}
+			<table class="table min-w-[34rem]">
+				<thead>
+					<tr><th>Date</th><th>Session</th><th>Exercises</th><th>Volume</th><th>Duration</th></tr>
+				</thead>
+				<tbody>
+					{#each recent as session (session.id)}
+						<tr>
+							<td class="text-soft">{formatDate(session.date)}</td>
+							<td><a href="/sessions/{session.id}" class="hover:text-accent">{session.name}</a></td>
+							<td>
+								{session.exercises.filter((e) => e.sets.some((s) => s.status === 'done')).length}
+							</td>
+							<td>{volume(sessionVolume(session))}</td>
+							<td>{session.durationMin} min</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		{:else}
+			<Empty title="Finish a workout and it shows up here." />
+		{/if}
+	</section>
+{/if}

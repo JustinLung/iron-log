@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { currentWeek, finishSession, lastTime, markDone, prescribe, sameProtocol } from './log.ts';
+import { currentWeek, finishSession, lastTime, prescribe, sameProtocol, settle } from './log.ts';
 import { exerciseLibrary } from '../data/exercises.ts';
 import { sessionSchema } from './types.ts';
 import type { Athlete, Day, Session } from './types.ts';
@@ -49,7 +49,7 @@ const logged = (dayId: string, date: string, status: Session['status'] = 'comple
 	const exercises = prescribe(day('comp-squat', 100, null), exerciseLibrary, athlete, {
 		roundTo: 2.5
 	});
-	markDone(exercises[0].sets[0]);
+	Object.assign(exercises[0].sets[0], { weight: 100, reps: 3, rpe: 8, status: 'done' });
 	return {
 		id: `s-${dayId}`,
 		dayId,
@@ -64,20 +64,23 @@ const logged = (dayId: string, date: string, status: Session['status'] = 'comple
 	};
 };
 
-test('a ticked set with nothing typed is logged as prescribed', () => {
-	const [set] = logged('a', '2026-01-01').exercises[0].sets;
-	assert.deepEqual([set.weight, set.reps, set.status], [100, 3, 'done']);
-});
-
-test('a set with no weight typed or prescribed cannot be ticked off', () => {
-	const [set] = prescribe(day('comp-squat', null, null), exerciseLibrary, athlete, {
+test('a set is done once weight, reps and RPE are all filled in', () => {
+	const [set] = prescribe(day('comp-squat', 100, null), exerciseLibrary, athlete, {
 		roundTo: 2.5
 	})[0].sets;
-	markDone(set);
-	assert.deepEqual([set.weight, set.reps, set.status], [null, null, 'pending']);
+	// What was prescribed does not count as filled in.
+	set.rpe = 8;
+	settle(set, 8);
+	assert.equal(set.status, 'pending');
+	set.reps = 3;
+	settle(set, 3);
+	assert.equal(set.status, 'pending');
 	set.weight = 0;
-	markDone(set);
-	assert.deepEqual([set.weight, set.reps, set.status], [0, 3, 'done']);
+	settle(set, 0);
+	assert.equal(set.status, 'done');
+	set.rpe = null;
+	settle(set, null);
+	assert.equal(set.status, 'pending');
 });
 
 test('last time is the latest finished attempt before the day in view', () => {
@@ -102,7 +105,7 @@ test('the current week is the first with a day still to train', () => {
 
 test('finishing skips what is left and records how long it took', () => {
 	const session = { ...logged('a', '2026-01-01', 'in_progress'), startedAt: 1000 };
-	session.exercises[0].sets[0].status = 'pending';
+	Object.assign(session.exercises[0].sets[0], { rpe: null, status: 'pending' });
 	finishSession(session, 1000 + 45 * 60000);
 	assert.equal(session.exercises[0].sets[0].status, 'skipped');
 	assert.deepEqual([session.status, session.durationMin], ['completed', 45]);
@@ -114,4 +117,12 @@ test('a session loads with or without a check-in', () => {
 	const checked = { ...session, feeling: { sleep: 'good' }, bodyweight: 82.4 };
 	assert.deepEqual(sessionSchema.parse(checked).feeling, { sleep: 'good' });
 	assert.equal(sessionSchema.parse(checked).bodyweight, 82.4);
+});
+
+test('finishing keeps a set that was filled in', () => {
+	const session = logged('a', '2026-01-01', 'in_progress');
+	const [set] = session.exercises[0].sets;
+	set.status = 'pending';
+	finishSession(session, 0);
+	assert.equal(set.status, 'done');
 });

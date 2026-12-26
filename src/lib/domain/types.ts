@@ -8,7 +8,7 @@ const keeping = <T extends z.ZodObject>(schema: T) => schema.loose() as unknown 
 const id = z.string().min(1);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date');
 const kg = z.number('Enter a weight').min(0, 'Enter 0 to 1000 kg').max(1000, 'Enter 0 to 1000 kg');
-const rpe = z.number().min(5).max(10);
+const rpe = z.number().min(1).max(10);
 /** In metres per second. */
 export const VELOCITY_RANGE = { min: 0.05, max: 3 };
 const velocity = z.number().min(VELOCITY_RANGE.min).max(VELOCITY_RANGE.max);

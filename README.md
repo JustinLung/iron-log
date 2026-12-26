@@ -32,7 +32,8 @@ Without a Supabase project the app starts in the coach view with three generated
 - **Records from the log:** estimated 1RM counts RPE as reps in reserve and ignores sets of more
   than 12 reps to failure. Heaviest, rep and volume records are picked out of the competition lifts.
 - **Coach notifications:** workouts, videos and notes the coach has not opened, per device.
-- **Workouts:** log weight, reps and RPE set by set, with a rest timer. A set prescribed by RPE
+- **Workouts:** log weight, reps and RPE (1 to 10) set by set; a set is done once all three are
+  filled in, which starts the rest timer. A set prescribed by RPE
   alone shows a suggested load, worked out from the last six weeks of that exercise.
 - **Calendar:** planned, done, skipped and missed sessions; a month on wide screens, a week on phones.
 - **Dashboard and analytics:** estimated 1RM, weekly volume, RPE against plan, consistency.

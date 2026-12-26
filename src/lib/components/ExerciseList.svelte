@@ -1,0 +1,89 @@
+<script lang="ts">
+	import ExerciseEditor from './ExerciseEditor.svelte';
+	import ExerciseRow from './ExerciseRow.svelte';
+	import LastTime from './LastTime.svelte';
+	import LogSheet from './LogSheet.svelte';
+	import { prescribe } from '$lib/domain/log';
+	import type { Day, Week } from '$lib/domain/types';
+	import { store } from '$lib/store/db.svelte';
+
+	type Props = { week: Week; day: Day; date: string; full?: boolean; openId?: string };
+	let { week, day, date, full, openId = $bindable() }: Props = $props();
+
+	const session = $derived(store.db.sessions.find((s) => s.dayId === day.id));
+	const planned = $derived(
+		prescribe(day, store.exercises, store.db.athlete, store.db.settings.roundTo)
+	);
+	const logged = (id: string) => session?.exercises.find((e) => e.id === `log-${id}`);
+
+	/** Finished once no set is left to do. */
+	function result(id: string) {
+		const sets = logged(id)?.sets;
+		if (!sets?.length || sets.some((s) => s.status === 'pending')) return;
+		return sets.some((s) => s.status === 'done') ? 'done' : 'skipped';
+	}
+
+	function shiftExercise(i: number, by: -1 | 1) {
+		const list = day.exercises;
+		[list[i], list[i + by]] = [list[i + by], list[i]];
+	}
+
+	function moveExercise(i: number, dayId: string) {
+		const target = week.days.find((d) => d.id === dayId);
+		if (!target || target.id === day.id) return;
+		target.exercises.push(...day.exercises.splice(i, 1));
+	}
+</script>
+
+<div class="divide-y divide-line">
+	{#each day.exercises as exercise, i (exercise.id)}
+		<div>
+			<ExerciseRow
+				{exercise}
+				{full}
+				result={result(exercise.id)}
+				onclick={() => (openId = exercise.id)}
+			/>
+			{#if store.isCoach}
+				<ExerciseEditor
+					{exercise}
+					bind:open={
+						() => openId === exercise.id, (open) => (openId = open ? exercise.id : undefined)
+					}
+					days={week.days}
+					dayId={day.id}
+					first={i === 0}
+					last={i === day.exercises.length - 1}
+					onshift={(by) => shiftExercise(i, by)}
+					onmove={(id) => moveExercise(i, id)}
+					onremove={() => day.exercises.splice(i, 1)}
+				>
+					{#if logged(exercise.id)}
+						<p class="border-b border-line pb-3 text-sm">
+							<span class="text-soft">Lifted:</span>
+							{logged(exercise.id)!
+								.sets.map((s) =>
+									s.status === 'done'
+										? `${s.weight ?? '–'} kg × ${s.reps ?? '–'}${s.rpe === null ? '' : ` @${s.rpe}`}`
+										: s.status === 'skipped'
+											? 'skipped'
+											: 'to do'
+								)
+								.join(', ')}
+						</p>
+					{/if}
+					<LastTime
+						exerciseId={exercise.exerciseId}
+						dayId={day.id}
+						date={session?.date ?? date}
+						planned={planned[i].sets}
+					/>
+				</ExerciseEditor>
+			{:else if openId === exercise.id}
+				<LogSheet {day} {date} {exercise} onclose={() => (openId = undefined)} />
+			{/if}
+		</div>
+	{:else}
+		<p class="py-3 text-soft">No exercises yet.</p>
+	{/each}
+</div>

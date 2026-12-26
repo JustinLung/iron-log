@@ -1,0 +1,52 @@
+/** The only place GSAP is used. Rules: spec/motion.md */
+import { gsap } from 'gsap';
+
+/** Staggered entrance. Returns a cleanup that restores the elements. */
+export function staggerIn(elements: Element[]) {
+	const media = gsap.matchMedia();
+	media.add('(prefers-reduced-motion: no-preference)', () => {
+		if (!elements.length) return;
+		gsap.from(elements, {
+			opacity: 0,
+			y: 12,
+			duration: 0.6,
+			ease: 'expo.out',
+			// 50 ms apart, squeezed so that long pages still finish quickly.
+			stagger: { amount: Math.min(0.4, 0.05 * (elements.length - 1)) },
+			clearProps: 'opacity,transform'
+		});
+	});
+	return () => media.revert();
+}
+
+const shown = new WeakMap<Element, string>();
+
+/**
+ * Fades content back in when `key` changes, for tab and filter switches.
+ * Use as `{@attach swapIn(tab)}`; the first run is left to the page entrance.
+ */
+export function swapIn(key: string) {
+	return (element: Element) => {
+		const previous = shown.get(element);
+		shown.set(element, key);
+		if (previous === undefined || previous === key) return;
+		const media = gsap.matchMedia();
+		media.add('(prefers-reduced-motion: no-preference)', () => {
+			gsap.from(element, {
+				opacity: 0,
+				y: 6,
+				duration: 0.25,
+				ease: 'expo.out',
+				clearProps: 'opacity,transform'
+			});
+		});
+		return () => media.revert();
+	};
+}
+
+/** A page's blocks in order, opening up wrappers marked `data-stagger`. */
+export const pageItems = (root: Element) =>
+	[...root.children].flatMap((child) => {
+		if (child.matches('dialog')) return [];
+		return child.matches('[data-stagger]') ? [...child.children] : [child];
+	});

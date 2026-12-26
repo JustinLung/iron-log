@@ -1,0 +1,259 @@
+<script lang="ts">
+	import '$lib/css/app.css';
+	import { onMount, type Snippet } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import Bell from '@lucide/svelte/icons/bell';
+	import Menu from '@lucide/svelte/icons/menu';
+	import PanelLeft from '@lucide/svelte/icons/panel-left';
+	import Play from '@lucide/svelte/icons/play';
+	import CoachLinks from '$lib/components/CoachLinks.svelte';
+	import Drawer from '$lib/components/Drawer.svelte';
+	import ProfileSetup from '$lib/components/ProfileSetup.svelte';
+	import SignIn from '$lib/components/SignIn.svelte';
+	import Nav from '$lib/components/Nav.svelte';
+	import ViewSwitcher from '$lib/components/ViewSwitcher.svelte';
+	import { consistency } from '$lib/domain/calc';
+	import { addDays, formatDate, today } from '$lib/domain/date';
+	import { pageItems, staggerIn } from '$lib/motion';
+	import { NAV, initials, isActive } from '$lib/nav';
+	import { store } from '$lib/store/db.svelte';
+	import { startWorkout } from '$lib/workout';
+
+	let { children }: { children: Snippet } = $props();
+
+	let collapsed = $state(false);
+	let drawer = $state(false);
+	let notices = $state(false);
+	let main = $state<HTMLElement>();
+	// Derived, so that query changes (tabs, ranges) do not replay the entrance.
+	const path = $derived(page.url.pathname);
+
+	$effect(() => {
+		if (main && path) return staggerIn(pageItems(main));
+	});
+
+	onMount(() => {
+		collapsed = localStorage.getItem('ironlog:sidebar') === 'collapsed';
+		store.load();
+	});
+	afterNavigate(() => {
+		drawer = false;
+		notices = false;
+	});
+
+	// Deep-reads the whole log, so any change anywhere is written back.
+	$effect(() => {
+		if (!store.ready) return;
+		const data = JSON.stringify(store.workspace);
+		const timer = setTimeout(() => store.save(data), 250);
+		return () => clearTimeout(timer);
+	});
+
+	function toggle() {
+		collapsed = !collapsed;
+		localStorage.setItem('ironlog:sidebar', collapsed ? 'collapsed' : 'open');
+	}
+
+	const current = $derived(
+		NAV.flatMap((g) => g.items).find((i) => isActive(i.href, page.url.pathname))
+	);
+	const detail = $derived.by(() => {
+		if (!store.ready || !page.params.id) return '';
+		const list =
+			current?.href === '/programs'
+				? store.db.programs
+				: current?.href === '/sessions'
+					? store.db.sessions
+					: store.db.competitions;
+		return list.find((item) => item.id === page.params.id)?.name ?? '';
+	});
+
+	const openSession = $derived(
+		store.ready ? store.db.sessions.find((s) => s.status === 'in_progress') : undefined
+	);
+
+	const notifications = $derived.by(() => {
+		if (!store.ready) return [];
+		const list: { text: string; href: string }[] = [];
+		if (openSession) {
+			list.push({
+				text: `${openSession.name} is still in progress`,
+				href: `/sessions/${openSession.id}`
+			});
+		}
+		const { missed } = consistency(store.db, addDays(today(), -14), today());
+		if (missed)
+			list.push({ text: `${missed} missed in the last two weeks`, href: '/analytics#consistency' });
+		for (const meet of store.db.competitions) {
+			if (meet.status === 'upcoming' && meet.date >= today()) {
+				list.push({
+					text: `${meet.name} is on ${formatDate(meet.date)}`,
+					href: `/competitions/${meet.id}`
+				});
+			}
+		}
+		return list;
+	});
+
+	function quickStart() {
+		if (openSession) goto(`/sessions/${openSession.id}`);
+		else if (store.next && !store.isCoach) startWorkout(store.next.dayId);
+		else goto('/programs');
+	}
+</script>
+
+<!-- A modal drawer left open past the lg breakpoint would keep the desktop page inert. -->
+<svelte:window
+	onresize={() => matchMedia('(min-width: 64rem)').matches && (drawer = false)}
+	onbeforeunload={(event) => {
+		if (store.unsaved) event.preventDefault();
+	}}
+/>
+
+<svelte:head>
+	<title>{current?.label ?? 'Not found'} | IRONLOG</title>
+</svelte:head>
+
+{#if !store.ready}
+	<div class="grid min-h-dvh content-center justify-items-center gap-3 p-6 text-center">
+		{#if store.gate === 'sign-in'}
+			<SignIn />
+		{:else if store.gate === 'set-up'}
+			<ProfileSetup />
+		{:else if store.gate === 'no-athletes'}
+			<CoachLinks />
+		{:else if store.error}
+			<p role="alert">{store.error}</p>
+			{#if store.remote}
+				<button type="button" class="btn" onclick={() => store.load()}>Try again</button>
+			{:else}
+				<p class="text-soft">Restoring the sample data replaces what is stored in this browser.</p>
+				<button type="button" class="btn" onclick={() => store.reset()}>Restore sample data</button>
+			{/if}
+		{:else}
+			<p class="text-soft" role="status">Loading your training log</p>
+		{/if}
+		{#if store.account && (store.gate === 'set-up' || store.gate === 'no-athletes')}
+			<button type="button" class="btn btn-ghost" onclick={() => store.signOut()}>Sign out</button>
+		{/if}
+	</div>
+{:else}
+	<a href="#main" class="btn btn-primary sr-only z-20 focus:not-sr-only focus:fixed focus:m-2">
+		Skip to content
+	</a>
+	<div class="flex min-h-dvh">
+		<aside
+			class="sticky top-0 hidden h-dvh shrink-0 flex-col gap-4 overflow-hidden bg-sidebar p-3 transition-[width] duration-200 ease-in-out lg:flex {collapsed
+				? 'w-16'
+				: 'w-60'}"
+		>
+			<div class="flex items-center justify-between">
+				{#if !collapsed}
+					<a
+						href="/"
+						class="px-1.5 font-semibold tracking-tight whitespace-nowrap"
+						aria-label="IRONLOG home"
+					>
+						IRON<span class="text-accent">LOG</span>
+					</a>
+				{/if}
+				<button
+					type="button"
+					class="btn btn-ghost btn-icon"
+					aria-expanded={!collapsed}
+					aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+					onclick={toggle}
+				>
+					<PanelLeft size={17} />
+				</button>
+			</div>
+			<Nav {collapsed} />
+		</aside>
+
+		<div class="flex min-w-0 flex-1 flex-col">
+			<header
+				class="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-paper px-4 py-2.5 sm:px-6"
+			>
+				<button
+					type="button"
+					class="btn btn-ghost btn-icon lg:hidden"
+					aria-label="Open menu"
+					aria-expanded={drawer}
+					onclick={() => (drawer = true)}
+				>
+					<Menu size={19} />
+				</button>
+				<div class="min-w-0 flex-1">
+					{#if detail && current}
+						<nav
+							aria-label="Breadcrumb"
+							class="flex gap-1.5 text-[0.8125rem] whitespace-nowrap text-soft"
+						>
+							<a href={current.href} class="hover:text-ink">{current.label}</a>
+							<span aria-hidden="true">/</span>
+						</nav>
+						<p class="truncate text-sm font-medium">{detail}</p>
+					{/if}
+				</div>
+				<div class="relative">
+					<button
+						type="button"
+						class="btn btn-ghost btn-icon"
+						aria-expanded={notices}
+						aria-label="Notifications, {notifications.length}"
+						onclick={() => (notices = !notices)}
+					>
+						<Bell size={18} />
+						{#if notifications.length}
+							<span class="-mt-3 -ml-2 text-xs text-accent">{notifications.length}</span>
+						{/if}
+					</button>
+					{#if notices}
+						<ul
+							class="absolute right-0 mt-2 w-72 max-w-[80vw] rounded-panel border border-line bg-raised p-1.5 text-sm max-sm:-right-24"
+						>
+							{#each notifications as notice (notice.text)}
+								<li>
+									<a href={notice.href} class="block rounded-control p-2.5 hover:bg-card">
+										{notice.text}
+									</a>
+								</li>
+							{:else}
+								<li class="p-2.5 text-soft">Nothing needs your attention.</li>
+							{/each}
+						</ul>
+					{/if}
+				</div>
+				<a href="/profile" class="btn btn-ghost btn-icon max-sm:hidden" aria-label="Profile">
+					<span class="grid size-7 place-items-center rounded-full bg-raised text-xs">
+						{initials(store.db.athlete.name)}
+					</span>
+				</a>
+				{#if !store.isCoach}
+					<button type="button" class="btn btn-primary" onclick={quickStart}>
+						<Play size={15} aria-hidden="true" />
+						<span class="max-sm:sr-only">{openSession ? 'Resume workout' : 'Start workout'}</span>
+					</button>
+				{/if}
+			</header>
+
+			<ViewSwitcher />
+
+			{#if store.error}
+				<p role="alert" class="bg-raised px-6 py-2 text-sm text-error">{store.error}</p>
+			{/if}
+
+			<main bind:this={main} id="main" class="grid w-full content-start gap-4 p-4 sm:p-6">
+				<!-- Pages start over for another athlete, so no form or dialog carries across. -->
+				{#key `${store.workspace.role}:${store.workspace.activeId}`}
+					{@render children()}
+				{/key}
+			</main>
+		</div>
+	</div>
+
+	<Drawer bind:open={drawer}>
+		<Nav onnavigate={() => (drawer = false)} />
+	</Drawer>
+{/if}

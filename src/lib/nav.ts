@@ -1,0 +1,58 @@
+import CalendarDays from '@lucide/svelte/icons/calendar-days';
+import ChartLine from '@lucide/svelte/icons/chart-line';
+import Dumbbell from '@lucide/svelte/icons/dumbbell';
+import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
+import Library from '@lucide/svelte/icons/library';
+import ListTree from '@lucide/svelte/icons/list-tree';
+import Medal from '@lucide/svelte/icons/medal';
+import Settings from '@lucide/svelte/icons/settings';
+import Trophy from '@lucide/svelte/icons/trophy';
+import User from '@lucide/svelte/icons/user';
+import Users from '@lucide/svelte/icons/users';
+
+export const NAV = [
+	{
+		title: 'Coaching',
+		coachOnly: true,
+		items: [{ href: '/athletes', label: 'Athletes', icon: Users }]
+	},
+	{
+		title: 'Overview',
+		items: [{ href: '/', label: 'Dashboard', icon: LayoutDashboard }]
+	},
+	{
+		title: 'Training',
+		items: [
+			{ href: '/calendar', label: 'Training calendar', icon: CalendarDays },
+			{ href: '/programs', label: 'Training programs', icon: ListTree },
+			{ href: '/sessions', label: 'Workout sessions', icon: Dumbbell },
+			{ href: '/exercises', label: 'Exercise library', icon: Library }
+		]
+	},
+	{
+		title: 'Performance',
+		items: [
+			{ href: '/analytics', label: 'Analytics', icon: ChartLine },
+			{ href: '/records', label: 'Personal records', icon: Medal },
+			{ href: '/competitions', label: 'Competition history', icon: Trophy }
+		]
+	},
+	{
+		title: 'Account',
+		items: [
+			{ href: '/profile', label: 'Profile', icon: User },
+			{ href: '/settings', label: 'Settings', icon: Settings }
+		]
+	}
+];
+
+export const isActive = (href: string, path: string) =>
+	href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`);
+
+/** First and last name initials, for avatars. */
+export function initials(name: string) {
+	const words = name.trim().split(/\s+/);
+	return [words[0], words.length > 1 ? words.at(-1) : '']
+		.map((w) => w?.[0]?.toUpperCase() ?? '')
+		.join('');
+}

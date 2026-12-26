@@ -1,0 +1,154 @@
+<script lang="ts">
+	import Empty from '$lib/components/Empty.svelte';
+	import Progression from '$lib/components/Progression.svelte';
+	import UpcomingList from '$lib/components/UpcomingList.svelte';
+	import Volume from '$lib/components/Volume.svelte';
+	import {
+		completedSessions,
+		e1rmSeries,
+		meetTotal,
+		round1,
+		scoredMeets,
+		sessionVolume
+	} from '$lib/domain/calc';
+	import {
+		addDays,
+		formatDate,
+		formatDayDate,
+		parseDate,
+		today,
+		weekStart
+	} from '$lib/domain/date';
+	import { LIFTS, LIFT_LABEL, type Lift } from '$lib/domain/types';
+	import { store } from '$lib/store/db.svelte';
+
+	const block = $derived(
+		store.db.programs
+			.filter((p) => !p.archived)
+			.flatMap((p) => p.blocks)
+			.find((b) => b.status === 'active')
+	);
+	const weekNumber = $derived.by(() => {
+		if (!block) return 0;
+		const ms = parseDate(weekStart(today())).getTime() - parseDate(block.startDate).getTime();
+		return Math.min(block.weeks.length, Math.max(1, Math.floor(ms / 604_800_000) + 1));
+	});
+
+	const meets = $derived(scoredMeets(store.db.competitions));
+
+	/** Best of the last four weeks against the four before. */
+	function liftCard(lift: Lift) {
+		const series = e1rmSeries(store.db.sessions, lift);
+		const best = (from: string, to: string) =>
+			Math.max(0, ...series.filter((p) => p.date > from && p.date <= to).map((p) => p.value));
+		const mid = addDays(today(), -28);
+		return {
+			title: `${LIFT_LABEL[lift]} e1RM`,
+			current: best(mid, today()),
+			previous: best(addDays(mid, -28), mid),
+			previousLabel: 'prior 4 weeks'
+		};
+	}
+
+	const cards = $derived([
+		{
+			title: 'Competition total',
+			current: meets.length ? meetTotal(meets[meets.length - 1]) : 0,
+			previous: meets.length > 1 ? meetTotal(meets[meets.length - 2]) : 0,
+			previousLabel: 'last meet'
+		},
+		...LIFTS.map(liftCard)
+	]);
+
+	const recent = $derived(completedSessions(store.db.sessions).slice(-5).reverse());
+	const upcoming = $derived(store.upcoming(4));
+</script>
+
+<header class="flex flex-wrap items-end justify-between gap-4 py-2">
+	<div>
+		<h1 class="text-2xl">{store.db.athlete.name}</h1>
+		<p class="text-soft">
+			{#if block}
+				{block.name} block, week {weekNumber} of {block.weeks.length}
+			{:else}
+				No active training block
+			{/if}
+		</p>
+	</div>
+	{#if store.next}
+		<a href="/calendar" class="text-sm text-soft hover:text-ink">
+			Next: <span class="text-ink">{store.next.name}</span>,
+			{store.next.date === today() ? 'today' : formatDayDate(store.next.date)}
+		</a>
+	{/if}
+</header>
+
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" data-stagger>
+	{#each cards as card (card.title)}
+		{const change = $derived(
+			card.previous && card.current
+				? round1(((card.current - card.previous) / card.previous) * 100)
+				: null
+		)}
+		<article class="panel grid gap-2">
+			<h2 class="text-sm font-medium text-soft">{card.title}</h2>
+			<p class="figure text-[2.5rem]">
+				{card.current || 'None'}{#if card.current}<span class="ml-1 text-base text-soft">
+						kg
+					</span>{/if}
+			</p>
+			<p class="text-[0.8125rem] text-soft">
+				{#if change !== null}
+					<span class={change > 0 ? 'text-success' : change < 0 ? 'text-warning' : ''}>
+						{change > 0 ? '+' : ''}{change}%
+					</span>
+					from {card.previous} kg, {card.previousLabel}
+				{:else}
+					Nothing earlier to compare
+				{/if}
+			</p>
+		</article>
+	{/each}
+</div>
+
+<Progression />
+
+<div class="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" data-stagger>
+	<Volume />
+
+	<section class="panel" aria-labelledby="upcoming">
+		<h2 id="upcoming" class="mb-2">Upcoming workouts</h2>
+		<UpcomingList plans={upcoming}>
+			{#snippet detail(plan)}{plan.exercises} exercises, {plan.durationMin} min{/snippet}
+		</UpcomingList>
+	</section>
+</div>
+
+<section class="panel overflow-x-auto" aria-labelledby="recent">
+	<div class="mb-3 flex items-center justify-between gap-3">
+		<h2 id="recent">Recent activity</h2>
+		<a href="/sessions" class="text-sm text-soft hover:text-ink">All sessions</a>
+	</div>
+	{#if recent.length}
+		<table class="table min-w-[34rem]">
+			<thead>
+				<tr><th>Date</th><th>Session</th><th>Exercises</th><th>Volume</th><th>Duration</th></tr>
+			</thead>
+			<tbody>
+				{#each recent as session (session.id)}
+					<tr>
+						<td class="text-soft">{formatDate(session.date)}</td>
+						<td><a href="/sessions/{session.id}" class="hover:text-accent">{session.name}</a></td>
+						<td>
+							{session.exercises.filter((e) => e.sets.some((s) => s.status === 'done')).length}
+						</td>
+						<td>{Math.round(sessionVolume(session)).toLocaleString()} kg</td>
+						<td>{session.durationMin} min</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	{:else}
+		<Empty title="Finish a workout and it shows up here." />
+	{/if}
+</section>

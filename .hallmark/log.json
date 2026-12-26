@@ -1,0 +1,36 @@
+[
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "custom",
+  "axes": {
+   "paper": "dark",
+   "accent": "acid lime",
+   "type": "Geist"
+  },
+  "hero": "none",
+  "nav": "sidebar",
+  "footer": "none",
+  "imagery": "charts",
+  "photos": [],
+  "entry": "dashboard",
+  "fingerprint": "ironlog",
+  "sections": [
+   "dashboard",
+   "calendar",
+   "programs",
+   "sessions",
+   "exercises",
+   "analytics",
+   "records",
+   "competitions",
+   "profile",
+   "settings"
+  ],
+  "signature": "set-by-set workout log",
+  "waived": [],
+  "prompt": "IRONLOG powerlifting training dashboard",
+  "date": "2026-12-25",
+  "mode": "build"
+ }
+]

@@ -1,0 +1,4 @@
+/static/
+pnpm-lock.yaml
+.hallmark/
+src/lib/data/catalog/

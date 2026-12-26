@@ -1,0 +1,182 @@
+<script lang="ts">
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import Check from '@lucide/svelte/icons/check';
+	import X from '@lucide/svelte/icons/x';
+	import LastTime from './LastTime.svelte';
+	import Modal from './Modal.svelte';
+	import NumberInput from './NumberInput.svelte';
+	import SetVideoButton from './SetVideoButton.svelte';
+	import { lastTime, markDone, prescribe } from '$lib/domain/log';
+	import type { Day, LoggedSet, ProgramExercise } from '$lib/domain/types';
+	import { store } from '$lib/store/db.svelte';
+
+	type Props = {
+		day: Day;
+		date: string;
+		exercise: ProgramExercise;
+		onclose: () => void;
+	};
+	let { day, date, exercise, onclose }: Props = $props();
+
+	const name = $derived(store.exercise(exercise.exerciseId)?.name ?? 'Unknown exercise');
+	const session = $derived(store.db.sessions.find((s) => s.dayId === day.id));
+	const logged = $derived(session?.exercises.find((e) => e.id === `log-${exercise.id}`));
+	const planned = $derived(
+		prescribe(day, store.exercises, store.db.athlete, store.db.settings.roundTo).find(
+			(e) => e.id === `log-${exercise.id}`
+		)!
+	);
+	const shown = $derived(logged ?? planned);
+	const before = $derived(session?.date ?? date);
+	const previous = $derived(lastTime(store.db.sessions, exercise.exerciseId, before, day.id));
+	let open = $state(true);
+	const skipped = $derived(shown.sets.every((s) => s.status === 'skipped'));
+
+	/** Opening the sheet starts nothing: the workout begins with the first thing entered. */
+	function ensure() {
+		const id = store.startSession(day.id);
+		const target = store.db.sessions.find((s) => s.id === id)!;
+		if (!target.exercises.some((e) => e.id === planned.id)) {
+			target.exercises.push($state.snapshot(planned));
+		}
+		return target.exercises.find((e) => e.id === planned.id)!;
+	}
+
+	function edit(i: number, change: (set: LoggedSet) => void) {
+		change(ensure().sets[i]);
+	}
+
+	function toggle(i: number, button: HTMLElement) {
+		// A rejected entry must be corrected, not silently replaced by the prescription.
+		const rejected = button.closest('li')?.querySelector<HTMLElement>('[aria-invalid="true"]');
+		if (rejected) return rejected.focus();
+		edit(i, (set) => (set.status === 'done' ? (set.status = 'pending') : markDone(set)));
+	}
+
+	function copyDown() {
+		const sets = ensure().sets;
+		for (const set of sets.slice(1)) {
+			if (set.status !== 'pending') continue;
+			set.weight = sets[0].weight;
+			set.reps = sets[0].reps;
+		}
+	}
+
+	function fillFromLast() {
+		const sets = ensure().sets;
+		for (const [i, set] of sets.entries()) {
+			const old = previous?.exercise.sets[i];
+			if (set.status !== 'pending' || old?.status !== 'done') continue;
+			set.weight = old.weight;
+			set.reps = old.reps;
+		}
+	}
+</script>
+
+<Modal bind:open onclosed={onclose} title={name} sheet>
+	<div class="grid gap-3">
+		<p class="text-soft">
+			{exercise.sets
+				.map((s) => `${s.sets}×${s.reps}${s.rpe === null ? '' : ` @${s.rpe} RPE`}`)
+				.join(', ')}
+		</p>
+		{#if planned.coachNotes}
+			<p class="text-sm whitespace-pre-line">{planned.coachNotes}</p>
+		{/if}
+		<LastTime
+			exerciseId={exercise.exerciseId}
+			dayId={day.id}
+			date={before}
+			planned={planned.sets}
+		/>
+
+		<div
+			class="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2 text-center text-[0.8125rem] text-soft sm:pr-36"
+			aria-hidden="true"
+		>
+			<span>Load, kg</span>
+			<span>Reps</span>
+			<span>RPE</span>
+		</div>
+		<ol class="grid gap-3">
+			{#each shown.sets as set, i (set.id)}
+				<li
+					class="grid grid-cols-3 items-start gap-2 sm:grid-cols-[repeat(3,minmax(0,1fr))_8.5rem]"
+				>
+					<NumberInput
+						label="{name} set {i + 1} load in kg"
+						placeholder={set.targetWeight === null ? '0' : `${set.targetWeight}`}
+						value={set.weight}
+						min={0}
+						max={1000}
+						oncommit={(v) => edit(i, (s) => (s.weight = v))}
+					/>
+					<NumberInput
+						label="{name} set {i + 1} reps"
+						placeholder={`${set.targetReps}`}
+						value={set.reps}
+						min={0}
+						max={100}
+						integer
+						oncommit={(v) => edit(i, (s) => (s.reps = v))}
+					/>
+					<NumberInput
+						label="{name} set {i + 1} actual RPE"
+						placeholder={set.targetRpe === null ? '–' : `${set.targetRpe}`}
+						value={set.rpe}
+						min={5}
+						max={10}
+						oncommit={(v) => edit(i, (s) => (s.rpe = v))}
+					/>
+					<div class="col-span-3 flex justify-end gap-1 sm:col-span-1">
+						{#if i === 0 && shown.sets.length > 1}
+							<button
+								type="button"
+								class="btn btn-ghost btn-icon"
+								aria-label="Copy load and reps to the sets below"
+								onclick={copyDown}
+							>
+								<ArrowDown size={15} />
+							</button>
+						{/if}
+						{#if logged}<SetVideoButton {set} label="set {i + 1} of {name}" />{/if}
+						<button
+							type="button"
+							class="btn btn-icon {set.status === 'done' ? 'btn-primary' : ''}"
+							aria-pressed={set.status === 'done'}
+							aria-label="Set {i + 1} done"
+							onclick={(e) => toggle(i, e.currentTarget)}
+						>
+							<Check size={16} />
+						</button>
+					</div>
+				</li>
+			{/each}
+		</ol>
+		{#if previous}
+			<button type="button" class="btn justify-self-start" onclick={fillFromLast}>
+				Fill from last time
+			</button>
+		{/if}
+		<textarea
+			class="input field-sizing-content"
+			rows="2"
+			aria-label="Notes for {name}"
+			placeholder="Add a note"
+			value={shown.notes}
+			onchange={(e) => (ensure().notes = e.currentTarget.value)}></textarea>
+		<button
+			type="button"
+			class="btn btn-danger"
+			onclick={() => {
+				const status = skipped ? 'pending' : 'skipped';
+				for (const set of ensure().sets) set.status = status;
+			}}
+		>
+			<X size={15} />{skipped ? 'Unskip exercise' : 'Skip exercise'}
+		</button>
+		{#if session}
+			<a href="/sessions/{session.id}" class="btn btn-ghost">Open workout to finish it</a>
+		{/if}
+	</div>
+</Modal>

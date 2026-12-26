@@ -1,0 +1,34 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import Empty from './Empty.svelte';
+	import type { Planned } from '$lib/domain/calc';
+	import { formatDayDate } from '$lib/domain/date';
+	import { store } from '$lib/store/db.svelte';
+	import { startWorkout } from '$lib/workout';
+
+	let { plans, detail }: { plans: Planned[]; detail: Snippet<[Planned]> } = $props();
+</script>
+
+<ul class="divide-y divide-line">
+	{#each plans as plan (plan.dayId)}
+		<li class="flex items-center justify-between gap-3 py-3">
+			<div class="min-w-0">
+				<p class="truncate text-sm font-medium">{plan.name}</p>
+				<p class="text-[0.8125rem] text-soft">
+					{formatDayDate(plan.date)}, {@render detail(plan)}
+				</p>
+			</div>
+			{#if !store.isCoach}
+				<button type="button" class="btn shrink-0" onclick={() => startWorkout(plan.dayId)}>
+					Start<span class="sr-only">&nbsp;{plan.name}</span>
+				</button>
+			{/if}
+		</li>
+	{:else}
+		<li>
+			<Empty title="Nothing scheduled.">
+				<a href="/programs" class="btn">Open programs</a>
+			</Empty>
+		</li>
+	{/each}
+</ul>

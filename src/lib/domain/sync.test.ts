@@ -1,0 +1,50 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildLog, changes, snapshot, writable, type ItemRows } from './sync.ts';
+import { createSeed } from '../data/seed.ts';
+import { exerciseLibrary } from '../data/exercises.ts';
+
+const athletes = () => [{ id: 'a1', log: createSeed('2026-01-01') }];
+
+test('only what changed is sent, and each side sends only its own', () => {
+	const before = snapshot(athletes());
+	const after = athletes();
+	const { log } = after[0];
+	log.sessions[0].notes = 'Felt good';
+	const [record] = log.records.splice(0, 1);
+	log.athlete.trainingMax.squat += 5;
+
+	const list = changes(before, snapshot(after));
+	assert.deepEqual(
+		list.map((c) => [c.table, c.id, c.removed]),
+		[
+			['athletes', 'training_max', false],
+			['sessions', log.sessions[0].id, false],
+			['records', record.id, true]
+		]
+	);
+	assert.deepEqual(
+		list.map((c) => writable('coach', c)),
+		[true, false, false]
+	);
+	assert.deepEqual(
+		list.map((c) => writable('athlete', c)),
+		[false, true, true]
+	);
+});
+
+test('a log read back from its rows is the same, and a bad row is left out', () => {
+	const [{ log }] = athletes();
+	const rows: ItemRows = {
+		programs: log.programs,
+		sessions: [...log.sessions, { id: 'broken' }],
+		records: log.records,
+		competitions: log.competitions,
+		custom_exercises: []
+	};
+	const { trainingMax, ...profile } = log.athlete;
+	const row = { id: 'a1', profile, settings: log.settings, training_max: trainingMax };
+	const read = buildLog(row, JSON.parse(JSON.stringify(rows)), exerciseLibrary);
+	// The database does not keep key order, so values are compared rather than their text.
+	assert.deepEqual(read, log);
+});

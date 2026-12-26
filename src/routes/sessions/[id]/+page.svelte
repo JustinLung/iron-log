@@ -1,0 +1,311 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { tick } from 'svelte';
+	import Check from '@lucide/svelte/icons/check';
+	import Plus from '@lucide/svelte/icons/plus';
+	import CheckIn from '$lib/components/CheckIn.svelte';
+	import Confirm from '$lib/components/Confirm.svelte';
+	import Empty from '$lib/components/Empty.svelte';
+	import NumberInput from '$lib/components/NumberInput.svelte';
+	import RestTimer from '$lib/components/RestTimer.svelte';
+	import SessionReadout from '$lib/components/SessionReadout.svelte';
+	import SetVideoButton from '$lib/components/SetVideoButton.svelte';
+	import { sessionVolume } from '$lib/domain/calc';
+	import { finishSession, markDone } from '$lib/domain/log';
+	import { formatClock, formatDate } from '$lib/domain/date';
+	import { SET_TYPE_LABEL, type LoggedExercise, type LoggedSet } from '$lib/domain/types';
+	import { sessionVideoIds } from '$lib/domain/video';
+	import { store, uid } from '$lib/store/db.svelte';
+	import { deleteVideos } from '$lib/store/videos';
+
+	const session = $derived(store.db.sessions.find((s) => s.id === page.params.id));
+	const sets = $derived(session?.exercises.flatMap((e) => e.sets) ?? []);
+	const done = $derived(sets.filter((s) => s.status === 'done').length);
+	const open = $derived(sets.filter((s) => s.status === 'pending').length);
+	const current = $derived(sets.find((s) => s.status === 'pending')?.id);
+	const running = $derived(session?.status === 'in_progress');
+
+	let restEnds = $state(0);
+	let finishing = $state(false);
+	let discarding = $state(false);
+
+	let now = $state(Date.now());
+	$effect(() => {
+		if (!running) return;
+		now = Date.now();
+		const timer = setInterval(() => (now = Date.now()), 1000);
+		return () => clearInterval(timer);
+	});
+	const elapsed = $derived.by(() => {
+		if (!session?.startedAt) return '';
+		return formatClock(Math.max(0, Math.floor((now - session.startedAt) / 1000)));
+	});
+
+	async function complete(set: LoggedSet, exercise: LoggedExercise, button: HTMLButtonElement) {
+		if (set.status === 'done') return void (set.status = 'pending');
+		// A rejected entry must be corrected, not silently replaced by the prescription.
+		const rejected = button.closest('li')?.querySelector<HTMLElement>('[aria-invalid="true"]');
+		if (rejected) return rejected.focus();
+		// An untouched field means "as prescribed".
+		markDone(set);
+		if (!running) return;
+		restEnds = exercise.restSec ? Date.now() + exercise.restSec * 1000 : 0;
+		await tick();
+		const next = document.querySelector<HTMLElement>('[data-current="true"]');
+		next?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+		next?.querySelector('input')?.focus({ preventScroll: true });
+	}
+
+	function addSet(exercise: LoggedExercise) {
+		const last = exercise.sets.at(-1);
+		exercise.sets.push({
+			id: uid(),
+			type: last?.type ?? 'working',
+			targetReps: last?.targetReps ?? 5,
+			targetWeight: last?.targetWeight ?? null,
+			targetRpe: last?.targetRpe ?? null,
+			weight: null,
+			reps: null,
+			rpe: null,
+			status: 'pending'
+		});
+	}
+
+	function finish() {
+		if (!session) return;
+		finishSession(session, Date.now());
+		restEnds = 0;
+	}
+
+	async function discard() {
+		const id = session?.id;
+		const videos = session ? sessionVideoIds(session) : [];
+		await goto('/sessions');
+		store.db.sessions = store.db.sessions.filter((s) => s.id !== id);
+		// A file that cannot be removed now is only left over; the workout is gone either way.
+		await deleteVideos(store.workspace.activeId, videos).catch(() => {});
+	}
+
+	const gap = (set: LoggedSet) =>
+		set.rpe !== null && set.targetRpe !== null ? set.rpe - set.targetRpe : 0;
+</script>
+
+{#if !session}
+	<Empty title="That workout no longer exists.">
+		<a href="/sessions" class="btn">All sessions</a>
+	</Empty>
+{:else}
+	<header class="grid gap-3">
+		<div>
+			<h1 class="text-2xl">{session.name}</h1>
+			<p class="text-soft">
+				{session.week}, {formatDate(session.date, {
+					weekday: 'long',
+					day: 'numeric',
+					month: 'long'
+				})}
+			</p>
+		</div>
+		<dl class="grid grid-cols-2 gap-x-6 gap-y-2 sm:flex">
+			<div>
+				<dt class="text-[0.8125rem] text-soft">Sets done</dt>
+				<dd class="figure">{done} of {sets.length}</dd>
+			</div>
+			<div>
+				<dt class="text-[0.8125rem] text-soft">{running ? 'Elapsed' : 'Duration'}</dt>
+				<dd class="figure">{running ? elapsed : `${session.durationMin} min`}</dd>
+			</div>
+			<div>
+				<dt class="text-[0.8125rem] text-soft">Volume</dt>
+				<dd class="figure">{Math.round(sessionVolume(session)).toLocaleString()} kg</dd>
+			</div>
+		</dl>
+		<progress
+			class="h-1 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-raised [&::-webkit-progress-value]:bg-accent"
+			max={sets.length || 1}
+			value={done}
+			aria-label="Workout progress"
+		></progress>
+	</header>
+
+	{#if store.isCoach}
+		<p class="text-soft">Only {store.db.athlete.name} can change this log.</p>
+		<SessionReadout {session} />
+	{:else}
+		{#each session.exercises as exercise (exercise.id)}
+			{const name = $derived(store.exercise(exercise.exerciseId)?.name ?? 'Unknown exercise')}
+			{const complete_ = $derived(exercise.sets.every((s) => s.status !== 'pending'))}
+			<fieldset class="panel grid min-w-0 gap-3" aria-label={name}>
+				<div class="flex flex-wrap items-baseline justify-between gap-2">
+					<h2 class="flex items-center gap-2">
+						{name}
+						{#if complete_}<span class="flex items-center gap-1 text-sm font-medium text-success">
+								<Check size={15} />Complete
+							</span>{/if}
+					</h2>
+					<p class="text-[0.8125rem] text-soft">
+						Rest {Math.round((exercise.restSec / 60) * 10) / 10} min{exercise.tempo
+							? `, tempo ${exercise.tempo}`
+							: ''}
+					</p>
+				</div>
+				{#if exercise.coachNotes}<p class="text-sm text-soft">Coach: {exercise.coachNotes}</p>{/if}
+
+				<!-- Visual column names only; each input already carries its own label. -->
+				<div
+					class="grid grid-cols-3 gap-2 px-[calc(0.5rem+1px)] text-[0.8125rem] text-soft md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_14rem]"
+					aria-hidden="true"
+				>
+					<span class="max-md:hidden">Set</span>
+					<span>Weight, kg</span>
+					<span>Reps</span>
+					<span>RPE</span>
+				</div>
+
+				<ol class="grid gap-1">
+					{#each exercise.sets as set, i (set.id)}
+						<li
+							data-current={running && set.id === current}
+							class={[
+								'grid grid-cols-3 items-start gap-2 rounded-control border p-2 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_14rem]',
+								{
+									'border-accent': running && set.id === current,
+									'border-transparent':
+										set.status !== 'skipped' && !(running && set.id === current),
+									'bg-raised': set.status === 'done',
+									'border-dashed border-muted': set.status === 'skipped'
+								}
+							]}
+						>
+							<p class="text-sm max-md:col-span-3 md:pt-2.5">
+								<span class="font-medium">{i + 1}. {SET_TYPE_LABEL[set.type]}</span>
+								<span class="text-soft">
+									{set.targetReps} reps{set.targetWeight !== null
+										? ` at ${set.targetWeight} kg`
+										: ''}{set.targetRpe !== null ? `, RPE ${set.targetRpe}` : ''}
+								</span>
+								{#if Math.abs(gap(set)) >= 1}
+									<span class="block text-warning">
+										{Math.abs(gap(set))} RPE {gap(set) > 0 ? 'harder' : 'easier'} than planned
+									</span>
+								{/if}
+							</p>
+							<NumberInput
+								label="{name} set {i + 1} weight in kg"
+								placeholder="kg"
+								value={set.weight}
+								min={0}
+								max={1000}
+								oncommit={(v) => (set.weight = v)}
+							/>
+							<NumberInput
+								label="{name} set {i + 1} reps"
+								placeholder="reps"
+								value={set.reps}
+								min={0}
+								max={100}
+								integer
+								oncommit={(v) => (set.reps = v)}
+							/>
+							<NumberInput
+								label="{name} set {i + 1} actual RPE"
+								placeholder="RPE"
+								value={set.rpe}
+								min={5}
+								max={10}
+								oncommit={(v) => (set.rpe = v)}
+							/>
+							<div class="flex justify-end gap-1 max-md:col-span-3">
+								<button
+									type="button"
+									class={[
+										'btn',
+										{
+											'border-transparent bg-transparent hover:border-muted': set.status === 'done'
+										}
+									]}
+									aria-pressed={set.status === 'done'}
+									onclick={(e) => complete(set, exercise, e.currentTarget)}
+								>
+									<Check size={15} class={set.status === 'done' ? 'text-accent' : ''} />Done<span
+										class="sr-only"
+									>
+										, set {i + 1} of {name}
+									</span>
+								</button>
+								<button
+									type="button"
+									class="btn btn-ghost"
+									aria-pressed={set.status === 'skipped'}
+									onclick={() => (set.status = set.status === 'skipped' ? 'pending' : 'skipped')}
+								>
+									{set.status === 'skipped' ? 'Unskip' : 'Skip'}<span class="sr-only">
+										, set {i + 1} of {name}
+									</span>
+								</button>
+								<SetVideoButton {set} label="set {i + 1} of {name}" />
+							</div>
+						</li>
+					{/each}
+				</ol>
+
+				<div class="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+					<button type="button" class="btn" onclick={() => addSet(exercise)}>
+						<Plus size={15} />Add set
+					</button>
+					<input
+						class="input"
+						aria-label="Notes for {name}"
+						placeholder="Notes for this exercise"
+						bind:value={exercise.notes}
+					/>
+				</div>
+			</fieldset>
+		{/each}
+
+		<section class="panel" aria-label="Check-in">
+			<CheckIn {session} ensure={() => session} />
+		</section>
+	{/if}
+
+	<div class="flex flex-wrap justify-between gap-2">
+		{#if !store.isCoach}
+			<button type="button" class="btn btn-ghost btn-danger" onclick={() => (discarding = true)}>
+				{running ? 'Discard workout' : 'Delete from log'}
+			</button>
+		{/if}
+		{#if running && !store.isCoach}
+			<button
+				type="button"
+				class="btn btn-primary"
+				disabled={!done}
+				onclick={() => (finishing = true)}
+			>
+				Finish workout
+			</button>
+		{:else}
+			<a href="/sessions" class="btn">Back to sessions</a>
+		{/if}
+	</div>
+
+	<RestTimer bind:endsAt={restEnds} sound={store.db.settings.restTimerSound} />
+
+	<Confirm
+		bind:open={finishing}
+		title="Finish this workout?"
+		body={open
+			? `${open} unfinished sets will be marked as skipped.`
+			: 'Every set is accounted for.'}
+		action="Finish workout"
+		onconfirm={finish}
+	/>
+	<Confirm
+		bind:open={discarding}
+		title="Remove this workout?"
+		body="The logged sets and their videos are deleted. This cannot be undone."
+		action="Remove workout"
+		danger
+		onconfirm={discard}
+	/>
+{/if}

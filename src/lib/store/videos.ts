@@ -1,0 +1,98 @@
+/**
+ * Video files. With Supabase they go to the training-videos bucket under the athlete's id;
+ * locally into IndexedDB, because localStorage holds only a few megabytes of text.
+ */
+import { Upload } from 'tus-js-client';
+import { supabase, supabaseKey, supabaseUrl } from './supabase';
+
+const STORE = 'videos';
+const BUCKET = 'training-videos';
+
+function open(): Promise<IDBDatabase> {
+	return new Promise((resolve, reject) => {
+		const request = indexedDB.open('ironlog', 1);
+		request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+		request.onsuccess = () => resolve(request.result);
+		request.onerror = () => reject(request.error);
+	});
+}
+
+async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>) {
+	const db = await open();
+	try {
+		return await new Promise<T>((resolve, reject) => {
+			const transaction = db.transaction(STORE, mode);
+			const request = work(transaction.objectStore(STORE));
+			// A write can still fail at commit, so only completion counts.
+			transaction.oncomplete = () => resolve(request.result);
+			transaction.onabort = () => reject(transaction.error);
+		});
+	} finally {
+		db.close();
+	}
+}
+
+/** Resumable, so a dropped gym connection does not start the file again. */
+function upload(path: string, file: File, onprogress: (fraction: number) => void) {
+	const project = new URL(supabaseUrl);
+	// Supabase serves large uploads from a separate host.
+	project.hostname = project.hostname.replace(/\.supabase\.co$/, '.storage.supabase.co');
+	return new Promise<void>((resolve, reject) => {
+		new Upload(file, {
+			endpoint: new URL('/storage/v1/upload/resumable', project).href,
+			retryDelays: [0, 3000, 5000, 10000, 20000],
+			// The token can expire during a long upload, so it is read for every request.
+			onBeforeRequest: async (request) => {
+				const { data } = await supabase!.auth.getSession();
+				request.setHeader('authorization', `Bearer ${data.session?.access_token}`);
+				request.setHeader('apikey', supabaseKey);
+			},
+			uploadDataDuringCreation: true,
+			removeFingerprintOnSuccess: true,
+			metadata: { bucketName: BUCKET, objectName: path, contentType: file.type },
+			// Supabase requires exactly this size.
+			chunkSize: 6 * 1024 * 1024,
+			onProgress: (sent, total) => onprogress(sent / total),
+			onSuccess: () => resolve(),
+			onError: reject
+		}).start();
+	});
+}
+
+export async function saveVideo(
+	athleteId: string,
+	id: string,
+	file: File,
+	onprogress: (fraction: number) => void
+) {
+	if (supabase) await upload(`${athleteId}/${id}`, file, onprogress);
+	else await run('readwrite', (s) => s.put(file, id));
+}
+
+/** An address a video element can play, or undefined if there is no file. */
+export async function videoUrl(athleteId: string, id: string): Promise<string | undefined> {
+	if (supabase) {
+		// Signed because the bucket is private; long enough to watch and replay a set.
+		const { data } = await supabase.storage
+			.from(BUCKET)
+			.createSignedUrl(`${athleteId}/${id}`, 3600);
+		return data?.signedUrl;
+	}
+	const blob = await run<Blob | undefined>(
+		'readonly',
+		(s) => s.get(id) as IDBRequest<Blob | undefined>
+	);
+	return blob && URL.createObjectURL(blob);
+}
+
+export async function deleteVideos(athleteId: string, ids: string[]) {
+	if (!ids.length) return;
+	if (supabase) {
+		const { error } = await supabase.storage
+			.from(BUCKET)
+			.remove(ids.map((i) => `${athleteId}/${i}`));
+		if (error) throw error;
+	} else for (const id of ids) await run('readwrite', (s) => s.delete(id));
+}
+
+export const clearVideos = () => run('readwrite', (s) => s.clear());

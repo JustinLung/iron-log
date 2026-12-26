@@ -1,0 +1,103 @@
+/** Turns logs into the rows of supabase/migrations and back, and finds what changed. */
+import {
+	athleteSchema,
+	competitionSchema,
+	exerciseDefSchema,
+	programSchema,
+	recordSchema,
+	sessionSchema,
+	settingsSchema,
+	type Db,
+	type ExerciseDef
+} from './types.ts';
+import type { Role } from './workspace.ts';
+
+export type Table = 'programs' | 'sessions' | 'records' | 'competitions' | 'custom_exercises';
+export type Column = 'profile' | 'settings' | 'training_max';
+
+/** A row of an item table, or one column of the athlete's own row. */
+export type Cell =
+	| { athleteId: string; table: Table; id: string; value: string }
+	| { athleteId: string; table: 'athletes'; id: Column; value: string };
+
+/** Keyed so that two snapshots can be compared. */
+export type Snapshot = Map<string, Cell>;
+
+export type Change = Cell & { removed: boolean };
+
+export type AthleteRow = { id: string; profile: unknown; settings: unknown; training_max: unknown };
+export type ItemRows = Record<Table, unknown[]>;
+
+export function snapshot(athletes: { id: string; log: Db }[]): Snapshot {
+	const cells: Snapshot = new Map();
+	const add = (cell: Cell) => cells.set(`${cell.athleteId}/${cell.table}/${cell.id}`, cell);
+	for (const { id: athleteId, log } of athletes) {
+		const { trainingMax, ...profile } = log.athlete;
+		const column = (id: Column, data: unknown) =>
+			add({ athleteId, table: 'athletes', id, value: JSON.stringify(data) });
+		column('profile', profile);
+		column('settings', log.settings);
+		column('training_max', trainingMax);
+
+		const items = (table: Table, list: { id: string }[]) => {
+			for (const item of list) add({ athleteId, table, id: item.id, value: JSON.stringify(item) });
+		};
+		items('programs', log.programs);
+		items('sessions', log.sessions);
+		items('records', log.records);
+		items('competitions', log.competitions);
+		// Built-in exercises ship with the app.
+		items(
+			'custom_exercises',
+			log.exercises.filter((e) => e.custom)
+		);
+	}
+	return cells;
+}
+
+export function changes(before: Snapshot, after: Snapshot): Change[] {
+	const list: Change[] = [];
+	for (const [key, cell] of after) {
+		if (before.get(key)?.value !== cell.value) list.push({ ...cell, removed: false });
+	}
+	for (const [key, cell] of before) {
+		if (!after.has(key)) list.push({ ...cell, removed: true });
+	}
+	return list;
+}
+
+/** What the database lets this side write. The policies enforce it; this avoids doomed requests. */
+export function writable(role: Role, change: Cell): boolean {
+	if (change.table === 'custom_exercises') return true;
+	if (change.table === 'programs') return role === 'coach';
+	if (change.table === 'athletes') return (change.id === 'training_max') === (role === 'coach');
+	return role === 'athlete';
+}
+
+/** A row that does not parse is left out, and so is neither shown nor deleted. */
+export function buildLog(athlete: AthleteRow, rows: ItemRows, builtIn: ExerciseDef[]): Db {
+	const valid = <T>(
+		list: unknown[],
+		schema: { safeParse(x: unknown): { success: boolean; data?: T } }
+	) =>
+		list.flatMap((row) => {
+			const result = schema.safeParse(row);
+			return result.success ? [result.data as T] : [];
+		});
+	return {
+		version: 1,
+		athlete: athleteSchema.parse({
+			...(athlete.profile as object),
+			trainingMax: athlete.training_max
+		}),
+		settings: settingsSchema.parse(athlete.settings),
+		exercises: [
+			...builtIn.map((e) => ({ ...e })),
+			...valid(rows.custom_exercises, exerciseDefSchema)
+		],
+		programs: valid(rows.programs, programSchema),
+		sessions: valid(rows.sessions, sessionSchema),
+		records: valid(rows.records, recordSchema),
+		competitions: valid(rows.competitions, competitionSchema)
+	};
+}

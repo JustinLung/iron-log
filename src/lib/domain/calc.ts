@@ -66,25 +66,33 @@ export const completedSessions = (sessions: Session[]) =>
 
 export type Point = { date: string; value: number };
 
+/** A day's best estimate, with the set it was read from. */
+export type BestSet = Point & { weight: number; reps: number };
+
 /** Best estimated 1RM per training day for the competition variation of a lift. */
-export function e1rmSeries(sessions: Session[], lift: Lift): Point[] {
-	const points: Point[] = [];
+export function e1rmSets(sessions: Session[], lift: Lift): BestSet[] {
+	const points: BestSet[] = [];
 	for (const session of completedSessions(sessions)) {
-		let best = 0;
+		let best: BestSet | undefined;
 		for (const exercise of session.exercises) {
 			if (exercise.exerciseId !== COMPETITION_ID[lift]) continue;
 			for (const set of exercise.sets) {
-				best = Math.max(best, estimate1rm(set));
+				const value = round1(estimate1rm(set));
+				if (value <= (best?.value ?? 0)) continue;
+				best = { date: session.date, value, weight: set.weight!, reps: set.reps! };
 			}
 		}
-		if (best <= 0) continue;
+		if (!best) continue;
 		// Sessions come in date order, so another on the same day is the point just added.
 		const last = points.at(-1);
-		if (last?.date === session.date) last.value = Math.max(last.value, round1(best));
-		else points.push({ date: session.date, value: round1(best) });
+		if (last?.date !== session.date) points.push(best);
+		else if (best.value > last.value) points[points.length - 1] = best;
 	}
 	return points;
 }
+
+export const e1rmSeries = (sessions: Session[], lift: Lift): Point[] =>
+	e1rmSets(sessions, lift).map(({ date, value }) => ({ date, value }));
 
 /**
  * Weekly best per lift, carried forward, so light weeks and secondary days do not

@@ -25,3 +25,18 @@ export const formatWeight = (kg: number, unit: Unit = 'kg') => `${toUnit(kg, uni
 
 /** What percentage weights round to when the unit is first chosen. */
 export const DEFAULT_STEP: Record<Unit, number> = { kg: 2.5, lb: 5 };
+
+/** Form messages give their limits in kg; this gives them in the unit being typed. */
+export const unitMessage = (message: string | undefined, unit: Unit = 'kg') =>
+	unit === 'kg'
+		? message
+		: message?.replace(
+				/(\d+) to (\d+) kg/,
+				(_, min, max) => `${Math.ceil(toUnit(+min, unit))} to ${Math.floor(toUnit(+max, unit))} lb`
+			);
+
+/** Meets are loaded in kg, in steps of 2.5, so say when a weight typed in pounds is not one. */
+export function kgNote(kg: number) {
+	const loadable = Math.abs(kg / 2.5 - Math.round(kg / 2.5)) < 0.001;
+	return `${Math.round(kg * 10) / 10} kg${loadable ? '' : ', not a 2.5 kg step'}`;
+}

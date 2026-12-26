@@ -10,6 +10,8 @@
 	import { bestAttempt, dots, meetTotal, wilks } from '$lib/domain/calc';
 	import { LIFTS, LIFT_LABEL, type Attempt, type Lift } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
+	import { kgNote, keep, toUnit } from '$lib/domain/units';
+	import { shown, unit, weight } from '$lib/units';
 
 	const meet = $derived(store.db.competitions.find((c) => c.id === page.params.id));
 	const total = $derived(meet ? meetTotal(meet) : 0);
@@ -18,8 +20,11 @@
 		const { bodyweight } = meet;
 		const { sex } = store.db.athlete;
 		return [
-			...LIFTS.map((l) => [`Best ${LIFT_LABEL[l].toLowerCase()}`, bestAttempt(meet, l) || 'None']),
-			['Total', total || 'None'],
+			...LIFTS.map((l) => {
+				const best = bestAttempt(meet, l);
+				return [`Best ${LIFT_LABEL[l].toLowerCase()}`, best ? weight(best) : 'None'];
+			}),
+			['Total', total ? weight(total) : 'None'],
 			['DOTS', total ? dots(total, bodyweight, sex) : 'None'],
 			['Wilks', total ? wilks(total, bodyweight, sex) : 'None']
 		];
@@ -80,7 +85,10 @@
 				<h2>{LIFT_LABEL[lift]}</h2>
 				{#if suggestions[lift]}
 					<div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-						<p class="text-soft">Suggested {suggestions[lift].join(', ')} kg</p>
+						<p class="text-soft">
+							Suggested {suggestions[lift].map(shown).join(', ')}
+							{unit()}{unit() === 'lb' ? ` (${suggestions[lift].join(', ')} kg)` : ''}
+						</p>
 						{#if !store.isCoach && meet.attempts[lift].some((a) => a.weight === null)}
 							<button type="button" class="btn" onclick={() => fill(lift, suggestions[lift]!)}>
 								Fill empty<span class="sr-only">&nbsp;{LIFT_LABEL[lift]} attempts</span>
@@ -91,14 +99,18 @@
 				{#each meet.attempts[lift] as attempt, i (i)}
 					<div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
 						<div class="field">
-							Attempt {i + 1}, kg
+							Attempt {i + 1}, {unit()}
 							<NumberInput
-								label="{LIFT_LABEL[lift]} attempt {i + 1} weight"
-								value={attempt.weight}
+								label="{LIFT_LABEL[lift]} attempt {i + 1} weight in {unit()}"
+								value={attempt.weight === null ? null : shown(attempt.weight)}
 								min={0}
-								max={1000}
-								oncommit={(v) => (attempt.weight = v)}
+								max={toUnit(1000, unit())}
+								oncommit={(v) =>
+									(attempt.weight = v === null ? null : keep(v, attempt.weight, unit()))}
 							/>
+							{#if unit() === 'lb' && attempt.weight !== null}
+								<span class="text-[0.8125rem] text-soft">{kgNote(attempt.weight)}</span>
+							{/if}
 						</div>
 						<label class="field">
 							Result

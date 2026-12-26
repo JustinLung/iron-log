@@ -30,7 +30,8 @@ test('row level security keeps the coach and athlete rules', async () => {
 	for (const file of [
 		'0001_init.sql',
 		'0002_velocity_tracking.sql',
-		'0003_revisions_comments_seen.sql'
+		'0003_revisions_comments_seen.sql',
+		'0004_coach_exercise_videos.sql'
 	]) {
 		const migration = new URL(`../../../supabase/migrations/${file}`, import.meta.url);
 		await db.exec(readFileSync(migration, 'utf8'));
@@ -87,6 +88,10 @@ test('row level security keeps the coach and athlete rules', async () => {
 	await refused(item('sessions', 's2'));
 	assert.equal(await changed(`delete from sessions`), 0);
 	await refused(`insert into storage.objects values ('training-videos', '${anna.id}/v2')`);
+	// Only exercise videos are the coach's to add and remove.
+	await db.query(`insert into storage.objects values ('training-videos', '${anna.id}/exercise-1')`);
+	assert.equal(await changed(`delete from storage.objects where name like '%/v1'`), 0);
+	assert.equal(await changed(`delete from storage.objects where name like '%/exercise-1'`), 1);
 
 	await as(ANNA);
 	// Programmed by the coach, so no longer hers to change.

@@ -15,9 +15,15 @@ const missing = <T extends { id: string }>(from: T[], into: T[]) => {
 	return from.filter((item) => !held.has(item.id));
 };
 
+const bare = <T extends { video?: unknown }>(item: T) => {
+	const copy = { ...item };
+	delete copy.video;
+	return copy;
+};
+
 /**
  * What `source` has that `target` lacks, out of what this side may write: the coach the program,
- * the athlete what they did. Videos stay behind, as their files are not in the log.
+ * the athlete what they did. Videos are left off: their files are sent separately (`missingVideos`).
  */
 export function additions(source: Db, target: Db, role: Role) {
 	const athlete = role === 'athlete';
@@ -26,21 +32,14 @@ export function additions(source: Db, target: Db, role: Role) {
 		programs: athlete ? [] : missing(source.programs, target.programs),
 		sessions: sessions.map((session) => ({
 			...session,
-			exercises: session.exercises.map((e) => ({
-				...e,
-				sets: e.sets.map((set) => {
-					const copy = { ...set };
-					delete copy.video;
-					return copy;
-				})
-			}))
+			exercises: session.exercises.map((e) => ({ ...e, sets: e.sets.map(bare) }))
 		})),
-		records: athlete ? missing(source.records, target.records) : [],
+		records: athlete ? missing(source.records, target.records).map(bare) : [],
 		competitions: athlete ? missing(source.competitions, target.competitions) : [],
 		exercises: missing(
 			source.exercises.filter((e) => e.custom),
 			target.exercises
-		)
+		).map(bare)
 	};
 }
 

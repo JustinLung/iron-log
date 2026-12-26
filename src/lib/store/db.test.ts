@@ -1,0 +1,187 @@
+// The store with a fake database behind it: how edits are sent, merged, kept and asked about.
+import './harness.ts';
+import { afterEach, beforeEach, mock, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { exerciseLibrary } from '../data/exercises.ts';
+import { emptyLog } from '../domain/workspace.ts';
+import type { Db } from '../domain/types.ts';
+import { world } from './fakes.ts';
+
+const ATHLETE = 'anna';
+const RECORD = `${ATHLETE}/records/r1`;
+const SESSION = `${ATHLETE}/sessions/s1`;
+
+function log(): Db {
+	const athlete = {
+		name: 'Anna',
+		sex: 'female' as const,
+		weightClass: '63',
+		bodyweight: 62,
+		trainingMax: { squat: 100, bench: 60, deadlift: 120 }
+	};
+	const set = { type: 'working', targetReps: 5, targetWeight: 80, targetRpe: null } as const;
+	const db = emptyLog(athlete, exerciseLibrary);
+	db.records.push({
+		id: 'r1',
+		exerciseId: 'comp-squat',
+		kind: 'gym',
+		weight: 100,
+		reps: 1,
+		date: '2026-01-01',
+		videoUrl: ''
+	});
+	db.sessions.push({
+		id: 's1',
+		dayId: null,
+		name: 'Squat',
+		week: '',
+		date: '2026-01-01',
+		status: 'completed',
+		startedAt: null,
+		durationMin: 60,
+		notes: '',
+		exercises: [
+			{
+				id: 'e1',
+				exerciseId: 'comp-squat',
+				restSec: 180,
+				tempo: '',
+				coachNotes: '',
+				notes: '',
+				sets: [{ ...set, id: 'set1', weight: 80, reps: 5, rpe: null, status: 'done' }]
+			}
+		]
+	});
+	return db;
+}
+
+let copies = 0;
+/** A store of its own, loaded from the fake database. */
+async function open() {
+	world.seed(ATHLETE, log());
+	localStorage.clear();
+	const { store } = (await import(`./db.svelte.ts?${++copies}`)) as typeof import('./db.svelte.ts');
+	await store.loadRemote();
+	await store.uploads.run();
+	return store;
+}
+const settled = () => new Promise((done) => setImmediate(done));
+
+// The store schedules retries, which the tests run by hand.
+beforeEach(() => void mock.timers.enable({ apis: ['setTimeout'] }));
+afterEach(() => mock.timers.reset());
+
+test('an edit reaches the database', async () => {
+	const store = await open();
+	store.db.records[0].weight = 105;
+	await store.save();
+	assert.equal(world.data(RECORD).weight, 105);
+	assert.equal(store.unsaved, false);
+});
+
+test('edits to different parts of one item are combined', async () => {
+	const store = await open();
+	world.edit(RECORD, (r) => (r.date = '2026-02-02'));
+	store.db.records[0].weight = 105;
+	await store.save();
+	assert.deepEqual([world.data(RECORD).weight, world.data(RECORD).date], [105, '2026-02-02']);
+	assert.equal(store.db.records[0].date, '2026-02-02');
+	assert.deepEqual(store.conflicts, []);
+});
+
+for (const [choice, expected] of [
+	['keepMine', 105],
+	['useTheirs', 110]
+] as const) {
+	test(`the same field edited twice is asked about, and ${choice} settles it`, async () => {
+		const store = await open();
+		world.edit(RECORD, (r) => (r.weight = 110));
+		store.db.records[0].weight = 105;
+		await store.save();
+		assert.equal(store.conflicts.length, 1);
+		assert.equal(world.data(RECORD).weight, 110);
+
+		store[choice](store.conflicts[0]);
+		await store.save();
+		assert.deepEqual(store.conflicts, []);
+		assert.equal(world.data(RECORD).weight, expected);
+		assert.equal(store.db.records[0].weight, expected);
+	});
+}
+
+test('an edit made offline is kept on the device and sent later', async () => {
+	const store = await open();
+	world.online = false;
+	store.db.records[0].weight = 105;
+	await store.save();
+	assert.match(store.error, /not saved yet/);
+	assert.match(localStorage.getItem('ironlog:outbox:me')!, /105/);
+
+	world.online = true;
+	await store.save();
+	assert.equal(world.data(RECORD).weight, 105);
+	assert.equal(localStorage.getItem('ironlog:outbox:me'), null);
+	assert.equal(store.error, '');
+});
+
+test('a refused change can be discarded', async () => {
+	const store = await open();
+	world.refuse = '42501';
+	store.db.records[0].weight = 105;
+	await store.save();
+	assert.equal(store.refused.length, 1);
+	store.discardRefused();
+	await settled();
+	assert.equal(store.db.records[0].weight, 100);
+	assert.equal(store.unsaved, false);
+});
+
+const SET = { kind: 'set', sessionId: 's1', setId: 'set1' } as const;
+const clip = () => new Blob(['x'], { type: 'video/mp4' });
+
+test('a video waits while offline, and goes on its set once it has arrived', async () => {
+	const store = await open();
+	world.storage = 0;
+	await store.addVideo(ATHLETE, SET, clip(), { name: 'squat.mp4' });
+	await store.uploads.run();
+	assert.equal(store.uploads.list.length, 1);
+	assert.equal(store.db.sessions[0].exercises[0].sets[0].video, undefined);
+	await store.signOut();
+	assert.match(store.error, /waiting to upload/);
+
+	world.storage = undefined;
+	await store.uploads.run();
+	await store.save();
+	assert.equal(store.uploads.list.length, 0);
+	assert.equal(world.queue.size, 0);
+	const { video } = world.data(SESSION).exercises[0].sets[0];
+	assert.equal(video.name, 'squat.mp4');
+	assert.ok(world.stored.has(`${ATHLETE}/${video.id}`));
+});
+
+test('a video that is refused stays, saying why, until discarded', async () => {
+	const store = await open();
+	world.storage = 413;
+	await store.addVideo(ATHLETE, SET, clip());
+	await store.uploads.run();
+	assert.match(store.uploads.list[0].problem!, /50 MB/);
+	await store.uploads.discard(store.uploads.list[0].id);
+	assert.equal(world.queue.size, 0);
+});
+
+test('a video whose item has gone is kept rather than attached or deleted', async () => {
+	const store = await open();
+	await store.addVideo(ATHLETE, { kind: 'record', recordId: 'gone' }, clip());
+	await store.uploads.run();
+	assert.match(store.uploads.list[0].problem!, /not in the log/);
+	assert.equal(world.queue.size, 1);
+});
+
+test('a video discarded while it is on its way is not attached', async () => {
+	const store = await open();
+	await store.addVideo(ATHLETE, SET, clip());
+	world.queue.clear();
+	await store.uploads.run();
+	assert.equal(store.db.sessions[0].exercises[0].sets[0].video, undefined);
+	assert.equal(world.stored.size, 0);
+});

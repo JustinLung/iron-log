@@ -38,15 +38,15 @@ Without a Supabase project the app starts in the coach view with three generated
 - **Velocity tracking:** off by default. The coach turns it on per athlete under **Athletes**; the
   athlete then types in the best and last rep of each set from their own device or app. The app works
   out the velocity loss, and the coach can set a target velocity per set row in the program.
-- **Videos:** the athlete adds a video to any set (MP4, MOV or WebM, up to 200 MB); the coach
-  watches it in the session.
-- **Records and meets:** personal records, attempts, totals, DOTS and Wilks (original formula).
+- **Videos:** the athlete adds a video to any set or record, and the coach to a custom exercise
+  (MP4, MOV or WebM, up to 200 MB). Signed in, an upload that cannot go now is kept on the device
+  and carries on the next time the app is open.
 - **Video comments:** coach and athlete talk under a set's video; each is told of the other's.
 - **Plates and warm-up:** plates per side and ramp-up sets for any barbell exercise.
 - **Suggestions:** training maxes for the coach (**Profile**) and meet attempts, from the last six
   weeks of estimated 1RM. Nothing changes until someone uses one.
-- **Kilograms or pounds:** per athlete, under **Settings**. The log is stored in kg, and meet
-  attempts stay in kg.
+- **Kilograms or pounds:** per athlete, chosen at set-up or under **Settings**. The log is stored
+  in kg; meet attempts typed in pounds also show their kg.
 - **Home screen:** the app can be installed on a phone.
 - **Exercise library:** for the coach: search, plus custom exercises.
 
@@ -62,13 +62,13 @@ row level security in `supabase/migrations` does. Full table in
 
 Signed in, the log is saved to Supabase as you go and videos go to a private bucket. After one visit
 over HTTPS (or on localhost) the app also opens without a connection, showing what this device last
-loaded; signing out removes that copy. Changes that have not reached Supabase are kept in this
-browser and sent the next time it can; videos are not, so keep the page open while one uploads.
-If the same item was also
-changed elsewhere, the two edits are combined; only when both changed the same thing does the app
-ask which to keep. A write only lands on the version it was checked against. Another person's changes
-show when you return to the tab, change page or switch athlete, and only rows written since the last
-read are downloaded. Signed in, **Settings** can import a log from the app's local mode.
+loaded; signing out removes that copy. Changes and videos that have not reached Supabase are kept in
+this browser and sent the next time the app is open and can. If the same item was also changed
+elsewhere, the two edits are combined; only when both changed the same thing does the app ask which
+to keep. A write only lands on the version it was checked against. Another person's changes show when
+you return to the tab, change page or switch athlete, and only rows written since the last read are
+downloaded. Signed in, **Settings** can import a log from the app's local mode, with the videos whose
+files are in this browser.
 
 Without a project, everything is in this browser: the log in `localStorage`, videos in IndexedDB.
 **Settings** exports the selected athlete's log as JSON (always kg), without videos.
@@ -128,8 +128,8 @@ The function only empties the folder of an athlete who no longer exists.
 
 ## Not built yet
 
-- Uploading videos offline.
-- Records and custom exercises can only link to a video elsewhere.
+- Uploading while the app is closed: a queued video goes when the app is next open.
+- Records and custom exercises have no video comments, and import leaves comments behind.
 
 ## Exercise catalogue
 

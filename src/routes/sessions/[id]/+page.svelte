@@ -13,7 +13,7 @@
 	import NumberInput from '$lib/components/NumberInput.svelte';
 	import RestTimer from '$lib/components/RestTimer.svelte';
 	import SessionReadout from '$lib/components/SessionReadout.svelte';
-	import SetVideoButton from '$lib/components/SetVideoButton.svelte';
+	import VideoButton from '$lib/components/VideoButton.svelte';
 	import VelocityInputs from '$lib/components/VelocityInputs.svelte';
 	import {
 		sessionVolume,
@@ -130,6 +130,7 @@
 		store.db.sessions = store.db.sessions.filter((s) => s.id !== id);
 		// A file that cannot be removed now is only left over; the workout is gone either way.
 		store.forgetComments(videos);
+		await store.uploads.discardWhere((t) => t.kind === 'set' && t.sessionId === id);
 		await deleteVideos(store.workspace.activeId, videos).catch(() => {});
 	}
 
@@ -318,7 +319,12 @@
 										, set {i + 1} of {name}
 									</span>
 								</button>
-								<SetVideoButton {set} label="set {i + 1} of {name}" />
+								<VideoButton
+									holder={set}
+									target={{ kind: 'set', sessionId: session.id, setId: set.id }}
+									comments
+									label="set {i + 1} of {name}"
+								/>
 							</div>
 						</li>
 					{/each}

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { dbSchema } from './types.ts';
-import type { Athlete, Db, ExerciseDef } from './types.ts';
+import type { Athlete, Db, ExerciseDef, Unit } from './types.ts';
+import { DEFAULT_STEP } from './units.ts';
 
 export const roleSchema = z.enum(['coach', 'athlete']);
 
@@ -30,10 +31,16 @@ export function parseWorkspace(raw: unknown, newId: () => string): Workspace {
 	return workspace;
 }
 
+export const startingSettings = (unit: Unit): Db['settings'] => ({
+	roundTo: DEFAULT_STEP[unit],
+	unit,
+	restTimerSound: true
+});
+
 export const emptyLog = (athlete: Athlete, exercises: ExerciseDef[]): Db => ({
 	version: 1,
 	athlete,
-	settings: { roundTo: 2.5, unit: 'kg', restTimerSound: true },
+	settings: startingSettings('kg'),
 	velocityTracking: false,
 	exercises: exercises.map((e) => ({ ...e })),
 	programs: [],

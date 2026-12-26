@@ -15,7 +15,10 @@ export function videoProblem(file: { type: string; size: number }): string {
 export const sessionVideoIds = (session: Session): string[] =>
 	session.exercises.flatMap((e) => e.sets.flatMap((s) => (s.video ? [s.video.id] : [])));
 
-export const logVideoIds = (log: Db): string[] => log.sessions.flatMap(sessionVideoIds);
+export const logVideoIds = (log: Db): string[] => [
+	...log.sessions.flatMap(sessionVideoIds),
+	...[...log.records, ...log.exercises].flatMap((item) => (item.video ? [item.video.id] : []))
+];
 
 /** ", 2 videos" to follow a session's other details, or nothing without videos. */
 export function videoSuffix(session: Session | undefined): string {

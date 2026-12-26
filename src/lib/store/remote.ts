@@ -10,7 +10,8 @@ import {
 	type ItemRows,
 	type Table
 } from '$lib/domain/sync';
-import type { Athlete } from '$lib/domain/types';
+import type { Athlete, Unit } from '$lib/domain/types';
+import { startingSettings } from '$lib/domain/workspace';
 import type { Role, Workspace } from '$lib/domain/workspace';
 import { supabase } from './supabase';
 
@@ -148,9 +149,16 @@ export async function readAthletes(account: Account) {
 	);
 }
 
-export async function createOwnAthlete({ name, sex, weightClass, bodyweight }: Athlete) {
+export async function createOwnAthlete(
+	{ name, sex, weightClass, bodyweight }: Athlete,
+	unit: Unit
+) {
 	const profile = { name, sex, weightClass, bodyweight };
-	const { error } = await client().from('athletes').insert({ profile });
+	// In kg the database's own defaults apply.
+	const settings = unit === 'kg' ? undefined : startingSettings(unit);
+	const { error } = await client()
+		.from('athletes')
+		.insert({ profile, ...(settings && { settings }) });
 	if (error) throw error;
 }
 

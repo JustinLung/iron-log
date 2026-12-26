@@ -1,14 +1,17 @@
 <script lang="ts">
-	import { fromUnit } from '$lib/domain/units';
+	import { bySet } from '$lib/domain/records';
+	import { fromUnit, unitMessage } from '$lib/domain/units';
 	import { shown, unit } from '$lib/units';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Confirm from '$lib/components/Confirm.svelte';
 	import Empty from '$lib/components/Empty.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Segmented from '$lib/components/Segmented.svelte';
+	import VideoButton from '$lib/components/VideoButton.svelte';
+	import { deleteVideos } from '$lib/store/videos';
 	import {
 		e1rm,
-		e1rmSeries,
+		e1rmSets,
 		loggedRecords,
 		meetTotal,
 		round1,
@@ -54,6 +57,9 @@
 		reps: number;
 		date: string;
 		variation: string;
+		exerciseId?: string;
+		/** The estimate read from the set, on a line that also shows the set itself. */
+		estimate?: number;
 		videoUrl: string;
 		own: boolean;
 	};
@@ -94,13 +100,16 @@
 		const stored = store.db.records
 			.filter((r) => store.exercise(r.exerciseId)?.category === lift)
 			.map((r): Row => ({ ...r, variation: store.exercise(r.exerciseId)!.name, own: true }));
-		const est = risers(e1rmSeries(store.db.sessions, lift), (p) => p.value).map((p): Row => ({
+		const est = risers(e1rmSets(store.db.sessions, lift), (p) => p.value).map((p): Row => ({
 			...base,
 			id: `e-${p.date}`,
 			kind: 'e1rm',
-			weight: p.value,
+			weight: p.weight,
+			reps: p.reps,
+			estimate: p.value,
 			date: p.date,
-			variation: competition
+			exerciseId: COMPETITION_ID[lift],
+			variation: `${competition}, from the log`
 		}));
 		// One typed in by hand stands for the same lift found in the log.
 		const same = (r: { kind: string; date: string; weight: number; reps: number }) =>
@@ -111,18 +120,24 @@
 			.map((record): Row => ({
 				...base,
 				...record,
+				exerciseId: COMPETITION_ID[lift],
 				variation: `${competition}, from the log`
 			}));
 		return [...stored, ...found, ...est];
 	});
 
+	// A set is listed when any of its records is of the chosen type, with all of them named.
 	const timeline = $derived(
-		rows
-			.filter((r) => kind === 'all' || r.kind === kind)
-			.sort((a, b) => b.date.localeCompare(a.date))
+		bySet(rows, shown)
+			.filter((line) => kind === 'all' || line.records.some((r) => r.kind === kind))
+			.sort((a, b) => b.records[0].date.localeCompare(a.records[0].date))
 	);
 	const score = (r: Row) =>
-		r.kind === 'volume' ? r.weight * r.reps : r.kind === 'rep' ? e1rm(r.weight, r.reps) : r.weight;
+		r.kind === 'volume'
+			? r.weight * r.reps
+			: r.kind === 'rep'
+				? e1rm(r.weight, r.reps)
+				: (r.estimate ?? r.weight);
 	const bests = $derived(
 		KINDS.slice(1).flatMap(([key]) => {
 			const best = rows.filter((r) => r.kind === key).sort((a, b) => score(b) - score(a))[0];
@@ -133,9 +148,18 @@
 		r.reps > 1
 			? `${shown(r.weight)} ${unit()} for ${r.reps}`
 			: `${round1(shown(r.weight))} ${unit()}`;
+	const figure = (r: Row) =>
+		r.estimate === undefined ? describe(r) : `${round1(shown(r.estimate))} ${unit()}`;
+	const labels = (records: Row[]) =>
+		records
+			.map((r) =>
+				r.estimate === undefined ? KIND_LABEL[r.kind] : `${KIND_LABEL[r.kind]} of ${figure(r)}`
+			)
+			.filter((label, i, all) => all.indexOf(label) === i)
+			.join(', ');
 
 	let adding = $state(false);
-	let removing = $state<Row>();
+	let removing = $state<Row[]>([]);
 	let confirming = $state(false);
 	let errors = $state<Record<string, string>>({});
 
@@ -176,7 +200,7 @@
 		{#each bests as best (best.kind)}
 			<div>
 				<dt class="text-[0.8125rem] text-soft">{KIND_LABEL[best.kind]}</dt>
-				<dd class="figure">{describe(best)}</dd>
+				<dd class="figure">{figure(best)}</dd>
 				<dd class="text-[0.8125rem] text-soft">
 					{formatFullDate(best.date)}
 				</dd>
@@ -188,29 +212,37 @@
 <section class="panel" aria-labelledby="timeline" {@attach swapIn(`${tab}:${kind}`)}>
 	<h2 id="timeline" class="mb-3">Timeline</h2>
 	<ol class="divide-y divide-line">
-		{#each timeline as record (record.id)}
+		{#each timeline as line (line.key)}
+			{const first = $derived(line.records[0])}
+			{const own = $derived(line.records.filter((r) => r.own))}
+			{const link = $derived(line.records.find((r) => r.videoUrl)?.videoUrl)}
+			{const stored = $derived(
+				own.flatMap((r) => store.db.records.find((s) => s.id === r.id) ?? [])
+			)}
+			{const filmed = $derived(stored.filter((r) => r.video))}
 			<li class="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-center">
-				<time datetime={record.date} class="text-sm text-soft">
-					{formatFullDate(record.date)}
+				<time datetime={first.date} class="text-sm text-soft">
+					{formatFullDate(first.date)}
 				</time>
 				<div class="min-w-0">
-					<p class="font-medium">{describe(record)}</p>
-					<p class="text-[0.8125rem] text-soft">{KIND_LABEL[record.kind]}, {record.variation}</p>
+					<p class="font-medium">{describe(first)}</p>
+					<p class="text-[0.8125rem] text-soft">{labels(line.records)}</p>
+					<p class="text-[0.8125rem] text-soft">{(own[0] ?? first).variation}</p>
 				</div>
 				<div class="flex gap-2">
-					{#if record.videoUrl}<a
-							class="btn"
-							href={record.videoUrl}
-							target="_blank"
-							rel="noreferrer"
-						>
-							Watch video
-						</a>{/if}
-					{#if record.own && !store.isCoach}
+					{#each filmed.length ? filmed : stored.slice(0, 1) as record (record.id)}
+						<VideoButton
+							holder={record}
+							target={{ kind: 'record', recordId: record.id }}
+							label="{describe(first)}, {formatFullDate(first.date)}"
+						/>
+					{/each}
+					{#if link}<a class="btn" href={link} target="_blank" rel="noreferrer">Watch video</a>{/if}
+					{#if own.length && !store.isCoach}
 						<button
 							type="button"
 							class="btn btn-ghost hover:text-error focus-visible:text-error"
-							onclick={() => ((removing = record), (confirming = true))}
+							onclick={() => ((removing = own), (confirming = true))}
 						>
 							Delete
 						</button>
@@ -226,12 +258,18 @@
 <Confirm
 	bind:open={confirming}
 	title="Delete this record?"
-	body={removing
-		? `${describe(removing)}, ${formatFullDate(removing.date)}. This cannot be undone.`
+	body={removing.length
+		? `${labels(removing)}: ${describe(removing[0])}, ${formatFullDate(removing[0].date)}. This cannot be undone.`
 		: ''}
 	action="Delete record"
 	danger
-	onconfirm={() => (store.db.records = store.db.records.filter((r) => r.id !== removing?.id))}
+	onconfirm={() => {
+		const gone = new Set(removing.map((r) => r.id));
+		const videos = store.db.records.flatMap((r) => (gone.has(r.id) && r.video ? [r.video.id] : []));
+		void deleteVideos(store.workspace.activeId, videos).catch(() => {});
+		void store.uploads.discardWhere((t) => t.kind === 'record' && gone.has(t.recordId));
+		store.db.records = store.db.records.filter((r) => !gone.has(r.id));
+	}}
 />
 
 <Modal bind:open={adding} title="Add record">
@@ -262,7 +300,7 @@
 					type="number"
 					step="0.5"
 					aria-invalid={!!errors.weight}
-				/><span class="text-error">{errors.weight}</span>
+				/><span class="text-error">{unitMessage(errors.weight, unit())}</span>
 			</label>
 			<label class="field">
 				Reps<input

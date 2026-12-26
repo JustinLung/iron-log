@@ -5,6 +5,8 @@
 	import Empty from '$lib/components/Empty.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Segmented from '$lib/components/Segmented.svelte';
+	import VideoButton from '$lib/components/VideoButton.svelte';
+	import { deleteVideos } from '$lib/store/videos';
 	import { searchExercises } from '$lib/domain/search';
 	import { exerciseDefSchema, type ExerciseDef } from '$lib/domain/types';
 	import { linkErrors, parseForm } from '$lib/forms';
@@ -135,6 +137,12 @@
 							Reference video
 						</a>{/if}
 					{#if exercise.custom}
+						<VideoButton
+							holder={exercise}
+							target={{ kind: 'exercise', exerciseId: exercise.id }}
+							label={exercise.name}
+							canEdit
+						/>
 						<button type="button" class="btn" onclick={() => edit(exercise)}> Edit </button>
 						<button
 							type="button"
@@ -169,7 +177,13 @@
 	body="The custom exercise is removed. This cannot be undone."
 	action="Delete exercise"
 	danger
-	onconfirm={() => (store.db.exercises = store.db.exercises.filter((e) => e.id !== removing?.id))}
+	onconfirm={() => {
+		const id = removing?.id;
+		const video = removing?.video;
+		if (video) void deleteVideos(store.workspace.activeId, [video.id]).catch(() => {});
+		void store.uploads.discardWhere((t) => t.kind === 'exercise' && t.exerciseId === id);
+		store.db.exercises = store.db.exercises.filter((e) => e.id !== id);
+	}}
 />
 
 <Modal bind:open title={editing ? 'Edit exercise' : 'Custom exercise'}>

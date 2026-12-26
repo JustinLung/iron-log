@@ -1,6 +1,6 @@
 <script lang="ts">
 	import MaxSuggestions from '$lib/components/MaxSuggestions.svelte';
-	import { keep } from '$lib/domain/units';
+	import { keep, unitMessage } from '$lib/domain/units';
 	import { shown, unit } from '$lib/units';
 	import CoachLinks from '$lib/components/CoachLinks.svelte';
 	import { athleteSchema } from '$lib/domain/types';
@@ -74,7 +74,7 @@
 				step="0.05"
 				name="bodyweight"
 				value={shown(athlete.bodyweight)}
-			/><span class="text-error">{errors.bodyweight}</span>
+			/><span class="text-error">{unitMessage(errors.bodyweight, unit())}</span>
 		</label>
 	</fieldset>
 	<fieldset class="grid grid-cols-3 gap-3 sm:col-span-2" disabled={!store.isCoach}>
@@ -90,7 +90,7 @@
 				step="0.5"
 				name="squat"
 				value={shown(athlete.trainingMax.squat)}
-			/><span class="text-error">{errors['trainingMax.squat']}</span>
+			/><span class="text-error">{unitMessage(errors['trainingMax.squat'], unit())}</span>
 		</label>
 		<label class="field">
 			Bench<input
@@ -99,7 +99,7 @@
 				step="0.5"
 				name="bench"
 				value={shown(athlete.trainingMax.bench)}
-			/><span class="text-error">{errors['trainingMax.bench']}</span>
+			/><span class="text-error">{unitMessage(errors['trainingMax.bench'], unit())}</span>
 		</label>
 		<label class="field">
 			Deadlift<input
@@ -108,7 +108,7 @@
 				step="0.5"
 				name="deadlift"
 				value={shown(athlete.trainingMax.deadlift)}
-			/><span class="text-error">{errors['trainingMax.deadlift']}</span>
+			/><span class="text-error">{unitMessage(errors['trainingMax.deadlift'], unit())}</span>
 		</label>
 	</fieldset>
 	<div class="flex items-center gap-3 sm:col-span-2">

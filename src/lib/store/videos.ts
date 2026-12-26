@@ -33,7 +33,12 @@ async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) =>
 }
 
 /** Resumable, so a dropped gym connection does not start the file again. */
-function upload(path: string, file: Blob, onprogress: (fraction: number) => void) {
+function upload(
+	path: string,
+	file: Blob,
+	onprogress: (fraction: number) => void,
+	signal?: AbortSignal
+) {
 	const project = new URL(supabaseUrl);
 	// Supabase serves large uploads from a separate host.
 	project.hostname = project.hostname.replace(/\.supabase\.co$/, '.storage.supabase.co');
@@ -58,10 +63,18 @@ function upload(path: string, file: Blob, onprogress: (fraction: number) => void
 			onSuccess: () => resolve(),
 			onError: reject
 		});
+		const cancel = () => {
+			// Also asks the server to drop what it has; offline, that expires by itself.
+			void transfer.abort(true).catch(() => {});
+			reject(signal!.reason);
+		};
+		if (signal?.aborted) return reject(signal.reason);
+		signal?.addEventListener('abort', cancel, { once: true });
 		// Carries on where an earlier visit stopped.
 		transfer
 			.findPreviousUploads()
 			.then(([previous]) => {
+				if (signal?.aborted) return;
 				if (previous) transfer.resumeFromPreviousUpload(previous);
 				transfer.start();
 			})
@@ -73,9 +86,10 @@ export async function saveVideo(
 	athleteId: string,
 	id: string,
 	file: Blob,
-	onprogress: (fraction: number) => void
+	onprogress: (fraction: number) => void,
+	signal?: AbortSignal
 ) {
-	if (supabase) await upload(`${athleteId}/${id}`, file, onprogress);
+	if (supabase) await upload(`${athleteId}/${id}`, file, onprogress, signal);
 	else await run('readwrite', (s) => s.put(file, id));
 }
 

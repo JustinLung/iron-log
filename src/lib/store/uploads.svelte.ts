@@ -24,6 +24,8 @@ export class Uploads {
 	private running: Promise<void> | undefined;
 	private again = false;
 	private retry: ReturnType<typeof setTimeout> | undefined;
+	/** The transfer this tab has under way, there being one at a time. */
+	private current: { id: string; abort: AbortController } | undefined;
 
 	private host: Host;
 	constructor(host: Host) {
@@ -56,6 +58,7 @@ export class Uploads {
 	async discard(id: string) {
 		await removeUpload(id);
 		this.list = this.list.filter((u) => u.id !== id);
+		if (this.current?.id === id) this.current.abort.abort();
 	}
 
 	/** For items being deleted, whose videos have nowhere to go. */
@@ -105,9 +108,13 @@ export class Uploads {
 		const { id, athleteId, target } = upload;
 		const file = await uploadFile(id);
 		if (!file) return (await this.discard(id), true);
+		const abort = new AbortController();
+		this.current = { id, abort };
 		try {
-			await saveVideo(athleteId, id, file, (f) => (this.progress[id] = f));
+			await saveVideo(athleteId, id, file, (f) => (this.progress[id] = f), abort.signal);
 		} catch (error) {
+			// Cancelled. The last part may have arrived all the same.
+			if (abort.signal.aborted) return (await deleteVideos(athleteId, [id]), true);
 			const status = (
 				error as { originalResponse?: { getStatus(): number } | null }
 			).originalResponse?.getStatus();
@@ -123,6 +130,7 @@ export class Uploads {
 			}
 		} finally {
 			delete this.progress[id];
+			this.current = undefined;
 		}
 		// Discarded while it was on its way, here or in another tab.
 		if (!(await uploadFile(id))) {

@@ -51,6 +51,27 @@ test('a video waits through a reload and goes on its record later', async ({ pag
 	expect(fake.files).toContain(`${ATHLETE}/${saved()!.id}`);
 });
 
+test('cancelling an upload stops the transfer', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.add('records', record);
+	fake.uploadsHang = true;
+	await fake.attach(context);
+	await signIn(page);
+	const transfer = (request: { url(): string; method(): string }) =>
+		request.url().includes('/upload/resumable') && request.method() === 'POST';
+	const started = page.waitForRequest(transfer);
+	await page.locator('input[type=file]').setInputFiles(clip);
+	await started;
+	const stopped = page.waitForEvent('requestfailed', transfer);
+	await page.getByRole('button', { name: /^Video waiting to upload/ }).click();
+	await page.getByRole('button', { name: 'Cancel upload' }).click();
+	await stopped;
+	await expect(page.locator('input[type=file]')).toBeEnabled();
+	await page.reload();
+	await expect(page.locator('input[type=file]')).toBeEnabled();
+	await expect(page.getByText('waiting to upload')).toHaveCount(0);
+});
+
 test('a local log is imported', async ({ page, context }) => {
 	const fake = fakeSupabase();
 	await fake.attach(context);
@@ -84,22 +105,16 @@ test('a local log is imported', async ({ page, context }) => {
 	expect(fake.rows('records')).toHaveLength(1);
 });
 
-test('a large video can be made smaller before it is sent', async ({ page, context }) => {
-	test.setTimeout(90_000);
-	const fake = fakeSupabase();
-	fake.add('records', record);
-	await fake.attach(context);
-	await signIn(page);
-
+async function pickLargeVideo(page: Page, frames = 45) {
 	// A second of real video, padded past the limit with a box that players skip.
-	await page.evaluate(async () => {
+	await page.evaluate(async (frames) => {
 		const canvas = Object.assign(document.createElement('canvas'), { width: 1280, height: 960 });
 		const paint = canvas.getContext('2d')!;
 		const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/mp4' });
 		const parts: Blob[] = [];
 		recorder.ondataavailable = (e) => parts.push(e.data);
 		recorder.start();
-		for (let frame = 0; frame < 45; frame++) {
+		for (let frame = 0; frame < frames; frame++) {
 			paint.fillStyle = `hsl(${frame * 8} 80% 50%)`;
 			paint.fillRect(0, 0, 1280, 960);
 			await new Promise((done) => setTimeout(done, 33));
@@ -116,7 +131,17 @@ test('a large video can be made smaller before it is sent', async ({ page, conte
 		const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
 		input.files = data.files;
 		input.dispatchEvent(new Event('change', { bubbles: true }));
-	});
+	}, frames);
+}
+
+test('a large video can be made smaller before it is sent', async ({ page, context }) => {
+	test.setTimeout(90_000);
+	const fake = fakeSupabase();
+	fake.add('records', record);
+	await fake.attach(context);
+	await signIn(page);
+
+	await pickLargeVideo(page);
 
 	await expect(page.getByText(/This video is 5\d MB/)).toBeVisible();
 	await page.getByRole('button', { name: 'Make it smaller (720p)' }).click();
@@ -124,4 +149,21 @@ test('a large video can be made smaller before it is sent', async ({ page, conte
 	const video = (fake.rows('records')[0].data as { video: { name: string; size: number } }).video;
 	expect(video.name).toBe('big-720p.mp4');
 	expect(video.size).toBeLessThan(5 * 1024 * 1024);
+});
+
+test('making a video smaller can be cancelled', async ({ page, context }) => {
+	test.setTimeout(90_000);
+	const fake = fakeSupabase();
+	fake.add('records', record);
+	await fake.attach(context);
+	await signIn(page);
+	// Long enough that the conversion is still going when it is cancelled.
+	await pickLargeVideo(page, 450);
+	await page.getByRole('button', { name: 'Make it smaller (720p)' }).click();
+	const cancel = page.getByRole('button', { name: /^Cancel making the video smaller/ });
+	await cancel.click();
+	await expect(cancel).toHaveCount(0);
+	await expect(page.locator('input[type=file]')).toBeEnabled();
+	await expect(page.getByRole('alert')).toHaveCount(0);
+	expect(fake.files.size).toBe(0);
 });

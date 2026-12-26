@@ -3,8 +3,12 @@ import { shrunkBitrate } from '$lib/domain/video';
 
 export const canShrink = () => typeof VideoEncoder !== 'undefined';
 
-/** Throws when this browser cannot read or write the file's codecs. */
-export async function shrink(file: File, onprogress: (fraction: number) => void): Promise<File> {
+/** Throws when this browser cannot read or write the file's codecs, or when `signal` aborts. */
+export async function shrink(
+	file: File,
+	onprogress: (fraction: number) => void,
+	signal: AbortSignal
+): Promise<File> {
 	// Loaded on demand: only an oversized video needs it.
 	const {
 		ALL_FORMATS,
@@ -39,7 +43,15 @@ export async function shrink(file: File, onprogress: (fraction: number) => void)
 		throw new Error('This browser cannot convert the video');
 	}
 	conversion.onProgress = onprogress;
-	await conversion.execute();
+	// It may have been cancelled while the file was being read.
+	signal.throwIfAborted();
+	const cancel = () => void conversion.cancel();
+	signal.addEventListener('abort', cancel);
+	try {
+		await conversion.execute();
+	} finally {
+		signal.removeEventListener('abort', cancel);
+	}
 	const name = file.name.replace(/\.\w+$/, '') + '-720p.mp4';
 	return new File([output.target.buffer!], name, { type: 'video/mp4' });
 }

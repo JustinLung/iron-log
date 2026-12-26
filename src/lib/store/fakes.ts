@@ -20,7 +20,7 @@ export const world = {
 	/** What the next uploads end in: a status, 0 for no answer, or nothing for success. */
 	storage: undefined as number | undefined,
 	/** Runs while a file is on its way. */
-	duringUpload: () => {},
+	duringUpload: (): void | Promise<void> => {},
 	/** True while files cannot be deleted. */
 	keepFiles: false,
 	stored: new Set<string>(),
@@ -89,8 +89,15 @@ export const writeCopy = async () => {};
 export const removeCopy = async () => {};
 export const syncSeen = async () => {};
 
-export async function saveVideo(athleteId: string, id: string) {
-	world.duringUpload();
+export async function saveVideo(
+	athleteId: string,
+	id: string,
+	_file: Blob,
+	_onprogress: unknown,
+	signal?: AbortSignal
+) {
+	await world.duringUpload();
+	signal?.throwIfAborted();
 	const status = world.storage;
 	if (status === undefined) return void world.stored.add(`${athleteId}/${id}`);
 	throw Object.assign(new Error('Upload failed'), {

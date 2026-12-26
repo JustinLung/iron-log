@@ -12,6 +12,8 @@
 	import { canShrink, shrink } from '$lib/store/shrink';
 	import { store } from '$lib/store/db.svelte';
 	import { videoUrl } from '$lib/store/videos';
+	import { keepAwake } from '$lib/wake';
+	import X from '@lucide/svelte/icons/x';
 
 	/**
 	 * Upload for whoever may add this video, playback for both. `holder` is the set, record or
@@ -44,6 +46,7 @@
 	let large = $state.raw<File>();
 	let choosing = $state(false);
 	let shrinking = $state(false);
+	let shrinkAbort: AbortController | undefined;
 	const megabytes = (bytes: number) => Math.round(bytes / 1024 / 1024);
 
 	$effect(() => {
@@ -90,13 +93,18 @@
 		shrinking = busy = true;
 		progress = 0;
 		let smaller: File;
+		const { signal } = (shrinkAbort = new AbortController());
+		// A screen that locks itself would stall the conversion.
+		const release = keepAwake();
 		try {
-			smaller = await shrink(file, (f) => (progress = f));
+			smaller = await shrink(file, (f) => (progress = f), signal);
 		} catch {
 			busy = false;
+			if (signal.aborted) return;
 			return fail('This browser could not make the video smaller. Trim it, or record at 720p.');
 		} finally {
 			shrinking = false;
+			release();
 		}
 		await add(smaller);
 	}
@@ -189,6 +197,16 @@
 			onchange={(e) => pick(e.currentTarget)}
 		/>
 	</label>
+	{#if shrinking}
+		<button
+			type="button"
+			class="btn btn-ghost btn-icon"
+			aria-label="Cancel making the video smaller, {label}"
+			onclick={() => shrinkAbort?.abort()}
+		>
+			<X size={15} />
+		</button>
+	{/if}
 {/if}
 
 <Modal bind:open={watching} title="Video, {label}">
@@ -244,7 +262,7 @@
 				class="btn btn-danger justify-self-end"
 				onclick={() => (store.uploads.discard(queued.id), (failed = false))}
 			>
-				Discard this video
+				{queued.problem ? 'Discard this video' : 'Cancel upload'}
 			</button>
 		{/if}
 	</div>

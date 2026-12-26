@@ -27,6 +27,8 @@ export function fakeSupabase() {
 		files: new Set<string>(),
 		/** True while uploads cannot get through. */
 		uploadsFail: false,
+		/** True while uploads are never answered. */
+		uploadsHang: false,
 		rows: (table: string) => (tables[table] ??= []),
 		add(table: string, data: Row) {
 			fake.rows(table).push({ athlete_id: ATHLETE, id: data.id, data, revision: ++revision });
@@ -77,6 +79,7 @@ export function fakeSupabase() {
 
 		if (url.pathname.startsWith('/storage/v1/upload/resumable')) {
 			if (fake.uploadsFail) return route.abort('internetdisconnected');
+			if (fake.uploadsHang) return;
 			const name = /objectName ([^,]+)/.exec(request.headers()['upload-metadata'] ?? '')?.[1];
 			if (name) fake.files.add(Buffer.from(name, 'base64').toString());
 			return route.fulfill({

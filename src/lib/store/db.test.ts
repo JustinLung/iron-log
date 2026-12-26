@@ -186,6 +186,21 @@ test('a video discarded while it is on its way is not attached', async () => {
 	assert.equal(world.stored.size, 0);
 });
 
+test('cancelling stops the transfer under way, and the next video still goes', async () => {
+	const store = await open();
+	world.duringUpload = async () => {
+		world.duringUpload = () => {};
+		await store.uploads.discard(store.uploads.list[0].id);
+	};
+	await store.addVideo(ATHLETE, SET, clip());
+	await store.addVideo(ATHLETE, { kind: 'record', recordId: 'r1' }, clip());
+	await store.uploads.run();
+	assert.equal(store.uploads.list.length, 0);
+	assert.equal(world.stored.size, 1);
+	assert.equal(store.db.sessions[0].exercises[0].sets[0].video, undefined);
+	assert.ok(store.db.records[0].video);
+});
+
 test('a file that cannot be deleted now is deleted later', async () => {
 	const store = await open();
 	world.stored.add(`${ATHLETE}/old`);

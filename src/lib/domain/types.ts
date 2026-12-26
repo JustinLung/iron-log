@@ -192,7 +192,7 @@ export const competitionSchema = keeping(
 		name: z.string().trim().min(2, 'Name the competition'),
 		date: isoDate,
 		federation: z.string().min(1, 'Add the federation'),
-		weightClass: z.string().min(1, 'Add the weight class'),
+		weightClass: z.string().min(1, 'Choose the weight class'),
 		bodyweight: z.number().min(30, 'Enter 30 to 250 kg').max(250, 'Enter 30 to 250 kg'),
 		location: z.string().min(1, 'Add the location'),
 		status: z.enum(['upcoming', 'completed', 'withdrawn']),
@@ -214,7 +214,7 @@ export const commentSchema = keeping(
 export const athleteSchema = z.object({
 	name: z.string().trim().min(2, 'Enter your name'),
 	sex: z.enum(['male', 'female']),
-	weightClass: z.string().min(1, 'Add the weight class'),
+	weightClass: z.string().min(1, 'Choose the weight class'),
 	bodyweight: z.number().min(30, 'Enter 30 to 250 kg').max(250, 'Enter 30 to 250 kg'),
 	trainingMax: z.object({ squat: kg, bench: kg, deadlift: kg })
 });

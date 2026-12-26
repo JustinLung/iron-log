@@ -6,6 +6,7 @@
 	import CoachLinks from '$lib/components/CoachLinks.svelte';
 	import Confirm from '$lib/components/Confirm.svelte';
 	import Modal from '$lib/components/Modal.svelte';
+	import CategoryFields from '$lib/components/CategoryFields.svelte';
 	import { completedSessions, consistency } from '$lib/domain/calc';
 	import { addDays, formatDate, today } from '$lib/domain/date';
 	import { athleteSchema } from '$lib/domain/types';
@@ -153,16 +154,7 @@
 				{errors.name}
 			</span>
 		</label>
-		<label class="field">
-			Scoring category<select class="input" name="sex">
-				<option value="male">Men</option><option value="female">Women</option>
-			</select>
-		</label>
-		<label class="field">
-			Weight class<input class="input" name="weightClass" /><span class="text-error">
-				{errors.weightClass}
-			</span>
-		</label>
+		<CategoryFields error={errors.weightClass} />
 		<label class="field">
 			Weights in<select class="input" bind:value={unit}>
 				<option value="kg">Kilograms</option><option value="lb">Pounds</option>

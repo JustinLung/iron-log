@@ -1,5 +1,6 @@
 <script lang="ts">
 	import MaxSuggestions from '$lib/components/MaxSuggestions.svelte';
+	import CategoryFields from '$lib/components/CategoryFields.svelte';
 	import { keep, unitMessage } from '$lib/domain/units';
 	import { shown, unit } from '$lib/units';
 	import CoachLinks from '$lib/components/CoachLinks.svelte';
@@ -55,18 +56,11 @@
 				{errors.name}
 			</span>
 		</label>
-		<label class="field">
-			Scoring category<select class="input" name="sex" value={athlete.sex}>
-				<option value="male">Men</option><option value="female">Women</option>
-			</select>
-		</label>
-		<label class="field">
-			Weight class<input class="input" name="weightClass" value={athlete.weightClass} /><span
-				class="text-error"
-			>
-				{errors.weightClass}
-			</span>
-		</label>
+		<CategoryFields
+			sex={athlete.sex}
+			weightClass={athlete.weightClass}
+			error={errors.weightClass}
+		/>
 		<label class="field">
 			Bodyweight, {unit()}<input
 				class="input"

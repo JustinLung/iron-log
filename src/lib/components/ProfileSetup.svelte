@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CategoryFields from './CategoryFields.svelte';
 	import { athleteSchema, type Unit } from '$lib/domain/types';
 	import { fromUnit, unitMessage } from '$lib/domain/units';
 	import { linkErrors, parseForm } from '$lib/forms';
@@ -40,16 +41,7 @@
 			{errors.name}
 		</span>
 	</label>
-	<label class="field">
-		Scoring category<select class="input" name="sex">
-			<option value="male">Men</option><option value="female">Women</option>
-		</select>
-	</label>
-	<label class="field">
-		Weight class<input class="input" name="weightClass" /><span class="text-error">
-			{errors.weightClass}
-		</span>
-	</label>
+	<CategoryFields error={errors.weightClass} />
 	<label class="field">
 		Weights in<select class="input" bind:value={unit}>
 			<option value="kg">Kilograms</option><option value="lb">Pounds</option>

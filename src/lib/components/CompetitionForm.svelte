@@ -1,4 +1,5 @@
 <script lang="ts">
+	import WeightClassSelect from './WeightClassSelect.svelte';
 	import { competitionSchema, type Competition } from '$lib/domain/types';
 	import { today } from '$lib/domain/date';
 	import { linkErrors, parseForm } from '$lib/forms';
@@ -35,7 +36,6 @@
 		['name', 'Competition name', 'text'],
 		['date', 'Date', 'date'],
 		['federation', 'Federation', 'text'],
-		['weightClass', 'Weight class', 'text'],
 		['bodyweight', 'Bodyweight', 'number'],
 		['location', 'Location', 'text']
 	] as const;
@@ -66,6 +66,12 @@
 			<span class="text-error">{unitMessage(errors[key], unit())}</span>
 		</label>
 	{/each}
+	<label class="field">
+		Weight class<WeightClassSelect
+			sex={store.db.athlete.sex}
+			value={competition?.weightClass ?? fallback.weightClass}
+		/><span class="text-error">{errors.weightClass}</span>
+	</label>
 	<label class="field">
 		Status
 		<select class="input" name="status" value={competition?.status ?? 'upcoming'}>

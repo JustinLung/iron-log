@@ -152,3 +152,19 @@ export async function removeLink(link: Pick<Link, 'coachId' | 'athleteId'>) {
 		.eq('athlete_id', link.athleteId);
 	if (error) throw error;
 }
+
+/** What the database holds for a change's row or column now. */
+export async function readCurrent({ athleteId, table, id }: Change): Promise<string | null> {
+	const result =
+		table === 'athletes'
+			? await client().from('athletes').select(id).eq('id', athleteId).maybeSingle()
+			: await client()
+					.from(table)
+					.select('data')
+					.eq('athlete_id', athleteId)
+					.eq('id', id)
+					.maybeSingle();
+	if (result.error) throw result.error;
+	const row = result.data as unknown as Record<string, unknown> | null;
+	return row ? JSON.stringify(row[table === 'athletes' ? id : 'data']) : null;
+}

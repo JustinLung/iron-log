@@ -1,19 +1,10 @@
 <script lang="ts">
 	import { formatClock } from '$lib/domain/date';
+	import { beep } from '$lib/sound';
 
 	let { endsAt = $bindable(), sound }: { endsAt: number; sound: boolean } = $props();
 	let now = $state(Date.now());
 	const left = $derived(Math.max(0, Math.ceil((endsAt - now) / 1000)));
-
-	function beep() {
-		const audio = new AudioContext();
-		const tone = audio.createOscillator();
-		tone.frequency.value = 880;
-		tone.connect(audio.destination);
-		tone.start();
-		tone.stop(audio.currentTime + 0.25);
-		tone.onended = () => audio.close();
-	}
 
 	$effect(() => {
 		const end = endsAt;

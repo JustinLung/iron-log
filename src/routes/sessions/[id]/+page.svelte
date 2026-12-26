@@ -23,6 +23,8 @@
 	import { formatClock, formatDate } from '$lib/domain/date';
 	import { newsKey, signature } from '$lib/domain/news';
 	import { markSeen } from '$lib/seen.svelte';
+	import { primeSound } from '$lib/sound';
+	import { keepAwake } from '$lib/wake';
 	import { SET_TYPE_LABEL, type LoggedExercise, type LoggedSet } from '$lib/domain/types';
 	import { sessionVideoIds } from '$lib/domain/video';
 	import { store, uid } from '$lib/store/db.svelte';
@@ -50,6 +52,11 @@
 		}
 	});
 
+	// A phone on the floor should still show the timer between sets.
+	$effect(() => {
+		if (running && !store.isCoach) return keepAwake();
+	});
+
 	let restEnds = $state(0);
 	let finishing = $state(false);
 	let discarding = $state(false);
@@ -73,6 +80,8 @@
 		// A rejected entry must be corrected, not silently replaced by the prescription.
 		const rejected = button.closest('li')?.querySelector<HTMLElement>('[aria-invalid="true"]');
 		if (rejected) return rejected.focus();
+		// Within the tap, which iOS requires before it will play the beep later.
+		if (running && store.db.settings.restTimerSound) primeSound();
 		// An untouched field means "as prescribed".
 		if (lacksWeight(set)) {
 			unweighted = set.id;

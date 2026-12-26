@@ -28,6 +28,8 @@ Without a Supabase project the app starts in the coach view with three generated
 - **Programs:** blocks, weeks, training days and set prescriptions by weight, percentage of
   training max or RPE. Duplicate and archive. A block is planned, active or completed by its dates,
   and changing the program's start date moves its blocks.
+- **Records from the log:** estimated 1RM counts RPE as reps in reserve and ignores sets of more
+  than 12 reps to failure. Heaviest, rep and volume records are picked out of the competition lifts.
 - **Coach notifications:** workouts, videos and notes the coach has not opened, per device.
 - **Workouts:** log weight, reps and RPE set by set, with a rest timer. A set prescribed by RPE
   alone shows a suggested load, worked out from the last six weeks of that exercise.
@@ -55,7 +57,9 @@ Signed in, the log is saved to Supabase as you go and videos go to a private buc
 over HTTPS (or on localhost) the app also opens without a connection, showing what this device last
 loaded; signing out removes that copy. Changes that have not reached Supabase are kept in this
 browser and sent the next time it can; videos are not, so keep the page open while one uploads.
-A change sent late replaces anything newer written to the same item elsewhere. Another person's changes
+If the same item was also
+changed elsewhere, the app asks which version to keep. The check is made just before the write, not
+within it, so two writes in the same instant can still overwrite each other. Another person's changes
 show when you return to the tab, change page or switch athlete.
 
 Without a project, everything is in this browser: the log in `localStorage`, videos in IndexedDB.

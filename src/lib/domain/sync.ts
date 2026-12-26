@@ -34,7 +34,14 @@ export type Cell =
 /** Keyed so that two snapshots can be compared. */
 export type Snapshot = Map<string, Cell>;
 
-export type Change = Cell & { removed: boolean };
+export type Change = Cell & {
+	removed: boolean;
+	/**
+	 * What the database held when the change was made, null for nothing. Absent on changes queued
+	 * before this was kept, which are sent unchecked.
+	 */
+	base?: string | null;
+};
 
 export const changeKey = (c: Cell) => `${c.athleteId}/${c.table}/${c.id}`;
 

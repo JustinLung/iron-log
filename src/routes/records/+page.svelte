@@ -4,9 +4,17 @@
 	import Empty from '$lib/components/Empty.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Segmented from '$lib/components/Segmented.svelte';
-	import { e1rm, e1rmSeries, meetTotal, round1, scoredMeets, weeklyE1rm } from '$lib/domain/calc';
+	import {
+		e1rm,
+		e1rmSeries,
+		loggedRecords,
+		meetTotal,
+		round1,
+		scoredMeets,
+		weeklyE1rm
+	} from '$lib/domain/calc';
 	import { formatFullDate, today } from '$lib/domain/date';
-	import { LIFT_LABEL, recordSchema, type Lift } from '$lib/domain/types';
+	import { COMPETITION_ID, recordSchema, type Lift } from '$lib/domain/types';
 	import { linkErrors, parseForm } from '$lib/forms';
 	import { swapIn } from '$lib/motion';
 	import { store, uid } from '$lib/store/db.svelte';
@@ -80,6 +88,7 @@
 			return [...comp, ...est];
 		}
 		const lift = tab as Lift;
+		const competition = store.exercise(COMPETITION_ID[lift])!.name;
 		const stored = store.db.records
 			.filter((r) => store.exercise(r.exerciseId)?.category === lift)
 			.map((r): Row => ({ ...r, variation: store.exercise(r.exerciseId)!.name, own: true }));
@@ -89,9 +98,20 @@
 			kind: 'e1rm',
 			weight: p.value,
 			date: p.date,
-			variation: `Competition ${LIFT_LABEL[lift].toLowerCase()}`
+			variation: competition
 		}));
-		return [...stored, ...est];
+		// One typed in by hand stands for the same lift found in the log.
+		const same = (r: { kind: string; date: string; weight: number; reps: number }) =>
+			`${r.kind} ${r.date} ${r.weight} ${r.reps}`;
+		const typed = new Set(stored.map(same));
+		const found = loggedRecords(store.db.sessions, lift)
+			.filter((record) => !typed.has(same(record)))
+			.map((record): Row => ({
+				...base,
+				...record,
+				variation: `${competition}, from the log`
+			}));
+		return [...stored, ...found, ...est];
 	});
 
 	const timeline = $derived(

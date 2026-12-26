@@ -1,5 +1,12 @@
 import { clearVideos } from './videos';
-import { createOwnAthlete, readAccount, readAthletes, send, type Account } from './remote';
+import {
+	createOwnAthlete,
+	readAccount,
+	readAthletes,
+	readCurrent,
+	send,
+	type Account
+} from './remote';
 import { supabase } from './supabase';
 import catalogData from '$lib/data/catalog/exercises.json';
 import { exerciseLibrary } from '$lib/data/exercises';
@@ -8,7 +15,6 @@ import { plannedSessions, setArchived, weekLabel } from '$lib/domain/calc';
 import { prescribe } from '$lib/domain/log';
 import {
 	applyChanges,
-	isRefusal,
 	parseOutbox,
 	sameChange,
 	serializeOutbox,
@@ -16,6 +22,7 @@ import {
 	type Outbox
 } from '$lib/domain/outbox';
 import { parseCache, serializeCache } from '$lib/domain/cache';
+import { sendAll, type Conflict } from '$lib/domain/send';
 import { readCopy, removeCopy, writeCopy } from './offline';
 import { today, weekStart, addDays } from '$lib/domain/date';
 import {
@@ -33,6 +40,8 @@ const KEY = 'ironlog:db';
 const ACTIVE = 'ironlog:athlete';
 /** Followed by the account id, so that nobody is sent another account's changes. */
 const OUTBOX = 'ironlog:outbox:';
+/** How long a first load waits before showing the copy on this device. */
+const SLOW_MS = 3000;
 
 // Ships with the app and is never written to storage; only your own exercises are.
 const catalog = catalogData as ExerciseDef[];
@@ -60,6 +69,14 @@ class Store {
 	unreadable = $state.raw<string[]>([]);
 	/** Changes the database will not take. They stay queued until discarded. */
 	refused = $state.raw<Change[]>([]);
+
+	/** Changes held back because the same thing was edited elsewhere. */
+	conflicts = $state.raw<Conflict[]>([]);
+
+	/** What queued changes were made from, where that is no longer what `saved` holds. */
+	private bases = new Map<string, string | null | undefined>();
+	/** Changes sent without getting an answer. */
+	private attempted = new Map<string, Change>();
 
 	/** What the database holds, as far as this tab knows. */
 	private saved: Snapshot = new Map();
@@ -113,6 +130,7 @@ class Store {
 	async loadRemote() {
 		// Known to be offline: waiting for the requests to give up would only delay the kept copy.
 		if (!this.ready && !navigator.onLine && (await this.loadCache())) return;
+		const slow = this.ready ? undefined : setTimeout(() => this.loadCache(), SLOW_MS);
 		try {
 			await this.flush();
 			this.persist();
@@ -122,6 +140,7 @@ class Store {
 				return void location.assign('/');
 			}
 			this.account = account;
+			clearTimeout(slow);
 			if (!account) {
 				void removeCopy();
 				return void (this.gate = 'sign-in');
@@ -129,7 +148,10 @@ class Store {
 			if (new URLSearchParams(location.search).has('reset')) {
 				return void (this.gate = 'new-password');
 			}
+			const sent = this.sent;
 			const { athletes, unreadable } = await readAthletes(account);
+			// The copy is already on screen: like `refresh`, this gives way to whatever is being done.
+			if (this.ready && this.offline && (sent !== this.sent || this.busy())) return;
 			this.unreadable = unreadable;
 			this.error = '';
 			if (!athletes.length) {
@@ -148,14 +170,20 @@ class Store {
 			this.gate = 'open';
 		} catch (error) {
 			// A code means the database answered; without one it was not reached.
-			if (!this.ready && !(error as { code?: string }).code && (await this.loadCache())) return;
+			if (!(error as { code?: string }).code) {
+				if (this.ready ? this.offline : await this.loadCache()) return;
+			}
 			this.error = 'Your training log could not be loaded. Check your connection.';
+		} finally {
+			clearTimeout(slow);
 		}
 	}
 
 	private async loadCache() {
 		const cached = parseCache(await readCopy(), exerciseLibrary);
 		if (!cached) return false;
+		// The database may have answered while the copy was being read.
+		if (this.gate !== 'loading') return this.ready;
 		this.account = cached.account;
 		this.offline = true;
 		this.error = '';
@@ -196,7 +224,24 @@ class Store {
 		const activeId = athletes.some((a) => a.id === chosen) ? chosen! : athletes[0].id;
 		this.workspace = { version: 2, role, activeId, athletes };
 		this.saved = saved;
+		// Serialising every log is only worth it when something may still be waiting to go.
+		const unsent = new Set(
+			queued.size || this.conflicts.length ? changes(saved, snapshot(athletes)).map(changeKey) : []
+		);
+		this.bases = new Map(
+			[...queued].flatMap(([key, change]) => (unsent.has(key) ? [[key, change.base]] : []))
+		);
+		this.conflicts = this.conflicts.filter((c) => unsent.has(changeKey(c.change)));
 		this.keepCache();
+	}
+
+	/** A form or dialog holds on to the objects a new read would replace. */
+	private busy() {
+		return (
+			!!document.querySelector('dialog[open], input:focus, textarea:focus') ||
+			!!this.sending ||
+			this.uploading > 0
+		);
 	}
 
 	/**
@@ -205,17 +250,12 @@ class Store {
 	 */
 	async refresh() {
 		if (!this.remote || !this.ready || !this.account || this.refreshing) return;
-		// A form or dialog holds on to the objects a new read would replace.
-		const busy = () =>
-			!!document.querySelector('dialog[open], input:focus, textarea:focus') ||
-			!!this.sending ||
-			this.uploading > 0;
-		if (busy()) return;
+		if (this.busy()) return;
 		this.refreshing = true;
 		try {
 			const sent = this.sent;
 			const { athletes, unreadable } = await readAthletes(this.account);
-			if (sent !== this.sent || busy()) return;
+			if (sent !== this.sent || this.busy()) return;
 			this.offline = false;
 			this.unreadable = unreadable;
 			// Losing the last athlete changes which screen is shown.
@@ -250,7 +290,15 @@ class Store {
 	private pending() {
 		if (!this.remote || !this.ready) return [];
 		const role = this.workspace.role;
-		return changes(this.saved, snapshot(this.workspace.athletes)).filter((c) => writable(role, c));
+		return changes(this.saved, snapshot(this.workspace.athletes))
+			.filter((c) => writable(role, c))
+			.map((change) => {
+				const key = changeKey(change);
+				const base = this.bases.has(key)
+					? this.bases.get(key)
+					: (this.saved.get(key)?.value ?? null);
+				return { ...change, base };
+			});
 	}
 
 	get unsaved() {
@@ -289,24 +337,20 @@ class Store {
 	private flush(): Promise<void> {
 		this.sending ??= (async () => {
 			clearTimeout(this.retry);
-			const refused: Change[] = [];
-			let waiting = false;
 			const before = this.sent;
-			for (const change of this.pending()) {
-				try {
-					await send(change);
-					this.sent++;
-					const key = changeKey(change);
-					if (change.removed) this.saved.delete(key);
-					else this.saved.set(key, change);
-				} catch (error) {
-					const { code } = error as { code?: string };
-					if (isRefusal(code)) refused.push(change);
-					else waiting = true;
-					// No code means no answer, so the rest would not get through either.
-					if (!code) break;
-				}
+			const { sent, refused, conflicts, waiting } = await sendAll(
+				this.pending(),
+				{ read: readCurrent, send },
+				this.attempted
+			);
+			for (const change of sent) {
+				this.sent++;
+				const key = changeKey(change);
+				this.bases.delete(key);
+				if (change.removed) this.saved.delete(key);
+				else this.saved.set(key, change);
 			}
+			this.conflicts = conflicts;
 			this.persist();
 			if (this.sent !== before) {
 				this.offline = false;
@@ -345,6 +389,32 @@ class Store {
 		applyChanges(this.workspace.athletes, reverts);
 		this.refused = [];
 		this.error = '';
+		this.save();
+	}
+
+	private dismiss(key: string) {
+		this.conflicts = this.conflicts.filter((c) => changeKey(c.change) !== key);
+	}
+
+	/** Sends this device's version after all, over the one found in the database. */
+	keepMine({ change, theirs }: Conflict) {
+		const key = changeKey(change);
+		this.bases.set(key, theirs);
+		this.dismiss(key);
+		this.save();
+	}
+
+	/** Drops this device's change for the version found in the database. */
+	useTheirs({ change, theirs }: Conflict) {
+		const key = changeKey(change);
+		const version = { ...change, value: theirs ?? change.value, removed: theirs === null };
+		applyChanges(this.workspace.athletes, [version]);
+		const now = snapshot(this.workspace.athletes).get(key);
+		if (now) this.saved.set(key, now);
+		else this.saved.delete(key);
+		this.bases.delete(key);
+		this.dismiss(key);
+		this.keepCache();
 		this.save();
 	}
 

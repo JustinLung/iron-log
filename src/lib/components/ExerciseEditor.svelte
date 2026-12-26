@@ -8,7 +8,13 @@
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import NumberInput from './NumberInput.svelte';
 	import { resolveWeight } from '$lib/domain/calc';
-	import { LIFTS, SET_TYPE_LABEL, type ProgramExercise, type SetType } from '$lib/domain/types';
+	import {
+		LIFTS,
+		SET_TYPE_LABEL,
+		type ProgramExercise,
+		type SetType,
+		VELOCITY_RANGE
+	} from '$lib/domain/types';
 	import { store, uid } from '$lib/store/db.svelte';
 
 	type Props = {
@@ -40,6 +46,10 @@
 	const name = $derived(def?.name ?? 'Unknown exercise');
 	// Percentages are taken from the training max of the lift this exercise belongs to.
 	const lift = $derived(LIFTS.find((l) => l === def?.category) ?? null);
+	// A target already written stays editable after tracking is switched off.
+	const velocity = $derived(
+		store.db.velocityTracking || exercise.sets.some((s) => s.velocity != null)
+	);
 	let removingRow = $state<string>();
 	let confirmingRow = $state(false);
 	let confirmingExercise = $state(false);
@@ -75,7 +85,12 @@
 		{@render children?.()}
 		{#each exercise.sets as set, i (set.id)}
 			<div
-				class="grid grid-cols-3 items-end gap-2 border-t border-line pt-3 sm:grid-cols-[minmax(0,1.5fr)_repeat(5,minmax(0,1fr))_auto]"
+				class={[
+					'grid grid-cols-3 items-end gap-2 border-t border-line pt-3',
+					velocity
+						? 'sm:grid-cols-[minmax(0,1.5fr)_repeat(6,minmax(0,1fr))_auto]'
+						: 'sm:grid-cols-[minmax(0,1.5fr)_repeat(5,minmax(0,1fr))_auto]'
+				]}
 			>
 				<label class="field max-sm:col-span-3">
 					Type
@@ -157,6 +172,17 @@
 						oncommit={(v) => (set.rpe = v)}
 					/>
 				</div>
+				{#if velocity}
+					<div class="field">
+						Target m/s
+						<NumberInput
+							label="{name} row {i + 1} target velocity in metres per second"
+							value={set.velocity ?? null}
+							{...VELOCITY_RANGE}
+							oncommit={(v) => (set.velocity = v)}
+						/>
+					</div>
+				{/if}
 				<button
 					type="button"
 					class="btn btn-ghost btn-icon"

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { targetLabel, velocityLoss, velocityNotes } from '$lib/domain/calc';
 	import CheckIn from './CheckIn.svelte';
 	import SetVideoButton from './SetVideoButton.svelte';
 	import { SET_TYPE_LABEL, type LoggedSet, type Session } from '$lib/domain/types';
@@ -8,17 +9,15 @@
 	let { session }: { session: Session } = $props();
 
 	const STATUS = { done: 'Done', skipped: 'Skipped', pending: 'To do' };
-	const planned = (set: LoggedSet) =>
-		[
-			`${set.targetReps} reps`,
-			set.targetWeight !== null && `at ${set.targetWeight} kg`,
-			set.targetRpe !== null && `, RPE ${set.targetRpe}`
-		]
-			.filter(Boolean)
-			.join(' ')
-			.replace(' ,', ',');
 	const lifted = (set: LoggedSet) =>
 		set.weight === null && set.reps === null ? '–' : `${set.weight ?? '–'} kg × ${set.reps ?? '–'}`;
+	// Also shown after tracking is switched off, so that what was logged stays readable.
+	const velocity = $derived(
+		store.db.velocityTracking ||
+			session.exercises.some((e) =>
+				e.sets.some((s) => s.velocity != null || s.lastVelocity != null)
+			)
+	);
 	const gap = (set: LoggedSet) =>
 		set.rpe !== null && set.targetRpe !== null ? set.rpe - set.targetRpe : 0;
 </script>
@@ -42,6 +41,7 @@
 					<th class="w-2/5">Set</th>
 					<th>Lifted</th>
 					<th>RPE</th>
+					{#if velocity}<th>Best / last m/s</th>{/if}
 					<th>Status</th>
 					<th>Video</th>
 				</tr>
@@ -51,15 +51,27 @@
 					<tr>
 						<td>
 							<span class="font-medium">{i + 1}. {SET_TYPE_LABEL[set.type]}</span>
-							<span class="text-soft">{planned(set)}</span>
+							<span class="text-soft">{targetLabel(set, velocity)}</span>
 							{#if Math.abs(gap(set)) >= 1}
 								<span class="block text-warning">
 									{Math.abs(gap(set))} RPE {gap(set) > 0 ? 'harder' : 'easier'} than planned
 								</span>
 							{/if}
+							{#if velocity}
+								{#each velocityNotes(set) as note (note)}
+									<span class="block text-warning">{note}</span>
+								{/each}
+							{/if}
 						</td>
 						<td class="whitespace-nowrap">{lifted(set)}</td>
 						<td>{set.rpe ?? '–'}</td>
+						{#if velocity}
+							{const loss = $derived(velocityLoss(set))}
+							<td class="whitespace-nowrap">
+								{set.velocity ?? '–'} / {set.lastVelocity ?? '–'}
+								{#if loss !== null}<span class="block text-soft">{loss}% loss</span>{/if}
+							</td>
+						{/if}
 						<td class={set.status === 'done' ? '' : 'text-soft'}>{STATUS[set.status]}</td>
 						<td>
 							{#if set.video}

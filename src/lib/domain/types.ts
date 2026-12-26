@@ -4,6 +4,9 @@ const id = z.string().min(1);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date');
 const kg = z.number('Enter a weight').min(0, 'Enter 0 to 1000 kg').max(1000, 'Enter 0 to 1000 kg');
 const rpe = z.number().min(5).max(10);
+/** In metres per second. */
+export const VELOCITY_RANGE = { min: 0.05, max: 3 };
+const velocity = z.number().min(VELOCITY_RANGE.min).max(VELOCITY_RANGE.max);
 // Links are rendered as hrefs, so only web addresses: a bare z.url() accepts javascript: too.
 const link = z.union(
 	[z.url({ protocol: /^https?$/ }).regex(/^https?:\/\//i), z.literal('')],
@@ -33,7 +36,9 @@ export const prescribedSetSchema = z.object({
 	reps: z.number().int().min(1).max(100),
 	weight: kg.nullable(),
 	percent: z.number().min(0).max(120).nullable(),
-	rpe: rpe.nullable()
+	rpe: rpe.nullable(),
+	/** Target for the best rep, in m/s. */
+	velocity: velocity.nullable().optional()
 });
 
 export const programExerciseSchema = z.object({
@@ -87,9 +92,13 @@ export const loggedSetSchema = z.object({
 	targetReps: z.number().int(),
 	targetWeight: kg.nullable(),
 	targetRpe: rpe.nullable(),
+	targetVelocity: velocity.nullable().optional(),
 	weight: kg.nullable(),
 	reps: z.number().int().min(0).max(100).nullable(),
 	rpe: rpe.nullable(),
+	// Mean concentric velocity of the best rep, in m/s. Absent unless the athlete entered one.
+	velocity: velocity.nullable().optional(),
+	lastVelocity: velocity.nullable().optional(),
 	status: z.enum(['pending', 'done', 'skipped']),
 	video: videoSchema.optional()
 });
@@ -172,6 +181,8 @@ export const dbSchema = z.object({
 	version: z.literal(1),
 	athlete: athleteSchema,
 	settings: settingsSchema,
+	/** Set by the coach: whether the athlete logs bar velocity. */
+	velocityTracking: z.boolean().default(false),
 	// A bad link in saved data is dropped, so it cannot make the whole log unreadable.
 	exercises: z.array(exerciseDefSchema.extend({ videoUrl: link.catch('') })),
 	programs: z.array(programSchema),

@@ -6,6 +6,8 @@
 	import Modal from './Modal.svelte';
 	import NumberInput from './NumberInput.svelte';
 	import SetVideoButton from './SetVideoButton.svelte';
+	import VelocityInputs from './VelocityInputs.svelte';
+	import { rowLabel, velocityLoss, velocityNotes } from '$lib/domain/calc';
 	import { lastTime, markDone, prescribe } from '$lib/domain/log';
 	import type { Day, LoggedSet, ProgramExercise } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
@@ -27,6 +29,7 @@
 		)!
 	);
 	const shown = $derived(logged ?? planned);
+	const velocity = $derived(store.db.velocityTracking);
 	const before = $derived(session?.date ?? date);
 	const previous = $derived(lastTime(store.db.sessions, exercise.exerciseId, before, day.id));
 	let open = $state(true);
@@ -76,9 +79,7 @@
 <Modal bind:open onclosed={onclose} title={name} sheet>
 	<div class="grid gap-3">
 		<p class="text-soft">
-			{exercise.sets
-				.map((s) => `${s.sets}×${s.reps}${s.rpe === null ? '' : ` @${s.rpe} RPE`}`)
-				.join(', ')}
+			{exercise.sets.map((s) => rowLabel(s, velocity)).join(', ')}
 		</p>
 		{#if planned.coachNotes}
 			<p class="text-sm whitespace-pre-line">{planned.coachNotes}</p>
@@ -91,17 +92,26 @@
 		/>
 
 		<div
-			class="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2 text-center text-[0.8125rem] text-soft sm:pr-36"
+			class={[
+				'grid gap-2 text-center text-[0.8125rem] text-soft sm:pr-36',
+				velocity ? 'grid-cols-5' : 'grid-cols-3'
+			]}
 			aria-hidden="true"
 		>
 			<span>Load, kg</span>
 			<span>Reps</span>
 			<span>RPE</span>
+			{#if velocity}<span>Best m/s</span><span>Last m/s</span>{/if}
 		</div>
 		<ol class="grid gap-3">
 			{#each shown.sets as set, i (set.id)}
 				<li
-					class="grid grid-cols-3 items-start gap-2 sm:grid-cols-[repeat(3,minmax(0,1fr))_8.5rem]"
+					class={[
+						'grid items-start gap-2',
+						velocity
+							? 'grid-cols-5 sm:grid-cols-[repeat(5,minmax(0,1fr))_8.5rem]'
+							: 'grid-cols-3 sm:grid-cols-[repeat(3,minmax(0,1fr))_8.5rem]'
+					]}
 				>
 					<NumberInput
 						label="{name} set {i + 1} load in kg"
@@ -128,7 +138,15 @@
 						max={10}
 						oncommit={(v) => edit(i, (s) => (s.rpe = v))}
 					/>
-					<div class="col-span-3 flex justify-end gap-1 sm:col-span-1">
+					{#if velocity}
+						<VelocityInputs
+							{set}
+							label="{name} set {i + 1}"
+							empty="–"
+							onedit={(change) => edit(i, change)}
+						/>
+					{/if}
+					<div class="col-span-full flex justify-end gap-1 sm:col-span-1">
 						{#if i === 0 && shown.sets.length > 1}
 							<button
 								type="button"
@@ -150,6 +168,15 @@
 							<Check size={16} />
 						</button>
 					</div>
+					{#if velocity}
+						{const loss = $derived(velocityLoss(set))}
+						{const notes = $derived(velocityNotes(set))}
+						{#if loss !== null || notes.length}
+							<p class="col-span-full text-[0.8125rem] text-soft">
+								{[loss !== null && `${loss}% velocity loss`, ...notes].filter(Boolean).join('. ')}
+							</p>
+						{/if}
+					{/if}
 				</li>
 			{/each}
 		</ol>

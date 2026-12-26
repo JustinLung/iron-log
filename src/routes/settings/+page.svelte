@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Confirm from '$lib/components/Confirm.svelte';
+	import { sessionsCsv } from '$lib/domain/csv';
 	import { today } from '$lib/domain/date';
 	import { dbSchema, type Db } from '$lib/domain/types';
 	import { logVideoIds } from '$lib/domain/video';
@@ -10,16 +11,27 @@
 	let message = $state('');
 	let failed = $state(false);
 
-	function exportData() {
-		const url = URL.createObjectURL(
-			new Blob([JSON.stringify(store.db)], { type: 'application/json' })
-		);
+	function download(content: string, type: string, extension: string) {
+		const url = URL.createObjectURL(new Blob([content], { type }));
 		const link = Object.assign(document.createElement('a'), {
 			href: url,
-			download: `ironlog-${today()}.json`
+			download: `ironlog-${today()}.${extension}`
 		});
 		link.click();
 		URL.revokeObjectURL(url);
+	}
+
+	function exportCsv() {
+		const csv = sessionsCsv(
+			store.db.sessions,
+			(id) => store.exercise(id)?.name ?? 'Unknown exercise'
+		);
+		// The byte order mark makes Excel read the file as UTF-8.
+		download(`\uFEFF${csv}`, 'text/csv;charset=utf-8', 'csv');
+	}
+
+	function exportData() {
+		download(JSON.stringify(store.db), 'application/json', 'json');
 	}
 
 	let pending: Db | undefined;
@@ -86,10 +98,12 @@
 	<h2 id="data">Your data</h2>
 	<p class="text-soft">
 		{store.remote ? 'Logs are saved to your account.' : 'Logs are stored in this browser only.'}
-		Export keeps a copy of {store.db.athlete.name}'s log, without the videos.
+		CSV lists {store.db.athlete.name}'s logged sets for a spreadsheet. JSON is a full copy of their
+		log, including programs and competitions. Neither includes videos.
 	</p>
 	<div class="flex flex-wrap gap-2">
-		<button type="button" class="btn" onclick={exportData}>Export log</button>
+		<button type="button" class="btn" onclick={exportCsv}>Export CSV</button>
+		<button type="button" class="btn" onclick={exportData}>Export JSON</button>
 		{#if store.isCoach && !store.remote}
 			<label class="btn has-focus-visible:outline-2 has-focus-visible:outline-accent">
 				Import log

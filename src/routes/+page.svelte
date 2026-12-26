@@ -4,6 +4,7 @@
 	import UpcomingList from '$lib/components/UpcomingList.svelte';
 	import Volume from '$lib/components/Volume.svelte';
 	import {
+		bodyweightTrend,
 		completedSessions,
 		e1rmSeries,
 		meetTotal,
@@ -15,6 +16,7 @@
 		addDays,
 		formatDate,
 		formatDayDate,
+		greeting,
 		parseDate,
 		today,
 		weekStart
@@ -33,6 +35,9 @@
 		const ms = parseDate(weekStart(today())).getTime() - parseDate(block.startDate).getTime();
 		return Math.min(block.weeks.length, Math.max(1, Math.floor(ms / 604_800_000) + 1));
 	});
+
+	// Read again on focus, so a tab left open overnight does not still say good evening.
+	let now = $state(new Date());
 
 	const meets = $derived(scoredMeets(store.db.competitions));
 
@@ -60,13 +65,27 @@
 		...LIFTS.map(liftCard)
 	]);
 
+	// The profile weight stands in until there is a check-in.
+	const { latest: weighIn, previous: earlierWeighIn } = $derived(
+		bodyweightTrend(store.db.sessions, today())
+	);
+	const weightNow = $derived(weighIn?.value ?? store.db.athlete.bodyweight);
+
 	const recent = $derived(completedSessions(store.db.sessions).slice(-5).reverse());
 	const upcoming = $derived(store.upcoming(4));
 </script>
 
+<svelte:window onfocus={() => (now = new Date())} />
+
 <header class="flex flex-wrap items-end justify-between gap-4 py-2">
 	<div>
-		<h1 class="text-2xl">{store.db.athlete.name}</h1>
+		<h1 class="text-2xl">
+			{#if store.isCoach}
+				{store.db.athlete.name}
+			{:else}
+				{greeting(now)}, {store.db.athlete.name.split(' ')[0]}
+			{/if}
+		</h1>
 		<p class="text-soft">
 			{#if block}
 				{block.name} block, week {weekNumber} of {block.weeks.length}
@@ -83,7 +102,21 @@
 	{/if}
 </header>
 
-<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" data-stagger>
+{#snippet upcomingPanel()}
+	<section class="panel" aria-labelledby="upcoming">
+		<h2 id="upcoming" class="mb-2">Upcoming workouts</h2>
+		<UpcomingList plans={upcoming}>
+			{#snippet detail(plan)}{plan.exercises} exercises, {plan.durationMin} min{/snippet}
+		</UpcomingList>
+	</section>
+{/snippet}
+
+<!-- The athlete comes here to train, so their workouts come before their progress. -->
+{#if !store.isCoach}
+	{@render upcomingPanel()}
+{/if}
+
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5" data-stagger>
 	{#each cards as card (card.title)}
 		{const change = $derived(
 			card.previous && card.current
@@ -109,19 +142,36 @@
 			</p>
 		</article>
 	{/each}
+
+	<article class="panel grid gap-2">
+		<h2 class="text-sm font-medium text-soft">Body weight</h2>
+		<p class="figure text-[2.5rem]">
+			{weightNow}<span class="ml-1 text-base text-soft">kg</span>
+		</p>
+		<p class="text-[0.8125rem] text-soft">
+			{#if weighIn && earlierWeighIn}
+				{const diff = $derived(round1(weighIn.value - earlierWeighIn.value))}
+				{diff > 0 ? '+' : ''}{diff} kg since {formatDate(earlierWeighIn.date)}
+			{:else if weighIn}
+				Checked in {formatDate(weighIn.date)}
+			{:else}
+				From profile, no check-ins yet
+			{/if}
+		</p>
+	</article>
 </div>
 
 <Progression />
 
-<div class="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" data-stagger>
+<div
+	class={['grid gap-4', store.isCoach && 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]']}
+	data-stagger
+>
 	<Volume />
 
-	<section class="panel" aria-labelledby="upcoming">
-		<h2 id="upcoming" class="mb-2">Upcoming workouts</h2>
-		<UpcomingList plans={upcoming}>
-			{#snippet detail(plan)}{plan.exercises} exercises, {plan.durationMin} min{/snippet}
-		</UpcomingList>
-	</section>
+	{#if store.isCoach}
+		{@render upcomingPanel()}
+	{/if}
 </div>
 
 <section class="panel overflow-x-auto" aria-labelledby="recent">

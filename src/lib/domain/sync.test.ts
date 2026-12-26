@@ -13,23 +13,25 @@ test('only what changed is sent, and each side sends only its own', () => {
 	log.sessions[0].notes = 'Felt good';
 	const [record] = log.records.splice(0, 1);
 	log.athlete.trainingMax.squat += 5;
+	log.velocityTracking = true;
 
 	const list = changes(before, snapshot(after));
 	assert.deepEqual(
 		list.map((c) => [c.table, c.id, c.removed]),
 		[
 			['athletes', 'training_max', false],
+			['athletes', 'velocity_tracking', false],
 			['sessions', log.sessions[0].id, false],
 			['records', record.id, true]
 		]
 	);
 	assert.deepEqual(
 		list.map((c) => writable('coach', c)),
-		[true, false, false]
+		[true, true, false, false]
 	);
 	assert.deepEqual(
 		list.map((c) => writable('athlete', c)),
-		[false, true, true]
+		[false, false, true, true]
 	);
 });
 
@@ -43,7 +45,14 @@ test('a log read back from its rows is the same, and a bad row is left out', () 
 		custom_exercises: []
 	};
 	const { trainingMax, ...profile } = log.athlete;
-	const row = { id: 'a1', profile, settings: log.settings, training_max: trainingMax };
+	log.velocityTracking = true;
+	const row = {
+		id: 'a1',
+		profile,
+		settings: log.settings,
+		training_max: trainingMax,
+		velocity_tracking: true
+	};
 	const read = buildLog(row, JSON.parse(JSON.stringify(rows)), exerciseLibrary);
 	// The database does not keep key order, so values are compared rather than their text.
 	assert.deepEqual(read, log);

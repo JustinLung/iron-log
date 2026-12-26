@@ -29,6 +29,7 @@ export function toLogged(
 				targetReps: set.reps,
 				targetWeight: weightOf(set, ex),
 				targetRpe: set.rpe,
+				...(set.velocity != null && { targetVelocity: set.velocity }),
 				weight: null,
 				reps: null,
 				rpe: null,

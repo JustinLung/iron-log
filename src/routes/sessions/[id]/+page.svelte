@@ -11,7 +11,8 @@
 	import RestTimer from '$lib/components/RestTimer.svelte';
 	import SessionReadout from '$lib/components/SessionReadout.svelte';
 	import SetVideoButton from '$lib/components/SetVideoButton.svelte';
-	import { sessionVolume } from '$lib/domain/calc';
+	import VelocityInputs from '$lib/components/VelocityInputs.svelte';
+	import { sessionVolume, targetLabel, velocityLoss, velocityNotes } from '$lib/domain/calc';
 	import { finishSession, markDone } from '$lib/domain/log';
 	import { formatClock, formatDate } from '$lib/domain/date';
 	import { SET_TYPE_LABEL, type LoggedExercise, type LoggedSet } from '$lib/domain/types';
@@ -25,6 +26,12 @@
 	const open = $derived(sets.filter((s) => s.status === 'pending').length);
 	const current = $derived(sets.find((s) => s.status === 'pending')?.id);
 	const running = $derived(session?.status === 'in_progress');
+	const velocity = $derived(store.db.velocityTracking);
+	const columns = $derived(
+		velocity
+			? 'grid-cols-5 md:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))_14rem]'
+			: 'grid-cols-3 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_14rem]'
+	);
 
 	let restEnds = $state(0);
 	let finishing = $state(false);
@@ -65,6 +72,7 @@
 			targetReps: last?.targetReps ?? 5,
 			targetWeight: last?.targetWeight ?? null,
 			targetRpe: last?.targetRpe ?? null,
+			targetVelocity: last?.targetVelocity,
 			weight: null,
 			reps: null,
 			rpe: null,
@@ -154,13 +162,14 @@
 
 				<!-- Visual column names only; each input already carries its own label. -->
 				<div
-					class="grid grid-cols-3 gap-2 px-[calc(0.5rem+1px)] text-[0.8125rem] text-soft md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_14rem]"
+					class={['grid gap-2 px-[calc(0.5rem+1px)] text-[0.8125rem] text-soft', columns]}
 					aria-hidden="true"
 				>
 					<span class="max-md:hidden">Set</span>
 					<span>Weight, kg</span>
 					<span>Reps</span>
 					<span>RPE</span>
+					{#if velocity}<span>Best m/s</span><span>Last m/s</span>{/if}
 				</div>
 
 				<ol class="grid gap-1">
@@ -168,7 +177,8 @@
 						<li
 							data-current={running && set.id === current}
 							class={[
-								'grid grid-cols-3 items-start gap-2 rounded-control border p-2 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_14rem]',
+								'grid items-start gap-2 rounded-control border p-2',
+								columns,
 								{
 									'border-accent': running && set.id === current,
 									'border-transparent':
@@ -178,13 +188,16 @@
 								}
 							]}
 						>
-							<p class="text-sm max-md:col-span-3 md:pt-2.5">
+							<p class="text-sm max-md:col-span-full md:pt-2.5">
 								<span class="font-medium">{i + 1}. {SET_TYPE_LABEL[set.type]}</span>
-								<span class="text-soft">
-									{set.targetReps} reps{set.targetWeight !== null
-										? ` at ${set.targetWeight} kg`
-										: ''}{set.targetRpe !== null ? `, RPE ${set.targetRpe}` : ''}
-								</span>
+								<span class="text-soft">{targetLabel(set, velocity)}</span>
+								{#if velocity}
+									{const loss = $derived(velocityLoss(set))}
+									{#if loss !== null}<span class="block">{loss}% velocity loss</span>{/if}
+									{#each velocityNotes(set) as note (note)}
+										<span class="block text-warning">{note}</span>
+									{/each}
+								{/if}
 								{#if Math.abs(gap(set)) >= 1}
 									<span class="block text-warning">
 										{Math.abs(gap(set))} RPE {gap(set) > 0 ? 'harder' : 'easier'} than planned
@@ -216,7 +229,15 @@
 								max={10}
 								oncommit={(v) => (set.rpe = v)}
 							/>
-							<div class="flex justify-end gap-1 max-md:col-span-3">
+							{#if velocity}
+								<VelocityInputs
+									{set}
+									label="{name} set {i + 1}"
+									empty="m/s"
+									onedit={(change) => change(set)}
+								/>
+							{/if}
+							<div class="flex justify-end gap-1 max-md:col-span-full">
 								<button
 									type="button"
 									class={[

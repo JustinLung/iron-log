@@ -7,7 +7,7 @@ import { createSampleWorkspace } from '$lib/data/seed';
 import { plannedSessions, weekLabel } from '$lib/domain/calc';
 import { prescribe } from '$lib/domain/log';
 import { today, weekStart, addDays } from '$lib/domain/date';
-import { changes, snapshot, writable, type Snapshot } from '$lib/domain/sync';
+import { changeKey, changes, snapshot, writable, type Snapshot } from '$lib/domain/sync';
 import type { Athlete, Day, Db, ExerciseDef, Program, Session } from '$lib/domain/types';
 import { emptyLog, parseWorkspace, type Role, type Workspace } from '$lib/domain/workspace';
 
@@ -173,7 +173,7 @@ class Store {
 				for (const change of this.pending()) {
 					await send(change);
 					this.sent++;
-					const key = `${change.athleteId}/${change.table}/${change.id}`;
+					const key = changeKey(change);
 					if (change.removed) this.saved.delete(key);
 					else this.saved.set(key, change);
 				}
@@ -217,6 +217,12 @@ class Store {
 		this.workspace.activeId = athleteId;
 		localStorage.setItem(ACTIVE, athleteId);
 		void this.refresh();
+	}
+
+	setVelocityTracking(athleteId: string, on: boolean) {
+		this.assertCoach();
+		const athlete = this.workspace.athletes.find((a) => a.id === athleteId);
+		if (athlete) athlete.log.velocityTracking = on;
 	}
 
 	addAthlete(athlete: Athlete) {

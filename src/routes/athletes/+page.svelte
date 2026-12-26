@@ -15,6 +15,7 @@
 		store.workspace.athletes.map(({ id, log }) => ({
 			id,
 			athlete: log.athlete,
+			velocity: log.velocityTracking,
 			program: log.programs.find((p) => !p.archived)?.name,
 			last: completedSessions(log.sessions).at(-1)?.date,
 			recent: consistency(log, addDays(today(), -28), today())
@@ -94,6 +95,15 @@
 				Last workout {row.last ? formatDate(row.last) : 'never'}. Last 4 weeks:
 				{row.recent.done} done, {row.recent.missed} missed
 			</p>
+			<label class="mt-2 flex w-fit cursor-pointer items-center gap-2 text-sm">
+				<input
+					type="checkbox"
+					class="size-4 accent-accent"
+					checked={row.velocity}
+					onchange={(e) => store.setVelocityTracking(row.id, e.currentTarget.checked)}
+				/>
+				Velocity tracking<span class="sr-only">&nbsp;for {row.athlete.name}</span>
+			</label>
 		</div>
 		<div class="flex flex-wrap gap-2">
 			<button type="button" class="btn" onclick={() => open(row.id, '/')}>

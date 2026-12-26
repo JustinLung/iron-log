@@ -12,8 +12,18 @@ import {
 } from './types.ts';
 import type { Role } from './workspace.ts';
 
-export type Table = 'programs' | 'sessions' | 'records' | 'competitions' | 'custom_exercises';
-export type Column = 'profile' | 'settings' | 'training_max';
+export const TABLES = [
+	'programs',
+	'sessions',
+	'records',
+	'competitions',
+	'custom_exercises'
+] as const;
+export const COLUMNS = ['profile', 'settings', 'training_max', 'velocity_tracking'] as const;
+export type Table = (typeof TABLES)[number];
+export type Column = (typeof COLUMNS)[number];
+/** The columns of the athlete's row that the coach writes. The athlete writes the rest. */
+const COACH_COLUMNS: Column[] = ['training_max', 'velocity_tracking'];
 
 /** A row of an item table, or one column of the athlete's own row. */
 export type Cell =
@@ -25,12 +35,21 @@ export type Snapshot = Map<string, Cell>;
 
 export type Change = Cell & { removed: boolean };
 
-export type AthleteRow = { id: string; profile: unknown; settings: unknown; training_max: unknown };
+export const changeKey = (c: Cell) => `${c.athleteId}/${c.table}/${c.id}`;
+
+export type AthleteRow = {
+	id: string;
+	profile: unknown;
+	settings: unknown;
+	training_max: unknown;
+	/** Missing until migration 0002 has run. */
+	velocity_tracking?: boolean;
+};
 export type ItemRows = Record<Table, unknown[]>;
 
 export function snapshot(athletes: { id: string; log: Db }[]): Snapshot {
 	const cells: Snapshot = new Map();
-	const add = (cell: Cell) => cells.set(`${cell.athleteId}/${cell.table}/${cell.id}`, cell);
+	const add = (cell: Cell) => cells.set(changeKey(cell), cell);
 	for (const { id: athleteId, log } of athletes) {
 		const { trainingMax, ...profile } = log.athlete;
 		const column = (id: Column, data: unknown) =>
@@ -38,6 +57,7 @@ export function snapshot(athletes: { id: string; log: Db }[]): Snapshot {
 		column('profile', profile);
 		column('settings', log.settings);
 		column('training_max', trainingMax);
+		column('velocity_tracking', log.velocityTracking);
 
 		const items = (table: Table, list: { id: string }[]) => {
 			for (const item of list) add({ athleteId, table, id: item.id, value: JSON.stringify(item) });
@@ -70,7 +90,7 @@ export function changes(before: Snapshot, after: Snapshot): Change[] {
 export function writable(role: Role, change: Cell): boolean {
 	if (change.table === 'custom_exercises') return true;
 	if (change.table === 'programs') return role === 'coach';
-	if (change.table === 'athletes') return (change.id === 'training_max') === (role === 'coach');
+	if (change.table === 'athletes') return COACH_COLUMNS.includes(change.id) === (role === 'coach');
 	return role === 'athlete';
 }
 
@@ -91,6 +111,7 @@ export function buildLog(athlete: AthleteRow, rows: ItemRows, builtIn: ExerciseD
 			trainingMax: athlete.training_max
 		}),
 		settings: settingsSchema.parse(athlete.settings),
+		velocityTracking: athlete.velocity_tracking ?? false,
 		exercises: [
 			...builtIn.map((e) => ({ ...e })),
 			...valid(rows.custom_exercises, exerciseDefSchema)

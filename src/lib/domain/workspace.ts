@@ -34,6 +34,7 @@ export const emptyLog = (athlete: Athlete, exercises: ExerciseDef[]): Db => ({
 	version: 1,
 	athlete,
 	settings: { roundTo: 2.5, restTimerSound: true },
+	velocityTracking: false,
 	exercises: exercises.map((e) => ({ ...e })),
 	programs: [],
 	sessions: [],

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import { resolveWeight } from '$lib/domain/calc';
+	import { resolveWeight, rowLabel } from '$lib/domain/calc';
 	import { LIFTS, SET_TYPE_LABEL, type ProgramExercise } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 
@@ -52,7 +52,7 @@
 					)}
 					<span>
 						{set.type === 'working' ? '' : SET_TYPE_LABEL[set.type]}
-						{set.sets}×{set.reps}{set.rpe === null ? '' : ` @${set.rpe} RPE`}
+						{rowLabel(set, store.db.velocityTracking)}
 					</span>
 					{#if weight !== null}<span class={result ? '' : 'text-ink'}>{weight} kg</span>{/if}
 				{/each}

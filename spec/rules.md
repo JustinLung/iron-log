@@ -19,6 +19,7 @@
 | Data                            | Coach                | Athlete                               |
 | ------------------------------- | -------------------- | ------------------------------------- |
 | Programs and training maxes     | writes               | reads                                 |
+| Velocity tracking on or off     | writes               | reads                                 |
 | Sessions, records, competitions | reads                | writes                                |
 | Set videos                      | watches              | adds, watches, removes                |
 | Name, sex, weight, weight class | reads                | writes                                |

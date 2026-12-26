@@ -289,3 +289,58 @@ export function wilks(total: number, bodyweight: number, sex: Athlete['sex']): n
 	];
 	return round1((total * 500) / poly(bodyweight, sex === 'male' ? male : female));
 }
+
+/**
+ * The newest check-in weight up to `asOf`, and the newest one at least four weeks older than it.
+ */
+export function bodyweightTrend(sessions: Session[], asOf: string) {
+	const entries = sessions
+		.flatMap((s) => (s.bodyweight && s.date <= asOf ? [{ date: s.date, value: s.bodyweight }] : []))
+		.toSorted((a, b) => a.date.localeCompare(b.date));
+	const latest = entries.at(-1);
+	const cutoff = latest && addDays(latest.date, -28);
+	return { latest, previous: cutoff ? entries.findLast((e) => e.date <= cutoff) : undefined };
+}
+
+type Speeds = Pick<LoggedSet, 'velocity' | 'lastVelocity' | 'targetVelocity'>;
+
+const velocityTarget = (target: number | null | undefined, show: boolean) =>
+	show && target != null ? `, ${target} m/s` : '';
+
+/** A program row in short, such as "3×5 @8 RPE, 0.5 m/s". */
+export const rowLabel = (row: PrescribedSet, showVelocity: boolean) =>
+	`${row.sets}×${row.reps}${row.rpe === null ? '' : ` @${row.rpe} RPE`}` +
+	velocityTarget(row.velocity, showVelocity);
+
+/** What a logged set was meant to be. */
+export const targetLabel = (set: LoggedSet, showVelocity: boolean) =>
+	`${set.targetReps} reps` +
+	(set.targetWeight === null ? '' : ` at ${set.targetWeight} kg`) +
+	(set.targetRpe === null ? '' : `, RPE ${set.targetRpe}`) +
+	velocityTarget(set.targetVelocity, showVelocity);
+
+/** How much slower the last rep was than the best, in whole percent. */
+export function velocityLoss({ velocity, lastVelocity }: Speeds) {
+	if (velocity == null || lastVelocity == null || lastVelocity > velocity) return null;
+	return Math.round((1 - lastVelocity / velocity) * 100);
+}
+
+/** Smaller differences from the target are within what a velocity sensor can tell apart. */
+const VELOCITY_MARGIN = 0.05;
+
+/** What is worth pointing out about a set's velocities, or nothing. */
+export function velocityNotes(set: Speeds) {
+	const notes: string[] = [];
+	const { velocity, lastVelocity, targetVelocity } = set;
+	if (velocity != null && targetVelocity != null) {
+		// Rounded first, so that 0.5 against 0.45 is not 0.04999 short of the margin.
+		const gap = Math.round((velocity - targetVelocity) * 100) / 100;
+		if (Math.abs(gap) >= VELOCITY_MARGIN) {
+			notes.push(`${Math.abs(gap)} m/s ${gap > 0 ? 'faster' : 'slower'} than target`);
+		}
+	}
+	if (velocity != null && lastVelocity != null && lastVelocity > velocity) {
+		notes.push('Last rep is faster than the best rep');
+	}
+	return notes;
+}

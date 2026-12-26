@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+/**
+ * Keeps fields this version does not know, so that saving here does not drop what a newer version
+ * wrote. The type stays that of the known fields.
+ */
+const keeping = <T extends z.ZodObject>(schema: T) => schema.loose() as unknown as T;
 const id = z.string().min(1);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date');
 const kg = z.number('Enter a weight').min(0, 'Enter 0 to 1000 kg').max(1000, 'Enter 0 to 1000 kg');
@@ -18,165 +23,193 @@ export const categorySchema = z.enum(['squat', 'bench', 'deadlift', 'accessory']
 export const setTypeSchema = z.enum(['warmup', 'top', 'backoff', 'amrap', 'technique', 'working']);
 
 /** What a log keeps about an uploaded video. The file itself is stored apart, under the id. */
-export const videoSchema = z.object({
-	id,
-	name: z.string(),
-	size: z.number().int().min(0),
-	addedAt: z.number()
-});
+export const videoSchema = keeping(
+	z.object({
+		id,
+		name: z.string(),
+		size: z.number().int().min(0),
+		addedAt: z.number()
+	})
+);
 
-export const exerciseDefSchema = z.object({
-	id,
-	name: z.string().trim().min(2, 'Name needs at least 2 characters'),
-	category: categorySchema,
-	pattern: z.string().min(1, 'Add a movement pattern'),
-	equipment: z.string().min(1, 'Add the equipment'),
-	muscles: z.string().min(1, 'Add the primary muscle group'),
-	description: z.string().default(''),
-	videoUrl: link.default(''),
-	/** An uploaded file, apart from the link. */
-	video: videoSchema.optional(),
-	custom: z.boolean().default(false)
-});
+export const exerciseDefSchema = keeping(
+	z.object({
+		id,
+		name: z.string().trim().min(2, 'Name needs at least 2 characters'),
+		category: categorySchema,
+		pattern: z.string().min(1, 'Add a movement pattern'),
+		equipment: z.string().min(1, 'Add the equipment'),
+		muscles: z.string().min(1, 'Add the primary muscle group'),
+		description: z.string().default(''),
+		videoUrl: link.default(''),
+		/** An uploaded file, apart from the link. */
+		video: videoSchema.optional(),
+		custom: z.boolean().default(false)
+	})
+);
 
-export const prescribedSetSchema = z.object({
-	id,
-	type: setTypeSchema,
-	sets: z.number().int().min(1).max(20),
-	reps: z.number().int().min(1).max(100),
-	weight: kg.nullable(),
-	percent: z.number().min(0).max(120).nullable(),
-	rpe: rpe.nullable(),
-	/** Target for the best rep, in m/s. */
-	velocity: velocity.nullable().optional()
-});
+export const prescribedSetSchema = keeping(
+	z.object({
+		id,
+		type: setTypeSchema,
+		sets: z.number().int().min(1).max(20),
+		reps: z.number().int().min(1).max(100),
+		weight: kg.nullable(),
+		percent: z.number().min(0).max(120).nullable(),
+		rpe: rpe.nullable(),
+		/** Target for the best rep, in m/s. */
+		velocity: velocity.nullable().optional()
+	})
+);
 
-export const programExerciseSchema = z.object({
-	id,
-	exerciseId: id,
-	tempo: z.string().default(''),
-	restSec: z.number().int().min(0).max(900),
-	notes: z.string().default(''),
-	sets: z.array(prescribedSetSchema)
-});
+export const programExerciseSchema = keeping(
+	z.object({
+		id,
+		exerciseId: id,
+		tempo: z.string().default(''),
+		restSec: z.number().int().min(0).max(900),
+		notes: z.string().default(''),
+		sets: z.array(prescribedSetSchema)
+	})
+);
 
-export const daySchema = z.object({
-	id,
-	name: z.string().trim().min(1, 'Name the session'),
-	weekday: z.number().int().min(0).max(6),
-	durationMin: z.number().int().min(10).max(300),
-	exercises: z.array(programExerciseSchema)
-});
+export const daySchema = keeping(
+	z.object({
+		id,
+		name: z.string().trim().min(1, 'Name the session'),
+		weekday: z.number().int().min(0).max(6),
+		durationMin: z.number().int().min(10).max(300),
+		exercises: z.array(programExerciseSchema)
+	})
+);
 
-export const weekSchema = z.object({ id, days: z.array(daySchema) });
+export const weekSchema = keeping(z.object({ id, days: z.array(daySchema) }));
 
-export const blockSchema = z.object({
-	id,
-	name: z.string().trim().min(1, 'Name the block'),
-	startDate: isoDate,
-	objective: z.string().default(''),
-	status: z.enum(['planned', 'active', 'completed']),
-	weeks: z.array(weekSchema).min(1)
-});
+export const blockSchema = keeping(
+	z.object({
+		id,
+		name: z.string().trim().min(1, 'Name the block'),
+		startDate: isoDate,
+		objective: z.string().default(''),
+		status: z.enum(['planned', 'active', 'completed']),
+		weeks: z.array(weekSchema).min(1)
+	})
+);
 
-export const programSchema = z.object({
-	id,
-	name: z.string().trim().min(2, 'Name the program'),
-	description: z.string().default(''),
-	startDate: isoDate,
-	archived: z.boolean(),
-	/** Days planned before this still count as missed. Absent on programs archived earlier. */
-	archivedAt: isoDate.optional(),
-	blocks: z.array(blockSchema)
-});
+export const programSchema = keeping(
+	z.object({
+		id,
+		name: z.string().trim().min(2, 'Name the program'),
+		description: z.string().default(''),
+		startDate: isoDate,
+		archived: z.boolean(),
+		/** Days planned before this still count as missed. Absent on programs archived earlier. */
+		archivedAt: isoDate.optional(),
+		blocks: z.array(blockSchema)
+	})
+);
 
-export const loggedSetSchema = z.object({
-	id,
-	type: setTypeSchema,
-	targetReps: z.number().int(),
-	targetWeight: kg.nullable(),
-	targetRpe: rpe.nullable(),
-	targetVelocity: velocity.nullable().optional(),
-	weight: kg.nullable(),
-	reps: z.number().int().min(0).max(100).nullable(),
-	rpe: rpe.nullable(),
-	// Mean concentric velocity of the best rep, in m/s. Absent unless the athlete entered one.
-	velocity: velocity.nullable().optional(),
-	lastVelocity: velocity.nullable().optional(),
-	status: z.enum(['pending', 'done', 'skipped']),
-	video: videoSchema.optional()
-});
+export const loggedSetSchema = keeping(
+	z.object({
+		id,
+		type: setTypeSchema,
+		targetReps: z.number().int(),
+		targetWeight: kg.nullable(),
+		targetRpe: rpe.nullable(),
+		targetVelocity: velocity.nullable().optional(),
+		weight: kg.nullable(),
+		reps: z.number().int().min(0).max(100).nullable(),
+		rpe: rpe.nullable(),
+		// Mean concentric velocity of the best rep, in m/s. Absent unless the athlete entered one.
+		velocity: velocity.nullable().optional(),
+		lastVelocity: velocity.nullable().optional(),
+		status: z.enum(['pending', 'done', 'skipped']),
+		video: videoSchema.optional()
+	})
+);
 
-export const loggedExerciseSchema = z.object({
-	id,
-	exerciseId: id,
-	restSec: z.number().int(),
-	tempo: z.string(),
-	coachNotes: z.string(),
-	notes: z.string(),
-	sets: z.array(loggedSetSchema)
-});
+export const loggedExerciseSchema = keeping(
+	z.object({
+		id,
+		exerciseId: id,
+		restSec: z.number().int(),
+		tempo: z.string(),
+		coachNotes: z.string(),
+		notes: z.string(),
+		sets: z.array(loggedSetSchema)
+	})
+);
 
 export const FEELINGS = ['physical', 'mental', 'fuel', 'sleep'] as const;
 const feelingSchema = z.enum(['bad', 'ok', 'good']);
 
-export const sessionSchema = z.object({
-	id,
-	dayId: id.nullable(),
-	name: z.string(),
-	week: z.string(),
-	date: isoDate,
-	status: z.enum(['in_progress', 'completed', 'skipped']),
-	startedAt: z.number().nullable(),
-	durationMin: z.number().min(0),
-	notes: z.string(),
-	// The check-in before training. Optional, so that sessions saved without one still load.
-	feeling: z.partialRecord(z.enum(FEELINGS), feelingSchema).optional(),
-	bodyweight: z.number().min(30).max(250).nullable().optional(),
-	exercises: z.array(loggedExerciseSchema)
-});
+export const sessionSchema = keeping(
+	z.object({
+		id,
+		dayId: id.nullable(),
+		name: z.string(),
+		week: z.string(),
+		date: isoDate,
+		status: z.enum(['in_progress', 'completed', 'skipped']),
+		startedAt: z.number().nullable(),
+		durationMin: z.number().min(0),
+		notes: z.string(),
+		// The check-in before training. Optional, so that sessions saved without one still load.
+		feeling: z.partialRecord(z.enum(FEELINGS), feelingSchema).optional(),
+		bodyweight: z.number().min(30).max(250).nullable().optional(),
+		exercises: z.array(loggedExerciseSchema)
+	})
+);
 
-export const recordSchema = z.object({
-	id,
-	exerciseId: id,
-	kind: z.enum(['competition', 'gym', 'rep', 'volume']),
-	weight: kg.positive('Enter the weight'),
-	reps: z
-		.number()
-		.int('Enter a whole number')
-		.min(1, 'Enter 1 to 100 reps')
-		.max(100, 'Enter 1 to 100 reps'),
-	date: isoDate,
-	videoUrl: link,
-	video: videoSchema.optional()
-});
+export const recordSchema = keeping(
+	z.object({
+		id,
+		exerciseId: id,
+		kind: z.enum(['competition', 'gym', 'rep', 'volume']),
+		weight: kg.positive('Enter the weight'),
+		reps: z
+			.number()
+			.int('Enter a whole number')
+			.min(1, 'Enter 1 to 100 reps')
+			.max(100, 'Enter 1 to 100 reps'),
+		date: isoDate,
+		videoUrl: link,
+		video: videoSchema.optional()
+	})
+);
 
-export const attemptSchema = z.object({
-	weight: kg.nullable(),
-	result: z.enum(['pending', 'good', 'missed'])
-});
+export const attemptSchema = keeping(
+	z.object({
+		weight: kg.nullable(),
+		result: z.enum(['pending', 'good', 'missed'])
+	})
+);
 const attempts = z.tuple([attemptSchema, attemptSchema, attemptSchema]);
 
-export const competitionSchema = z.object({
-	id,
-	name: z.string().trim().min(2, 'Name the competition'),
-	date: isoDate,
-	federation: z.string().min(1, 'Add the federation'),
-	weightClass: z.string().min(1, 'Add the weight class'),
-	bodyweight: z.number().min(30, 'Enter 30 to 250 kg').max(250, 'Enter 30 to 250 kg'),
-	location: z.string().min(1, 'Add the location'),
-	status: z.enum(['upcoming', 'completed', 'withdrawn']),
-	attempts: z.object({ squat: attempts, bench: attempts, deadlift: attempts })
-});
+export const competitionSchema = keeping(
+	z.object({
+		id,
+		name: z.string().trim().min(2, 'Name the competition'),
+		date: isoDate,
+		federation: z.string().min(1, 'Add the federation'),
+		weightClass: z.string().min(1, 'Add the weight class'),
+		bodyweight: z.number().min(30, 'Enter 30 to 250 kg').max(250, 'Enter 30 to 250 kg'),
+		location: z.string().min(1, 'Add the location'),
+		status: z.enum(['upcoming', 'completed', 'withdrawn']),
+		attempts: z.object({ squat: attempts, bench: attempts, deadlift: attempts })
+	})
+);
 
 /** What either side says about a set's video. */
-export const commentSchema = z.object({
-	id,
-	videoId: id,
-	author: z.enum(['coach', 'athlete']),
-	text: z.string().trim().min(1, 'Write a comment').max(2000, 'Keep it under 2000 characters'),
-	createdAt: z.number()
-});
+export const commentSchema = keeping(
+	z.object({
+		id,
+		videoId: id,
+		author: z.enum(['coach', 'athlete']),
+		text: z.string().trim().min(1, 'Write a comment').max(2000, 'Keep it under 2000 characters'),
+		createdAt: z.number()
+	})
+);
 
 export const athleteSchema = z.object({
 	name: z.string().trim().min(2, 'Enter your name'),

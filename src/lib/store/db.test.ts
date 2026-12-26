@@ -185,3 +185,18 @@ test('a video discarded while it is on its way is not attached', async () => {
 	assert.equal(store.db.sessions[0].exercises[0].sets[0].video, undefined);
 	assert.equal(world.stored.size, 0);
 });
+
+test('a file that cannot be deleted now is deleted later', async () => {
+	const store = await open();
+	world.stored.add(`${ATHLETE}/old`);
+	world.keepFiles = true;
+	await store.removeVideos(ATHLETE, ['old']);
+	assert.equal(world.stored.size, 1);
+
+	world.keepFiles = false;
+	await store.loadRemote();
+	await store.uploads.run();
+	await settled();
+	assert.equal(world.stored.size, 0);
+	assert.equal(localStorage.getItem('ironlog:removals:me'), null);
+});

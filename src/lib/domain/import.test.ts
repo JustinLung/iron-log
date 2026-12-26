@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSampleWorkspace } from '../data/seed.ts';
 import { exerciseLibrary } from '../data/exercises.ts';
-import { addTo, additions, describeAdditions, readLogs } from './import.ts';
+import { addTo, additions, describeAdditions, readLogs, missingComments } from './import.ts';
+import type { Db } from './types.ts';
 import { emptyLog } from './workspace.ts';
 
 const workspace = createSampleWorkspace('2026-12-26');
@@ -34,4 +35,21 @@ test('what would be added is named', () => {
 	const found = additions(source, empty(), 'athlete');
 	found.records = [];
 	assert.match(describeAdditions(found), /^\d+ workouts and \d+ meets?$/);
+});
+
+test('only your own comments on videos that come along are imported', () => {
+	const comment = (id: string, author: string, videoId: string) => ({ id, author, videoId });
+	const source = {
+		comments: [
+			comment('1', 'athlete', 'v'),
+			comment('2', 'coach', 'v'),
+			comment('3', 'athlete', 'lost')
+		]
+	} as unknown as Db;
+	const target = { comments: [], sessions: [], records: [], exercises: [] } as unknown as Db;
+	const found = missingComments(source, target, 'athlete', ['v']);
+	assert.deepEqual(
+		found.map((c) => c.id),
+		['1']
+	);
 });

@@ -1,5 +1,5 @@
 import svg from '@poppanator/sveltekit-svg';
-import adapter from '@sveltejs/adapter-auto';
+import adapter from '@sveltejs/adapter-vercel';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
@@ -15,7 +15,8 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter(),
+			// Pinned, so that the build does not depend on the Node version of the machine making it.
+			adapter: adapter({ runtime: 'nodejs22.x' }),
 			// One cached page serves every address offline, so its links cannot be relative.
 			paths: { relative: false }
 		}),

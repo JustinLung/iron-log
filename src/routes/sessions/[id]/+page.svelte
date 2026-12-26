@@ -31,7 +31,6 @@
 	import { SET_TYPE_LABEL, type LoggedExercise, type LoggedSet } from '$lib/domain/types';
 	import { sessionVideoIds } from '$lib/domain/video';
 	import { store, uid } from '$lib/store/db.svelte';
-	import { deleteVideos } from '$lib/store/videos';
 
 	const session = $derived(store.db.sessions.find((s) => s.id === page.params.id));
 	const sets = $derived(session?.exercises.flatMap((e) => e.sets) ?? []);
@@ -131,7 +130,7 @@
 		// A file that cannot be removed now is only left over; the workout is gone either way.
 		store.forgetComments(videos);
 		await store.uploads.discardWhere((t) => t.kind === 'set' && t.sessionId === id);
-		await deleteVideos(store.workspace.activeId, videos).catch(() => {});
+		await store.removeVideos(store.workspace.activeId, videos);
 	}
 
 	const gap = (set: LoggedSet) =>

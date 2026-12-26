@@ -1,0 +1,127 @@
+/** Just enough of Supabase's HTTP API for the app, answered inside the browser test. */
+import type { BrowserContext, Route } from '@playwright/test';
+
+type Row = Record<string, unknown>;
+
+export const USER = { id: '11111111-1111-1111-1111-111111111111', email: 'anna@example.com' };
+export const ATHLETE = '22222222-2222-2222-2222-222222222222';
+
+export function fakeSupabase() {
+	let revision = 0;
+	const tables: Record<string, Row[]> = {
+		profiles: [{ id: USER.id, display_name: 'Anna', is_coach: false }],
+		athletes: [
+			{
+				id: ATHLETE,
+				profile_id: USER.id,
+				profile: { name: 'Anna', sex: 'female', weightClass: '63', bodyweight: 62 },
+				settings: { roundTo: 2.5, unit: 'kg', restTimerSound: true },
+				training_max: { squat: 100, bench: 60, deadlift: 120 },
+				velocity_tracking: false,
+				revision: ++revision
+			}
+		]
+	};
+	const fake = {
+		tables,
+		files: new Set<string>(),
+		/** True while uploads cannot get through. */
+		uploadsFail: false,
+		rows: (table: string) => (tables[table] ??= []),
+		add(table: string, data: Row) {
+			fake.rows(table).push({ athlete_id: ATHLETE, id: data.id, data, revision: ++revision });
+		},
+		attach: (context: BrowserContext) => context.route('http://supabase.test/**', answer)
+	};
+
+	const cors = {
+		'access-control-allow-origin': '*',
+		'access-control-allow-headers': '*',
+		'access-control-allow-methods': '*',
+		'access-control-expose-headers': 'location, upload-offset, upload-length, tus-resumable'
+	};
+	const json = (route: Route, body: unknown, status = 200) =>
+		route.fulfill({ status, headers: cors, contentType: 'application/json', json: body });
+
+	/** The filters the app uses: eq and in. */
+	function matching(table: string, params: URLSearchParams) {
+		return fake.rows(table).filter((row) =>
+			[...params].every(([column, filter]) => {
+				const [op, ...rest] = filter.split('.');
+				const value = rest.join('.');
+				if (op === 'eq') return String(row[column]) === value;
+				if (op !== 'in') return true;
+				return value.slice(1, -1).replaceAll('"', '').split(',').includes(String(row[column]));
+			})
+		);
+	}
+
+	async function answer(route: Route) {
+		const request = route.request();
+		const url = new URL(request.url());
+		const method = request.method();
+		if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+
+		if (url.pathname === '/auth/v1/token') {
+			const exp = Math.floor(Date.now() / 1000) + 3600;
+			const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+			return json(route, {
+				access_token: `${part({ alg: 'HS256' })}.${part({ sub: USER.id, exp })}.sig`,
+				token_type: 'bearer',
+				expires_in: 3600,
+				expires_at: exp,
+				refresh_token: 'refresh',
+				user: { ...USER, aud: 'authenticated', user_metadata: {}, app_metadata: {} }
+			});
+		}
+
+		if (url.pathname.startsWith('/storage/v1/upload/resumable')) {
+			if (fake.uploadsFail) return route.abort('internetdisconnected');
+			const name = /objectName ([^,]+)/.exec(request.headers()['upload-metadata'] ?? '')?.[1];
+			if (name) fake.files.add(Buffer.from(name, 'base64').toString());
+			return route.fulfill({
+				status: 201,
+				headers: {
+					...cors,
+					location: `${url.origin}/storage/v1/upload/resumable/one`,
+					'upload-offset': request.headers()['upload-length'] ?? '0',
+					'tus-resumable': '1.0.0'
+				}
+			});
+		}
+
+		const table = /^\/rest\/v1\/([a-z_]+)$/.exec(url.pathname)?.[1];
+		if (!table) return json(route, []);
+		const params = new URLSearchParams(url.search);
+		for (const key of ['select', 'order', 'offset', 'limit', 'on_conflict', 'columns']) {
+			params.delete(key);
+		}
+		const single = request.headers()['accept']?.includes('vnd.pgrst.object');
+		if (method === 'GET') {
+			const found = matching(table, params);
+			return json(route, single ? (found[0] ?? null) : found);
+		}
+		if (method === 'POST') {
+			const body = request.postDataJSON();
+			for (const row of [body].flat() as Row[]) {
+				const rows = fake.rows(table);
+				const at = rows.findIndex((r) => r.athlete_id === row.athlete_id && r.id === row.id);
+				const next = { ...row, revision: ++revision };
+				if (at < 0 || table === 'seen') rows.push(next);
+				else rows[at] = next;
+			}
+			return json(route, [], 201);
+		}
+		const found = matching(table, params);
+		if (method === 'PATCH') {
+			for (const row of found) Object.assign(row, request.postDataJSON(), { revision: ++revision });
+		}
+		if (method === 'DELETE') tables[table] = fake.rows(table).filter((r) => !found.includes(r));
+		return json(
+			route,
+			found.map((r) => ({ id: r.id }))
+		);
+	}
+
+	return fake;
+}

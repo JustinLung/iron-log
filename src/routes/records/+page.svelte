@@ -8,7 +8,6 @@
 	import Modal from '$lib/components/Modal.svelte';
 	import Segmented from '$lib/components/Segmented.svelte';
 	import VideoButton from '$lib/components/VideoButton.svelte';
-	import { deleteVideos } from '$lib/store/videos';
 	import {
 		e1rm,
 		e1rmSets,
@@ -266,7 +265,7 @@
 	onconfirm={() => {
 		const gone = new Set(removing.map((r) => r.id));
 		const videos = store.db.records.flatMap((r) => (gone.has(r.id) && r.video ? [r.video.id] : []));
-		void deleteVideos(store.workspace.activeId, videos).catch(() => {});
+		void store.removeVideos(store.workspace.activeId, videos);
 		void store.uploads.discardWhere((t) => t.kind === 'record' && gone.has(t.recordId));
 		store.db.records = store.db.records.filter((r) => !gone.has(r.id));
 	}}

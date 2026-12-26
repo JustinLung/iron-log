@@ -6,7 +6,6 @@
 	import Modal from '$lib/components/Modal.svelte';
 	import Segmented from '$lib/components/Segmented.svelte';
 	import VideoButton from '$lib/components/VideoButton.svelte';
-	import { deleteVideos } from '$lib/store/videos';
 	import { searchExercises } from '$lib/domain/search';
 	import { exerciseDefSchema, type ExerciseDef } from '$lib/domain/types';
 	import { linkErrors, parseForm } from '$lib/forms';
@@ -180,7 +179,7 @@
 	onconfirm={() => {
 		const id = removing?.id;
 		const video = removing?.video;
-		if (video) void deleteVideos(store.workspace.activeId, [video.id]).catch(() => {});
+		if (video) void store.removeVideos(store.workspace.activeId, [video.id]);
 		void store.uploads.discardWhere((t) => t.kind === 'exercise' && t.exerciseId === id);
 		store.db.exercises = store.db.exercises.filter((e) => e.id !== id);
 	}}

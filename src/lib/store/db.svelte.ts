@@ -1,4 +1,5 @@
-import { clearVideos, saveVideo } from './videos';
+import { clearVideos, deleteVideos, saveVideo } from './videos';
+import { removeFiles, retryRemovals } from './removals';
 import { Uploads } from './uploads.svelte';
 import {
 	createOwnAthlete,
@@ -307,7 +308,14 @@ class Store {
 		}
 	}
 
+	/** Deletes video files. With an account, one that cannot go now is tried again later. */
+	async removeVideos(athleteId: string, ids: string[]) {
+		if (this.remote && this.account) return removeFiles(this.account.id, athleteId, ids);
+		await deleteVideos(athleteId, ids).catch(() => {});
+	}
+
 	private async sendVideos() {
+		if (this.account) await retryRemovals(this.account.id);
 		await this.uploads.load();
 		await this.uploads.run();
 	}
@@ -320,10 +328,16 @@ class Store {
 		athleteId: string,
 		target: Target,
 		file: Blob & { name?: string },
-		{ name = file.name ?? 'video', onprogress = (() => {}) as (fraction: number) => void } = {}
+		{
+			name = file.name ?? 'video',
+			onprogress = (() => {}) as (fraction: number) => void,
+			/** An imported video keeps its id, so that its comments still belong to it. */
+			id = uid() as string
+		} = {}
 	) {
+		const prefix = videoPrefix(target);
 		const video = {
-			id: videoPrefix(target) + uid(),
+			id: id.startsWith(prefix) ? id : prefix + id,
 			name,
 			size: file.size,
 			addedAt: Date.now()

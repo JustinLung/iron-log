@@ -1,6 +1,7 @@
 /** Adding a log kept in a browser, or exported from one, to an account. Nothing is replaced. */
 import { parseWorkspace, type Role } from './workspace.ts';
 import { dbSchema, type Db } from './types.ts';
+import { logVideoIds } from './video.ts';
 
 /** The logs in an exported file or in browser storage. Throws when it is neither. */
 export function readLogs(raw: string): Db[] {
@@ -69,4 +70,15 @@ export function addTo(target: Db, found: Additions) {
 	target.records.push(...found.records);
 	target.competitions.push(...found.competitions);
 	target.exercises.push(...found.exercises);
+}
+
+/**
+ * This side's comments on videos the account has or is about to get. The database takes them only
+ * under the writer's own name, so the other side's stay behind.
+ */
+export function missingComments(source: Db, target: Db, role: Role, incoming: string[]) {
+	const videos = new Set([...logVideoIds(target), ...incoming]);
+	return missing(source.comments, target.comments).filter(
+		(c) => c.author === role && videos.has(c.videoId)
+	);
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dbSchema, recordSchema } from './types.ts';
+import { dbSchema, recordSchema, loggedSetSchema } from './types.ts';
 import { createSeed } from '../data/seed.ts';
 
 const record = (videoUrl: string) => ({
@@ -24,4 +24,10 @@ test('a bad link in saved data is dropped without losing the log', () => {
 	const db = createSeed('2026-01-01');
 	db.records.push({ ...record('javascript:alert(1)'), kind: 'gym' });
 	assert.equal(dbSchema.parse(db).records.at(-1)!.videoUrl, '');
+});
+
+test('fields from a newer version survive being read', () => {
+	const set = { id: 's', type: 'working', targetReps: 5, targetWeight: null, targetRpe: null };
+	const logged = { ...set, weight: null, reps: null, rpe: null, status: 'pending', added: 1 };
+	assert.equal((loggedSetSchema.parse(logged) as { added?: number }).added, 1);
 });

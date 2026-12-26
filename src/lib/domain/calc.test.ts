@@ -14,7 +14,9 @@ import {
 	e1rmSeries,
 	blockStatus,
 	moveProgram,
-	suggestLoad
+	suggestLoad,
+	estimate1rm,
+	loggedRecords
 } from './calc.ts';
 import type { Session } from './types.ts';
 import { createSeed } from '../data/seed.ts';
@@ -159,4 +161,67 @@ test('an RPE set gets a load from recent sets of the same exercise', () => {
 	assert.equal(suggestLoad(sessions, 'comp-bench', target, at), null);
 	assert.equal(suggestLoad(sessions, 'comp-squat', { ...target, type: 'warmup' }, at), null);
 	assert.equal(suggestLoad(sessions, 'comp-squat', { ...target, targetWeight: 100 }, at), null);
+});
+
+test('the calendar keeps the misses of an archived program', async () => {
+	const { calendarEntries } = await import('./calendar.ts');
+	const db = createSeed('2026-12-25');
+	db.sessions = [];
+	db.programs = db.programs.filter((p) => !p.archived);
+	const missed = () =>
+		[...calendarEntries(db, '2026-12-25').values()].flat().filter((e) => e.status === 'missed');
+	const before = missed().length;
+	assert.ok(before > 0);
+	for (const program of db.programs) setArchived(program, true, '2026-12-25');
+	assert.equal(missed().length, before);
+	assert.ok([...calendarEntries(db, '2026-12-25').keys()].every((date) => date < '2026-12-25'));
+});
+
+test('an estimate counts reps in reserve and ignores long sets', () => {
+	const set = (reps: number, rpe: number | null) =>
+		({ status: 'done', weight: 150, reps, rpe }) as Parameters<typeof estimate1rm>[0];
+	assert.equal(estimate1rm(set(5, null)), 175);
+	assert.equal(estimate1rm(set(5, 8)), 185);
+	assert.equal(estimate1rm(set(1, 10)), 150);
+	assert.equal(estimate1rm(set(15, null)), 0);
+	assert.equal(estimate1rm(set(8, 5)), 0);
+});
+
+test('records are picked out of the logged sets on the day they are beaten', () => {
+	const session = (date: string, ...sets: [number, number, string?][]) =>
+		({
+			date,
+			status: 'completed',
+			exercises: [
+				{
+					exerciseId: 'comp-squat',
+					sets: sets.map(([weight, reps, type = 'working']) => ({
+						status: 'done',
+						type,
+						weight,
+						reps
+					}))
+				}
+			]
+		}) as unknown as Session;
+	const found = loggedRecords(
+		[
+			session('2026-01-01', [100, 5]),
+			session('2026-01-08', [100, 5], [140, 1, 'warmup']),
+			session('2026-01-15', [110, 3]),
+			session('2026-01-15', [120, 1])
+		],
+		'squat'
+	);
+	assert.deepEqual(
+		found.map((r) => [r.date, r.kind, r.weight, r.reps]),
+		[
+			['2026-01-01', 'gym', 100, 5],
+			['2026-01-01', 'rep', 100, 5],
+			['2026-01-01', 'volume', 100, 5],
+			['2026-01-15', 'gym', 120, 1],
+			['2026-01-15', 'rep', 110, 3]
+		]
+	);
+	assert.equal(new Set(found.map((r) => r.id)).size, found.length);
 });

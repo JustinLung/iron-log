@@ -24,6 +24,16 @@ export function e1rm(weight: number, reps: number): number {
 	return reps === 1 ? weight : weight * (1 + reps / 30);
 }
 
+/** Estimates from longer sets than this, reps left in reserve included, are too loose to use. */
+const MAX_REPS_TO_FAILURE = 12;
+
+/** The 1RM a logged set points to, with RPE read as reps left in reserve. 0 when it says nothing. */
+export function estimate1rm({ status, weight, reps, rpe }: LoggedSet) {
+	if (status !== 'done' || !weight || !reps) return 0;
+	const toFailure = reps + (rpe == null ? 0 : 10 - rpe);
+	return toFailure <= MAX_REPS_TO_FAILURE ? e1rm(weight, toFailure) : 0;
+}
+
 /** A percentage is of the training max for the exercise's category, so variations use it too. */
 export function resolveWeight(
 	set: PrescribedSet,
@@ -62,7 +72,7 @@ export function e1rmSeries(sessions: Session[], lift: Lift): Point[] {
 		for (const exercise of session.exercises) {
 			if (exercise.exerciseId !== COMPETITION_ID[lift]) continue;
 			for (const set of exercise.sets) {
-				if (set.status === 'done') best = Math.max(best, e1rm(set.weight ?? 0, set.reps ?? 0));
+				best = Math.max(best, estimate1rm(set));
 			}
 		}
 		if (best <= 0) continue;
@@ -378,9 +388,6 @@ export function moveProgram(program: Program, startDate: string) {
 
 /** How far back a set still says something about current strength. */
 const RECENT_DAYS = 42;
-/** Estimates from longer sets than this, reps left in reserve included, are too loose to use. */
-const MAX_REPS_TO_FAILURE = 12;
-
 /**
  * A load for a set prescribed by RPE alone, from the best recent set of the same exercise. RPE is
  * read as reps left in reserve, and Epley turns reps to failure into a share of the 1RM.
@@ -398,13 +405,48 @@ export function suggestLoad(
 		if (session.id === skip || session.date < from || session.date > date) continue;
 		for (const exercise of session.exercises) {
 			if (exercise.exerciseId !== exerciseId) continue;
-			for (const done of exercise.sets) {
-				if (done.status !== 'done' || !done.weight || !done.reps) continue;
-				const toFailure = done.reps + (done.rpe === null ? 0 : 10 - done.rpe);
-				if (toFailure <= MAX_REPS_TO_FAILURE) best = Math.max(best, e1rm(done.weight, toFailure));
-			}
+			for (const done of exercise.sets) best = Math.max(best, estimate1rm(done));
 		}
 	}
 	if (!best) return null;
 	return roundTo(best / e1rm(1, set.targetReps + 10 - set.targetRpe), step) || null;
+}
+
+export type LoggedRecord = {
+	id: string;
+	kind: 'gym' | 'rep' | 'volume';
+	weight: number;
+	reps: number;
+	date: string;
+};
+
+/**
+ * Personal records found in the logged sets of a competition lift, warm-ups aside: the heaviest
+ * weight, the heaviest for each number of reps from 2 to 10, and the most weight times reps in one
+ * set. Each is listed on the day it was first beaten.
+ */
+export function loggedRecords(sessions: Session[], lift: Lift): LoggedRecord[] {
+	const best = new Map<string, number>();
+	// Keyed by id, so that a better set later the same day replaces the earlier one.
+	const records = new Map<string, LoggedRecord>();
+	for (const { date, exercises } of completedSessions(sessions)) {
+		for (const exercise of exercises) {
+			if (exercise.exerciseId !== COMPETITION_ID[lift]) continue;
+			for (const set of exercise.sets) {
+				const { status, type, weight, reps } = set;
+				if (status !== 'done' || type === 'warmup' || !weight || !reps) continue;
+				const offer = (series: string, kind: LoggedRecord['kind'], score: number) => {
+					if (score <= (best.get(series) ?? 0)) return;
+					best.set(series, score);
+					const id = `${series}-${date}`;
+					records.set(id, { id, kind, weight, reps, date });
+				};
+				// More reps breaks a tie between equal weights, without counting as a new record.
+				offer('gym', 'gym', weight);
+				if (reps >= 2 && reps <= 10) offer(`rep${reps}`, 'rep', weight);
+				offer('volume', 'volume', setVolume(set));
+			}
+		}
+	}
+	return [...records.values()];
 }

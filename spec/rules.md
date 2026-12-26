@@ -49,7 +49,8 @@
 - Dates are local calendar days (`YYYY-MM-DD`, through `domain/date`). Weeks start on Monday.
 - A percentage prescription is of the training max for the exercise's category, so variations use
   it too (`resolveWeight`).
-- Estimated 1RM uses Epley and counts only the competition variation of each lift.
+- Estimated 1RM uses Epley and counts only the competition variation of each lift. A logged RPE counts
+  as reps in reserve, and sets over 12 reps to failure are left out (`estimate1rm`).
 
 ## Code
 

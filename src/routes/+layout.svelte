@@ -19,6 +19,8 @@
 	import { consistency } from '$lib/domain/calc';
 	import { addDays, formatDate, today } from '$lib/domain/date';
 	import { coachNews } from '$lib/domain/news';
+	import type { Conflict } from '$lib/domain/send';
+	import { changeKey } from '$lib/domain/sync';
 	import { seenSessions } from '$lib/seen.svelte';
 	import { pageItems, staggerIn } from '$lib/motion';
 	import { NAV, initials, isActive } from '$lib/nav';
@@ -117,6 +119,29 @@
 		}
 		return list;
 	});
+
+	const WHAT = {
+		programs: 'Program',
+		sessions: 'Workout',
+		records: 'Record',
+		competitions: 'Meet',
+		custom_exercises: 'Exercise',
+		profile: 'Profile',
+		settings: 'Settings',
+		training_max: 'Training maxes',
+		velocity_tracking: 'Velocity tracking'
+	};
+
+	/** Such as "Workout Primary squat of 26 Dec (Sam)". */
+	function describe({ change }: Conflict) {
+		const { athleteId, table, id, value } = change;
+		const item = JSON.parse(value) as { name?: string; date?: string };
+		const what = WHAT[table === 'athletes' ? id : table];
+		const name = table !== 'athletes' && item.name ? ` ${item.name}` : '';
+		const date = item.date ? ` of ${formatDate(item.date)}` : '';
+		const who = store.workspace.athletes.find((a) => a.id === athleteId)?.log.athlete.name;
+		return `${what}${name}${date}${store.isCoach && who ? ` (${who})` : ''}`;
+	}
 
 	function quickStart() {
 		if (openSession) goto(`/sessions/${openSession.id}`);
@@ -290,8 +315,26 @@
 
 			{#if store.offline}
 				<p role="status" class="bg-raised px-6 py-2 text-sm text-warning">
-					Offline. This is what this device last loaded. Changes are sent once you reconnect.
+					Not connected. This is what this device last loaded. Changes are sent once it connects.
 				</p>
+			{/if}
+
+			{#if store.conflicts.length}
+				<ul class="grid gap-2 bg-raised px-6 py-2 text-sm" aria-label="Edited elsewhere">
+					{#each store.conflicts as conflict (changeKey(conflict.change))}
+						<li class="flex flex-wrap items-center gap-2">
+							<p role="alert" class="text-warning">
+								{describe(conflict)} was also changed elsewhere.
+							</p>
+							<button type="button" class="btn" onclick={() => store.keepMine(conflict)}>
+								Keep mine
+							</button>
+							<button type="button" class="btn" onclick={() => store.useTheirs(conflict)}>
+								Use theirs
+							</button>
+						</li>
+					{/each}
+				</ul>
 			{/if}
 
 			{#if store.error}

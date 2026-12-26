@@ -17,21 +17,23 @@ const columnSchema = z.object({
 	table: z.literal('athletes'),
 	id: z.enum(COLUMNS),
 	value: z.string(),
-	removed: z.boolean()
+	removed: z.boolean(),
+	base: z.string().nullable().optional()
 });
 const itemSchema = z.object({
 	athleteId: z.string(),
 	table: z.enum(TABLES),
 	id: z.string(),
 	value: z.string(),
-	removed: z.boolean()
+	removed: z.boolean(),
+	base: z.string().nullable().optional()
 });
 const changeSchema = z.union([columnSchema, itemSchema]);
 
 export type Outbox = Map<string, Change>;
 
 export const sameChange = (a: Change | undefined, b: Change | undefined) =>
-	a?.value === b?.value && a?.removed === b?.removed;
+	a?.value === b?.value && a?.removed === b?.removed && a?.base === b?.base;
 
 /** Anything unreadable is left out rather than losing the rest. */
 export function parseOutbox(raw: string | null): Outbox {
@@ -71,21 +73,27 @@ export function updateOutbox(stored: Outbox, mine: Outbox, pending: Change[]): O
 	return next;
 }
 
-const schemas = {
+/** What each table, and each column of `athletes`, holds. */
+export const schemas = {
 	programs: programSchema,
 	sessions: sessionSchema,
 	records: recordSchema,
 	competitions: competitionSchema,
-	custom_exercises: exerciseDefSchema
+	custom_exercises: exerciseDefSchema,
+	profile: athleteSchema.omit({ trainingMax: true }),
+	settings: settingsSchema,
+	training_max: athleteSchema.shape.trainingMax,
+	velocity_tracking: z.boolean()
 };
 
 function applyOne(log: Db, change: Change) {
 	const data: unknown = JSON.parse(change.value);
 	if (change.table === 'athletes') {
-		if (change.id === 'settings') log.settings = settingsSchema.parse(data);
+		if (change.id === 'settings') log.settings = schemas.settings.parse(data);
 		else if (change.id === 'training_max')
-			log.athlete.trainingMax = athleteSchema.shape.trainingMax.parse(data);
-		else if (change.id === 'velocity_tracking') log.velocityTracking = z.boolean().parse(data);
+			log.athlete.trainingMax = schemas.training_max.parse(data);
+		else if (change.id === 'velocity_tracking')
+			log.velocityTracking = schemas.velocity_tracking.parse(data);
 		else {
 			const { trainingMax } = log.athlete;
 			log.athlete = athleteSchema.parse({ ...(data as object), trainingMax });

@@ -29,6 +29,8 @@
   `supabase/migrations`. The UI checks only shape the screen; the policies enforce.
 - Exception while data is local: in Settings a coach can import a log over the selected athlete's,
   or restore the sample data. The database policies would refuse the first.
+- The exercise library page is for the coach only. That is narrower than the policies, which still
+  let an athlete write custom exercises.
 
 ## Data
 

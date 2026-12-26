@@ -39,6 +39,9 @@ class Store {
 	private saved: Snapshot = new Map();
 	private sending: Promise<void> | undefined;
 	private retry: ReturnType<typeof setTimeout> | undefined;
+	/** Counts changes sent, so a read that overlapped a write can be thrown away. */
+	private sent = 0;
+	private refreshing = false;
 
 	get ready() {
 		return this.gate === 'open';
@@ -91,12 +94,51 @@ class Store {
 				return;
 			}
 			const chosen = this.workspace?.activeId ?? localStorage.getItem(ACTIVE);
-			const activeId = athletes.some((a) => a.id === chosen) ? chosen! : athletes[0].id;
-			this.workspace = { version: 2, role: account.role, activeId, athletes };
-			this.saved = snapshot(athletes);
+			this.adopt(account.role, chosen, athletes);
 			this.gate = 'open';
 		} catch {
 			this.error = 'Your training log could not be loaded. Check your connection.';
+		}
+	}
+
+	/** Takes over a read, staying on the chosen athlete while they are still in it. */
+	private adopt(
+		role: Workspace['role'],
+		chosen: string | null,
+		athletes: Workspace['athletes'],
+		saved = snapshot(athletes)
+	) {
+		const activeId = athletes.some((a) => a.id === chosen) ? chosen! : athletes[0].id;
+		this.workspace = { version: 2, role, activeId, athletes };
+		this.saved = saved;
+	}
+
+	/**
+	 * Picks up what the other side has logged or written since the last read. It gives way to
+	 * anything being edited here, and the next call tries again.
+	 */
+	async refresh() {
+		if (!this.remote || !this.ready || !this.account || this.refreshing) return;
+		// A form or dialog holds on to the objects a new read would replace.
+		// The DOM check comes first, as `unsaved` serialises the whole log.
+		const busy = () =>
+			!!document.querySelector('dialog[open], input:focus, textarea:focus') || this.unsaved;
+		if (busy()) return;
+		this.refreshing = true;
+		try {
+			const sent = this.sent;
+			const athletes = await readAthletes(this.account);
+			if (sent !== this.sent || busy()) return;
+			// Losing the last athlete changes which screen is shown.
+			if (!athletes.length) return void (await this.loadRemote());
+			const fresh = snapshot(athletes);
+			this.error = '';
+			if (!changes(this.saved, fresh).length) return;
+			this.adopt(this.workspace.role, this.workspace.activeId, athletes, fresh);
+		} catch {
+			// What is on screen stays usable; the next call tries again.
+		} finally {
+			this.refreshing = false;
 		}
 	}
 
@@ -130,6 +172,7 @@ class Store {
 			try {
 				for (const change of this.pending()) {
 					await send(change);
+					this.sent++;
 					const key = `${change.athleteId}/${change.table}/${change.id}`;
 					if (change.removed) this.saved.delete(key);
 					else this.saved.set(key, change);
@@ -173,6 +216,7 @@ class Store {
 	select(athleteId: string) {
 		this.workspace.activeId = athleteId;
 		localStorage.setItem(ACTIVE, athleteId);
+		void this.refresh();
 	}
 
 	addAthlete(athlete: Athlete) {

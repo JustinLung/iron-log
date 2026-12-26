@@ -3,6 +3,7 @@
 	import ExerciseRow from './ExerciseRow.svelte';
 	import LastTime from './LastTime.svelte';
 	import LogSheet from './LogSheet.svelte';
+	import SetVideoButton from './SetVideoButton.svelte';
 	import { prescribe } from '$lib/domain/log';
 	import type { Day, Week } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
@@ -44,6 +45,17 @@
 				result={result(exercise.id)}
 				onclick={() => (openId = exercise.id)}
 			/>
+			{const filmed = $derived(
+				(logged(exercise.id)?.sets ?? []).map((set, n) => ({ set, n })).filter((f) => f.set.video)
+			)}
+			{#if store.isCoach && filmed.length}
+				{const name = $derived(store.exercise(exercise.exerciseId)?.name ?? 'Unknown exercise')}
+				<div class="flex flex-wrap gap-2 pb-3">
+					{#each filmed as { set, n } (set.id)}
+						<SetVideoButton {set} label="set {n + 1} of {name}" text="Video, set {n + 1}" />
+					{/each}
+				</div>
+			{/if}
 			{#if store.isCoach}
 				<ExerciseEditor
 					{exercise}

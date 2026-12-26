@@ -10,11 +10,15 @@ import Trophy from '@lucide/svelte/icons/trophy';
 import User from '@lucide/svelte/icons/user';
 import Users from '@lucide/svelte/icons/users';
 
-export const NAV = [
+type Group = {
+	title: string;
+	items: { href: string; label: string; icon: typeof Users; coachOnly?: boolean }[];
+};
+
+export const NAV: Group[] = [
 	{
 		title: 'Coaching',
-		coachOnly: true,
-		items: [{ href: '/athletes', label: 'Athletes', icon: Users }]
+		items: [{ href: '/athletes', label: 'Athletes', icon: Users, coachOnly: true }]
 	},
 	{
 		title: 'Overview',
@@ -26,7 +30,7 @@ export const NAV = [
 			{ href: '/calendar', label: 'Training calendar', icon: CalendarDays },
 			{ href: '/programs', label: 'Training programs', icon: ListTree },
 			{ href: '/sessions', label: 'Workout sessions', icon: Dumbbell },
-			{ href: '/exercises', label: 'Exercise library', icon: Library }
+			{ href: '/exercises', label: 'Exercise library', icon: Library, coachOnly: true }
 		]
 	},
 	{

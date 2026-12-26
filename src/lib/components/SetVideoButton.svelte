@@ -9,8 +9,11 @@
 	import { store, uid } from '$lib/store/db.svelte';
 	import { deleteVideos, saveVideo, videoUrl } from '$lib/store/videos';
 
-	/** Upload for the athlete, playback for both. `label` names the set. */
-	let { set, label }: { set: LoggedSet; label: string } = $props();
+	/**
+	 * Upload for the athlete, playback for both. `label` names the set; with `text`, the watch
+	 * button shows it instead of being an icon alone.
+	 */
+	let { set, label, text }: { set: LoggedSet; label: string; text?: string } = $props();
 
 	let busy = $state(false);
 	let progress = $state(0);
@@ -90,8 +93,13 @@
 </script>
 
 {#if set.video}
-	<button type="button" class="btn btn-icon" onclick={() => (watching = true)}>
-		<Play size={15} class="text-accent" /><span class="sr-only">Watch video, {label}</span>
+	<button
+		type="button"
+		class={['btn', { 'btn-icon': !text }]}
+		aria-label="Watch video, {label}"
+		onclick={() => (watching = true)}
+	>
+		<Play size={15} class="text-accent" />{text}
 	</button>
 {:else if !store.isCoach}
 	<label

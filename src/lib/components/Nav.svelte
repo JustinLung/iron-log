@@ -6,10 +6,16 @@
 
 	let { collapsed = false, onnavigate }: { collapsed?: boolean; onnavigate?: () => void } =
 		$props();
+
+	const groups = $derived(
+		NAV.map((g) => ({ ...g, items: g.items.filter((i) => store.isCoach || !i.coachOnly) })).filter(
+			(g) => g.items.length
+		)
+	);
 </script>
 
 <nav aria-label="Main" class="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto">
-	{#each NAV.filter((g) => store.isCoach || !g.coachOnly) as group (group.title)}
+	{#each groups as group (group.title)}
 		<div class="grid gap-0.5">
 			<p
 				class={[

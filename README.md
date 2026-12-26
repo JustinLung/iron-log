@@ -33,7 +33,7 @@ Without a Supabase project the app starts in the coach view with three generated
 - **Videos:** the athlete adds a video to any set (MP4, MOV or WebM, up to 200 MB); the coach
   watches it in the session.
 - **Records and meets:** personal records, attempts, totals, DOTS and Wilks (original formula).
-- **Exercise library:** search, plus your own exercises.
+- **Exercise library:** for the coach: search, plus custom exercises.
 
 ## Coach and athlete
 
@@ -47,7 +47,7 @@ row level security in `supabase/migrations` does. Full table in
 
 Signed in, the log is saved to Supabase as you go and videos go to a private bucket. There is no
 offline mode: keep the page open until a "not saved yet" warning clears. Another person's changes
-show after a reload.
+show when you return to the tab, change page or switch athlete.
 
 Without a project, everything is in this browser: the log in `localStorage`, videos in IndexedDB.
 **Settings** exports the selected athlete's log as JSON, without videos.

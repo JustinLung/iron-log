@@ -41,21 +41,15 @@
 	let confirming = $state(false);
 	let errors = $state<Record<string, string>>({});
 
-	// An athlete may not change an exercise once it is part of their program.
-	const programIds = $derived(
-		new Set(
-			store.db.programs
-				.flatMap((p) =>
-					p.blocks.flatMap((b) => b.weeks.flatMap((w) => w.days.flatMap((d) => d.exercises)))
-				)
-				.map((e) => e.exerciseId)
-		)
-	);
 	const usedIds = $derived(
 		new Set(
-			[...store.db.records, ...store.db.sessions.flatMap((s) => s.exercises)]
-				.map((e) => e.exerciseId)
-				.concat(...programIds)
+			[
+				...store.db.programs.flatMap((p) =>
+					p.blocks.flatMap((b) => b.weeks.flatMap((w) => w.days.flatMap((d) => d.exercises)))
+				),
+				...store.db.sessions.flatMap((s) => s.exercises),
+				...store.db.records
+			].map((e) => e.exerciseId)
 		)
 	);
 
@@ -141,17 +135,7 @@
 							Reference video
 						</a>{/if}
 					{#if exercise.custom}
-						<button
-							type="button"
-							class="btn"
-							disabled={!store.isCoach && programIds.has(exercise.id)}
-							title={!store.isCoach && programIds.has(exercise.id)
-								? 'Part of your program, so your coach edits it'
-								: undefined}
-							onclick={() => edit(exercise)}
-						>
-							Edit
-						</button>
+						<button type="button" class="btn" onclick={() => edit(exercise)}> Edit </button>
 						<button
 							type="button"
 							class="btn btn-ghost btn-danger"
@@ -203,7 +187,9 @@
 		<label class="field">
 			Category
 			<select class="input" name="category" value={editing?.category ?? 'accessory'}>
-				{#each CATEGORIES.slice(1) as [value, label] (value)}<option {value}>{label}</option>{/each}
+				{#each CATEGORIES.slice(1) as [value, label] (value)}<option {value}>
+						{label}
+					</option>{/each}
 			</select>
 		</label>
 		<label class="field">

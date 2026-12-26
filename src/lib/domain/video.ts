@@ -16,3 +16,9 @@ export const sessionVideoIds = (session: Session): string[] =>
 	session.exercises.flatMap((e) => e.sets.flatMap((s) => (s.video ? [s.video.id] : [])));
 
 export const logVideoIds = (log: Db): string[] => log.sessions.flatMap(sessionVideoIds);
+
+/** ", 2 videos" to follow a session's other details, or nothing without videos. */
+export function videoSuffix(session: Session | undefined): string {
+	const count = session ? sessionVideoIds(session).length : 0;
+	return count ? `, ${count} ${count === 1 ? 'video' : 'videos'}` : '';
+}

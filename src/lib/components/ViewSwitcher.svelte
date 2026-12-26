@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import Segmented from './Segmented.svelte';
 	import type { Role } from '$lib/domain/workspace';
+	import { NAV, isActive } from '$lib/nav';
 	import { store } from '$lib/store/db.svelte';
 
 	const ROLES = [
@@ -10,10 +11,13 @@
 		['athlete', 'Athlete']
 	] as const;
 
-	/** A detail page belongs to one athlete, and the athlete list to the coach. */
+	/** A detail page belongs to one athlete, and some pages only to the coach. */
 	async function leave(role: Role) {
 		const path = page.url.pathname;
-		if (role === 'athlete' && path === '/athletes') await goto('/');
+		const coachOnly = NAV.flatMap((g) => g.items).some(
+			(i) => i.coachOnly && isActive(i.href, path)
+		);
+		if (role === 'athlete' && coachOnly) await goto('/');
 		else if (page.params.id) await goto(`/${path.split('/')[1]}`);
 	}
 

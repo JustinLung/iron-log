@@ -6,6 +6,7 @@
 	import DaySheet from './DaySheet.svelte';
 	import ExerciseList from './ExerciseList.svelte';
 	import { dayDone } from '$lib/domain/log';
+	import { videoSuffix } from '$lib/domain/video';
 	import { WEEKDAYS, type Day, type Week } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 	import { setParam } from '$lib/url';
@@ -51,7 +52,7 @@
 			<span class="min-w-0 flex-1">
 				{day.name}
 				<span class="block text-[0.8125rem] font-normal tracking-normal text-soft">
-					{WEEKDAYS[day.weekday]}, {day.durationMin} min
+					{WEEKDAYS[day.weekday]}, {day.durationMin} min{videoSuffix(session)}
 				</span>
 			</span>
 			{#if completed}

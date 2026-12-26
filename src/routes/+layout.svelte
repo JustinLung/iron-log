@@ -9,6 +9,7 @@
 	import Play from '@lucide/svelte/icons/play';
 	import CoachLinks from '$lib/components/CoachLinks.svelte';
 	import Drawer from '$lib/components/Drawer.svelte';
+	import Empty from '$lib/components/Empty.svelte';
 	import ProfileSetup from '$lib/components/ProfileSetup.svelte';
 	import SignIn from '$lib/components/SignIn.svelte';
 	import Nav from '$lib/components/Nav.svelte';
@@ -37,9 +38,11 @@
 		collapsed = localStorage.getItem('ironlog:sidebar') === 'collapsed';
 		store.load();
 	});
-	afterNavigate(() => {
+	afterNavigate(({ from, to }) => {
 		drawer = false;
 		notices = false;
+		// Tabs and filters only change the query, which is no reason to read everything again.
+		if (from?.url.pathname !== to?.url.pathname) void store.refresh();
 	});
 
 	// Deep-reads the whole log, so any change anywhere is written back.
@@ -105,10 +108,16 @@
 
 <!-- A modal drawer left open past the lg breakpoint would keep the desktop page inert. -->
 <svelte:window
+	onfocus={() => store.refresh()}
+	ononline={() => store.refresh()}
 	onresize={() => matchMedia('(min-width: 64rem)').matches && (drawer = false)}
 	onbeforeunload={(event) => {
 		if (store.unsaved) event.preventDefault();
 	}}
+/>
+
+<svelte:document
+	onvisibilitychange={() => document.visibilityState === 'visible' && store.refresh()}
 />
 
 <svelte:head>
@@ -247,7 +256,13 @@
 			<main bind:this={main} id="main" class="grid w-full content-start gap-4 p-4 sm:p-6">
 				<!-- Pages start over for another athlete, so no form or dialog carries across. -->
 				{#key `${store.workspace.role}:${store.workspace.activeId}`}
-					{@render children()}
+					{#if current?.coachOnly && !store.isCoach}
+						<Empty title="Only a coach sees this page.">
+							<a href="/" class="btn">Dashboard</a>
+						</Empty>
+					{:else}
+						{@render children()}
+					{/if}
 				{/key}
 			</main>
 		</div>

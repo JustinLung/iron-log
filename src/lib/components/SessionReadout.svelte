@@ -63,7 +63,7 @@
 						<td class={set.status === 'done' ? '' : 'text-soft'}>{STATUS[set.status]}</td>
 						<td>
 							{#if set.video}
-								<SetVideoButton {set} label="set {i + 1} of {name}" />
+								<SetVideoButton {set} label="set {i + 1} of {name}" text="Watch" />
 							{:else}
 								<span class="text-soft">–</span>
 							{/if}

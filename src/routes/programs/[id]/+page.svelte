@@ -18,10 +18,10 @@
 	import { setParam, setParams } from '$lib/url';
 
 	const program = $derived(store.db.programs.find((p) => p.id === page.params.id));
+	// Without a block in the URL, the program opens on the one that starts last.
 	const block = $derived(
 		program?.blocks.find((b) => b.id === page.url.searchParams.get('block')) ??
-			program?.blocks.find((b) => b.status === 'active') ??
-			program?.blocks[0]
+			program?.blocks.toSorted((a, b) => a.startDate.localeCompare(b.startDate)).at(-1)
 	);
 	// Without a week in the URL, the active block opens on the week still being trained.
 	const weekIndex = $derived.by(() => {

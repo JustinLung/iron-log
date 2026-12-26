@@ -4,7 +4,7 @@
 	import UpcomingList from '$lib/components/UpcomingList.svelte';
 	import { sessionVolume } from '$lib/domain/calc';
 	import { formatFullDate } from '$lib/domain/date';
-	import { sessionVideoIds } from '$lib/domain/video';
+	import { videoSuffix } from '$lib/domain/video';
 	import { store } from '$lib/store/db.svelte';
 	import { setParam } from '$lib/url';
 
@@ -34,7 +34,6 @@
 			</thead>
 			<tbody>
 				{#each all.slice((current - 1) * SIZE, current * SIZE) as session (session.id)}
-					{const videos = $derived(sessionVideoIds(session).length)}
 					<tr>
 						<td class="text-soft">
 							{formatFullDate(session.date)}
@@ -42,7 +41,7 @@
 						<td>
 							<a href="/sessions/{session.id}" class="hover:text-accent">{session.name}</a>
 							<span class="block text-[0.8125rem] text-soft">
-								{session.week}{videos ? `, ${videos} ${videos === 1 ? 'video' : 'videos'}` : ''}
+								{session.week}{videoSuffix(session)}
 							</span>
 						</td>
 						<td class={session.status === 'in_progress' ? 'text-accent' : 'text-soft'}>

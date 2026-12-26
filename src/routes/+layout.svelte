@@ -130,8 +130,18 @@
 	<title>{current?.label ?? 'Not found'} | IRONLOG</title>
 </svelte:head>
 
+{#snippet unreadable()}
+	{#if store.account?.role === 'coach' && store.unreadable.length}
+		<p role="alert" class="bg-raised px-6 py-2 text-sm text-error">
+			Could not load {store.unreadable.join(', ')}: the saved profile is invalid. Nothing was
+			changed.
+		</p>
+	{/if}
+{/snippet}
+
 {#if !store.ready}
 	<div class="grid min-h-dvh content-center justify-items-center gap-3 p-6 text-center">
+		{@render unreadable()}
 		{#if store.gate === 'sign-in'}
 			<SignIn />
 		{:else if store.gate === 'set-up'}
@@ -149,7 +159,7 @@
 		{:else}
 			<p class="text-soft" role="status">Loading your training log</p>
 		{/if}
-		{#if store.account && (store.gate === 'set-up' || store.gate === 'no-athletes')}
+		{#if store.account && (store.gate === 'set-up' || store.gate === 'no-athletes' || store.error)}
 			<button type="button" class="btn btn-ghost" onclick={() => store.signOut()}>Sign out</button>
 		{/if}
 	</div>
@@ -254,6 +264,8 @@
 			</header>
 
 			<ViewSwitcher />
+
+			{@render unreadable()}
 
 			{#if store.error}
 				<div class="flex flex-wrap items-center gap-3 bg-raised px-6 py-2 text-sm">

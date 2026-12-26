@@ -13,7 +13,7 @@
 	import SetVideoButton from '$lib/components/SetVideoButton.svelte';
 	import VelocityInputs from '$lib/components/VelocityInputs.svelte';
 	import { sessionVolume, targetLabel, velocityLoss, velocityNotes } from '$lib/domain/calc';
-	import { finishSession, markDone } from '$lib/domain/log';
+	import { finishSession, lacksWeight, markDone, weightError } from '$lib/domain/log';
 	import { formatClock, formatDate } from '$lib/domain/date';
 	import { SET_TYPE_LABEL, type LoggedExercise, type LoggedSet } from '$lib/domain/types';
 	import { sessionVideoIds } from '$lib/domain/video';
@@ -36,6 +36,8 @@
 	let restEnds = $state(0);
 	let finishing = $state(false);
 	let discarding = $state(false);
+	/** The set last ticked without a weight to log. */
+	let unweighted = $state('');
 
 	let now = $state(Date.now());
 	$effect(() => {
@@ -55,6 +57,10 @@
 		const rejected = button.closest('li')?.querySelector<HTMLElement>('[aria-invalid="true"]');
 		if (rejected) return rejected.focus();
 		// An untouched field means "as prescribed".
+		if (lacksWeight(set)) {
+			unweighted = set.id;
+			return button.closest('li')?.querySelector('input')?.focus();
+		}
 		markDone(set);
 		if (!running) return;
 		restEnds = exercise.restSec ? Date.now() + exercise.restSec * 1000 : 0;
@@ -206,6 +212,7 @@
 							</p>
 							<NumberInput
 								label="{name} set {i + 1} weight in kg"
+								error={weightError(set, unweighted)}
 								placeholder="kg"
 								value={set.weight}
 								min={0}

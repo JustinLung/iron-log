@@ -8,7 +8,9 @@ import {
 	dots,
 	e1rm,
 	wilks,
-	roundTo
+	roundTo,
+	consistency,
+	setArchived
 } from './calc.ts';
 import type { Session } from './types.ts';
 import { createSeed } from '../data/seed.ts';
@@ -78,4 +80,20 @@ test('velocity loss and target notes come from the entered velocities', () => {
 	assert.deepEqual(velocityNotes({ velocity: 0.4, lastVelocity: 0.5 }), [
 		'Last rep is faster than the best rep'
 	]);
+});
+
+test('archiving a program keeps what was already missed and drops the rest', () => {
+	const db = createSeed('2026-12-25');
+	db.sessions = [];
+	db.programs = db.programs.filter((p) => !p.archived);
+	const from = '2000-01-01';
+	const missed = (asOf: string) => consistency(db, from, asOf).missed;
+	const before = missed('2026-12-25');
+	const later = missed('2027-03-01');
+	assert.ok(before > 0 && later > before);
+
+	for (const program of db.programs) setArchived(program, true, '2026-12-25');
+	assert.equal(missed('2027-03-01'), before);
+	for (const program of db.programs) setArchived(program, false, '2027-03-01');
+	assert.equal(missed('2027-03-01'), later);
 });

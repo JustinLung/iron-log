@@ -66,6 +66,15 @@ test('a ticked set with nothing typed is logged as prescribed', () => {
 	assert.deepEqual([set.weight, set.reps, set.status], [100, 3, 'done']);
 });
 
+test('a set with no weight typed or prescribed cannot be ticked off', () => {
+	const [set] = prescribe(day('comp-squat', null, null), exerciseLibrary, athlete, 2.5)[0].sets;
+	markDone(set);
+	assert.deepEqual([set.weight, set.reps, set.status], [null, null, 'pending']);
+	set.weight = 0;
+	markDone(set);
+	assert.deepEqual([set.weight, set.reps, set.status], [0, 3, 'done']);
+});
+
 test('last time is the latest finished attempt before the day in view', () => {
 	const sessions = [
 		logged('a', '2026-01-01'),

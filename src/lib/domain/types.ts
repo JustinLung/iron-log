@@ -75,6 +75,8 @@ export const programSchema = z.object({
 	description: z.string().default(''),
 	startDate: isoDate,
 	archived: z.boolean(),
+	/** Days planned before this still count as missed. Absent on programs archived earlier. */
+	archivedAt: isoDate.optional(),
 	blocks: z.array(blockSchema)
 });
 

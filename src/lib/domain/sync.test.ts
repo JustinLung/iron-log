@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLog, changes, snapshot, writable, type ItemRows } from './sync.ts';
+import { buildAthletes, buildLog, changes, snapshot, writable, type ItemRows } from './sync.ts';
 import { createSeed } from '../data/seed.ts';
 import { exerciseLibrary } from '../data/exercises.ts';
 
@@ -56,4 +56,27 @@ test('a log read back from its rows is the same, and a bad row is left out', () 
 	const read = buildLog(row, JSON.parse(JSON.stringify(rows)), exerciseLibrary);
 	// The database does not keep key order, so values are compared rather than their text.
 	assert.deepEqual(read, log);
+});
+
+test('an athlete with an invalid row is named and does not stop the others', () => {
+	const rows = (): ItemRows => ({
+		programs: [],
+		sessions: [],
+		records: [],
+		competitions: [],
+		custom_exercises: []
+	});
+	const [{ log }] = athletes();
+	const { trainingMax, ...profile } = log.athlete;
+	const good = { id: 'a1', profile, settings: log.settings, training_max: trainingMax };
+	const read = buildAthletes(
+		[{ ...good, id: 'a2', profile: { name: 'Sam' } }, good, { ...good, id: 'a3', profile: null }],
+		rows,
+		exerciseLibrary
+	);
+	assert.deepEqual(
+		read.athletes.map((a) => a.id),
+		['a1']
+	);
+	assert.deepEqual(read.unreadable, ['Sam', 'An athlete']);
 });

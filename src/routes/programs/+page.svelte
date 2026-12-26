@@ -7,6 +7,7 @@
 	import Empty from '$lib/components/Empty.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Segmented from '$lib/components/Segmented.svelte';
+	import { setArchived } from '$lib/domain/calc';
 	import { formatFullDate, today } from '$lib/domain/date';
 	import { linkErrors, parseForm } from '$lib/forms';
 	import { swapIn } from '$lib/motion';
@@ -93,7 +94,7 @@
 					<button
 						type="button"
 						class="btn btn-ghost"
-						onclick={() => (program.archived = !program.archived)}
+						onclick={() => setArchived(program, !program.archived, today())}
 					>
 						<Archive size={15} />{program.archived ? 'Restore' : 'Archive'}
 					</button>

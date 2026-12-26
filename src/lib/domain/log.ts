@@ -45,9 +45,17 @@ export function prescribe(day: Day, exercises: ExerciseDef[], athlete: Athlete, 
 	return toLogged(day, (set, ex) => resolveWeight(set, category.get(ex.exerciseId), athlete, step));
 }
 
-/** Ticks a set off. An untouched field means "as prescribed". */
+/** Nothing typed and nothing prescribed, so there is no weight to log. Zero has to be typed. */
+export const lacksWeight = (set: LoggedSet) => set.weight === null && set.targetWeight === null;
+
+/** What to show on the weight field of the set last refused a tick. */
+export const weightError = (set: LoggedSet, refusedId: string) =>
+	set.id === refusedId && set.weight === null ? 'Enter a weight, 0 if none' : '';
+
+/** Ticks a set off. An untouched field means "as prescribed". Does nothing to a set that lacks a weight. */
 export function markDone(set: LoggedSet) {
-	set.weight ??= set.targetWeight ?? 0;
+	if (lacksWeight(set)) return;
+	set.weight ??= set.targetWeight;
 	set.reps ??= set.targetReps;
 	set.status = 'done';
 }

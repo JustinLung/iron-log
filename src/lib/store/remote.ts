@@ -1,7 +1,7 @@
 /** The signed-in side of the store. Only used when `supabase` is configured. */
 import { exerciseLibrary } from '$lib/data/exercises';
 import {
-	buildLog,
+	buildAthletes,
 	type AthleteRow,
 	type Change,
 	type ItemRows,
@@ -53,27 +53,27 @@ async function readAll(table: Table, athleteIds: string[]) {
 }
 
 /** A coach gets their accepted athletes, an athlete their own log. */
-export async function readAthletes(account: Account): Promise<Workspace['athletes']> {
+export async function readAthletes(account: Account) {
 	const query = client().from('athletes').select('*');
 	const { data, error } = await query;
 	if (error) throw error;
 	const rows = (data as (AthleteRow & { profile_id: string })[]).filter(
 		(a) => (a.profile_id === account.id) === (account.role === 'athlete')
 	);
-	if (!rows.length) return [];
+	if (!rows.length) return { athletes: [] as Workspace['athletes'], unreadable: [] as string[] };
 	const ids = rows.map((a) => a.id);
 	const tables = await Promise.all(TABLES.map((table) => readAll(table, ids)));
-	return rows
-		.map((athlete) => {
-			const items = Object.fromEntries(
+	return buildAthletes(
+		rows,
+		(athleteId) =>
+			Object.fromEntries(
 				TABLES.map((table, i) => [
 					table,
-					tables[i].filter((r) => r.athlete_id === athlete.id).map((r) => r.data)
+					tables[i].filter((r) => r.athlete_id === athleteId).map((r) => r.data)
 				])
-			) as ItemRows;
-			return { id: athlete.id, log: buildLog(athlete, items, exerciseLibrary) };
-		})
-		.sort((a, b) => a.log.athlete.name.localeCompare(b.log.athlete.name));
+			) as ItemRows,
+		exerciseLibrary
+	);
 }
 
 export async function createOwnAthlete({ name, sex, weightClass, bodyweight }: Athlete) {

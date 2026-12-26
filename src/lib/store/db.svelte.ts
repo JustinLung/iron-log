@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 import catalogData from '$lib/data/catalog/exercises.json';
 import { exerciseLibrary } from '$lib/data/exercises';
 import { createSampleWorkspace } from '$lib/data/seed';
-import { plannedSessions, weekLabel } from '$lib/domain/calc';
+import { plannedSessions, setArchived, weekLabel } from '$lib/domain/calc';
 import { prescribe } from '$lib/domain/log';
 import {
 	applyChanges,
@@ -52,6 +52,8 @@ class Store {
 	readonly remote = !!supabase;
 	account = $state.raw<Account | null>(null);
 	uploading = $state(0);
+	/** Athletes left out of the last read because their saved profile is invalid. */
+	unreadable = $state.raw<string[]>([]);
 	/** Changes the database will not take. They stay queued until discarded. */
 	refused = $state.raw<Change[]>([]);
 
@@ -115,9 +117,16 @@ class Store {
 			}
 			this.account = account;
 			if (!account) return void (this.gate = 'sign-in');
-			const athletes = await readAthletes(account);
+			const { athletes, unreadable } = await readAthletes(account);
+			this.unreadable = unreadable;
 			this.error = '';
 			if (!athletes.length) {
+				// An athlete has a row already, so setting up a profile again would fail.
+				if (unreadable.length && account.role === 'athlete') {
+					this.gate = 'loading';
+					this.error = 'Your saved profile is invalid, so your log could not be loaded.';
+					return;
+				}
 				this.gate = account.role === 'coach' ? 'no-athletes' : 'set-up';
 				return;
 			}
@@ -172,8 +181,9 @@ class Store {
 		this.refreshing = true;
 		try {
 			const sent = this.sent;
-			const athletes = await readAthletes(this.account);
+			const { athletes, unreadable } = await readAthletes(this.account);
 			if (sent !== this.sent || busy()) return;
+			this.unreadable = unreadable;
 			// Losing the last athlete changes which screen is shown.
 			if (!athletes.length) return void (await this.loadRemote());
 			const fresh = snapshot(athletes);
@@ -445,7 +455,7 @@ class Store {
 		const copy = $state.snapshot(program) as Program;
 		copy.id = uid();
 		copy.name = `${program.name} (copy)`;
-		copy.archived = false;
+		setArchived(copy, false, today());
 		const start = weekStart(addDays(today(), 7));
 		let cursor = start;
 		copy.startDate = start;

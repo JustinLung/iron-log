@@ -1,4 +1,5 @@
 /** Turns logs into the rows of supabase/migrations and back, and finds what changed. */
+import { ZodError } from 'zod';
 import {
 	athleteSchema,
 	competitionSchema,
@@ -121,4 +122,29 @@ export function buildLog(athlete: AthleteRow, rows: ItemRows, builtIn: ExerciseD
 		records: valid(rows.records, recordSchema),
 		competitions: valid(rows.competitions, competitionSchema)
 	};
+}
+
+/**
+ * One log per athlete row. An athlete whose own row does not parse is left out and named, so
+ * that it does not stop the others from loading.
+ */
+export function buildAthletes(
+	athletes: AthleteRow[],
+	rows: (athleteId: string) => ItemRows,
+	builtIn: ExerciseDef[]
+) {
+	const read: { id: string; log: Db }[] = [];
+	const unreadable: string[] = [];
+	for (const athlete of athletes) {
+		try {
+			read.push({ id: athlete.id, log: buildLog(athlete, rows(athlete.id), builtIn) });
+		} catch (error) {
+			// Only bad data is the athlete's own problem; anything else is ours and must surface.
+			if (!(error instanceof ZodError)) throw error;
+			const { name } = (athlete.profile ?? {}) as { name?: unknown };
+			unreadable.push(typeof name === 'string' && name ? name : 'An athlete');
+		}
+	}
+	read.sort((a, b) => a.log.athlete.name.localeCompare(b.log.athlete.name));
+	return { athletes: read, unreadable };
 }

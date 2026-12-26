@@ -7,12 +7,15 @@
 		integer?: boolean;
 		required?: boolean;
 		placeholder?: string;
+		/** A problem found outside the field, shown until the parent clears it. */
+		error?: string;
 		oncommit: (value: number | null) => void;
 	};
-	let { value, label, min, max, integer, required, placeholder, oncommit }: Props = $props();
+	let { value, label, min, max, integer, required, placeholder, error, oncommit }: Props = $props();
 	const id = $props.id();
 	let invalid = $state(false);
 	const message = $derived(`Enter ${integer ? 'a whole number from ' : ''}${min} to ${max}`);
+	const problem = $derived(invalid ? `Not saved. ${message}` : error);
 
 	// A value set elsewhere replaces whatever was typed, so the old error no longer applies.
 	$effect(() => {
@@ -41,14 +44,14 @@
 		type="text"
 		inputmode={integer ? 'numeric' : 'decimal'}
 		aria-label={label}
-		aria-invalid={invalid}
-		aria-describedby={invalid ? id : undefined}
+		aria-invalid={!!problem}
+		aria-describedby={problem ? id : undefined}
 		{placeholder}
 		value={value ?? ''}
 		onchange={(e) => commit(e.currentTarget)}
 	/>
 	<!-- Always present, so that screen readers announce the text when it arrives. -->
 	<span {id} class="block text-[0.8125rem] text-error" aria-live="polite">
-		{invalid ? `Not saved. ${message}` : ''}
+		{problem}
 	</span>
 </div>

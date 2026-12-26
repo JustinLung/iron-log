@@ -198,26 +198,34 @@ export type Planned = {
 	durationMin: number;
 };
 
-export function plannedSessions(db: Db): Planned[] {
-	const planned: Planned[] = [];
-	for (const program of db.programs) {
-		if (program.archived) continue;
-		for (const block of program.blocks) {
-			block.weeks.forEach((week, w) => {
-				for (const day of week.days) {
-					planned.push({
-						date: addDays(weekStart(block.startDate), w * 7 + day.weekday),
-						dayId: day.id,
-						name: day.name,
-						week: weekLabel(block, w),
-						exercises: day.exercises.length,
-						durationMin: day.durationMin
-					});
-				}
-			});
-		}
-	}
-	return planned.sort((a, b) => a.date.localeCompare(b.date));
+const programDays = (program: Program): Planned[] =>
+	program.blocks.flatMap((block) =>
+		block.weeks.flatMap((week, w) =>
+			week.days.map((day) => ({
+				date: addDays(weekStart(block.startDate), w * 7 + day.weekday),
+				dayId: day.id,
+				name: day.name,
+				week: weekLabel(block, w),
+				exercises: day.exercises.length,
+				durationMin: day.durationMin
+			}))
+		)
+	);
+
+/** Archiving takes a program off the plan from then on; what was already past stays on it. */
+function stillPlanned(program: Program): Planned[] {
+	if (!program.archived) return programDays(program);
+	const until = program.archivedAt;
+	return until ? programDays(program).filter((d) => d.date < until) : [];
+}
+
+export const plannedSessions = (db: Db): Planned[] =>
+	db.programs.flatMap(stillPlanned).sort((a, b) => a.date.localeCompare(b.date));
+
+export function setArchived(program: Program, archived: boolean, todayIso: string) {
+	program.archived = archived;
+	if (archived) program.archivedAt = todayIso;
+	else delete program.archivedAt;
 }
 
 /** A planned day is missed when it is past and nothing was logged, or it was skipped. */

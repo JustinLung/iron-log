@@ -8,7 +8,7 @@
 	import SetVideoButton from './SetVideoButton.svelte';
 	import VelocityInputs from './VelocityInputs.svelte';
 	import { rowLabel, velocityLoss, velocityNotes } from '$lib/domain/calc';
-	import { lastTime, markDone, prescribe } from '$lib/domain/log';
+	import { lacksWeight, lastTime, markDone, prescribe, weightError } from '$lib/domain/log';
 	import type { Day, LoggedSet, ProgramExercise } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 
@@ -33,6 +33,8 @@
 	const before = $derived(session?.date ?? date);
 	const previous = $derived(lastTime(store.db.sessions, exercise.exerciseId, before, day.id));
 	let open = $state(true);
+	/** The set last ticked without a weight to log. */
+	let unweighted = $state('');
 	const skipped = $derived(shown.sets.every((s) => s.status === 'skipped'));
 
 	/** Opening the sheet starts nothing: the workout begins with the first thing entered. */
@@ -53,7 +55,13 @@
 		// A rejected entry must be corrected, not silently replaced by the prescription.
 		const rejected = button.closest('li')?.querySelector<HTMLElement>('[aria-invalid="true"]');
 		if (rejected) return rejected.focus();
-		edit(i, (set) => (set.status === 'done' ? (set.status = 'pending') : markDone(set)));
+		// Checked before `edit`, so that a refused tick does not start a workout.
+		const set = shown.sets[i];
+		if (set.status !== 'done' && lacksWeight(set)) {
+			unweighted = set.id;
+			return button.closest('li')?.querySelector('input')?.focus();
+		}
+		edit(i, (s) => (s.status === 'done' ? (s.status = 'pending') : markDone(s)));
 	}
 
 	function copyDown() {
@@ -115,7 +123,8 @@
 				>
 					<NumberInput
 						label="{name} set {i + 1} load in kg"
-						placeholder={set.targetWeight === null ? '0' : `${set.targetWeight}`}
+						placeholder={set.targetWeight === null ? 'kg' : `${set.targetWeight}`}
+						error={weightError(set, unweighted)}
 						value={set.weight}
 						min={0}
 						max={1000}

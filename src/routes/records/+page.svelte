@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '$lib/components/BackLink.svelte';
 	import { bySet } from '$lib/domain/records';
 	import { fromUnit, unitMessage } from '$lib/domain/units';
 	import { shown, unit } from '$lib/units';
@@ -175,6 +176,8 @@
 		adding = false;
 	}
 </script>
+
+<BackLink />
 
 <div class="flex flex-wrap items-center justify-between gap-3">
 	<h1 class="text-2xl">Personal records</h1>

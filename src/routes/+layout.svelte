@@ -241,7 +241,7 @@
 					aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
 					onclick={toggle}
 				>
-					<PanelLeft size={17} />
+					<PanelLeft size={16} />
 				</button>
 			</div>
 			<Nav {collapsed} />
@@ -258,7 +258,7 @@
 					aria-expanded={drawer}
 					onclick={() => (drawer = true)}
 				>
-					<Menu size={19} />
+					<Menu size={18} />
 				</button>
 				<div class="min-w-0 flex-1">
 					{#if detail && current}
@@ -282,7 +282,7 @@
 					>
 						<Bell size={18} />
 						{#if notifications.length}
-							<span class="-mt-3 -ml-2 text-xs text-accent">{notifications.length}</span>
+							<span class="-mt-3 -ml-2 text-xs text-ink">{notifications.length}</span>
 						{/if}
 					</button>
 					{#if notices}
@@ -321,7 +321,7 @@
 						]}
 						onclick={quickStart}
 					>
-						<Play size={15} aria-hidden="true" />
+						<Play size={16} aria-hidden="true" />
 						<span class="max-sm:sr-only">{openSession ? 'Resume workout' : 'Start workout'}</span>
 					</button>
 				{/if}

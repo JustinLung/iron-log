@@ -172,7 +172,7 @@
 								aria-label="Copy load and reps to the sets below"
 								onclick={copyDown}
 							>
-								<ArrowDown size={15} />
+								<ArrowDown size={16} />
 							</button>
 						{/if}
 						{#if logged}<VideoButton
@@ -183,7 +183,7 @@
 							/>{/if}
 						<span class="grid h-10 w-9 place-items-center" role="status">
 							{#if set.status === 'done'}
-								<Check size={18} class="text-accent" aria-hidden="true" />
+								<Check size={16} class="text-accent" aria-hidden="true" />
 								<span class="sr-only">Set {i + 1} done</span>
 							{/if}
 						</span>
@@ -238,7 +238,7 @@
 				}
 			}}
 		>
-			<X size={15} />{skipped ? 'Unskip exercise' : 'Skip exercise'}
+			<X size={16} />{skipped ? 'Unskip exercise' : 'Skip exercise'}
 		</button>
 		{#if session}
 			<a href="/sessions/{session.id}" class="btn btn-ghost">Open workout to finish it</a>

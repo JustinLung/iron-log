@@ -33,7 +33,7 @@
 				aria-label="Close menu"
 				onclick={() => (open = false)}
 			>
-				<X size={18} />
+				<X size={16} />
 			</button>
 		</div>
 		{@render children()}

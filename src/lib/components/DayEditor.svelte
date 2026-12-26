@@ -59,7 +59,7 @@
 			<p class="text-[0.8125rem] text-soft">{WEEKDAYS[day.weekday]}, {day.durationMin} min</p>
 		</div>
 		<button type="button" class="btn btn-ghost" onclick={() => (checkingIn = true)}>
-			<ClipboardPen size={15} />Check-in
+			<ClipboardPen size={16} />Check-in
 		</button>
 		{#if logged}
 			<a href="/sessions/{logged.id}" class="btn btn-ghost">Logged workout</a>
@@ -71,7 +71,7 @@
 			aria-label={editing ? `Done editing ${day.name}` : `Edit ${day.name}`}
 			onclick={() => (editing = !editing)}
 		>
-			{#if editing}Done{:else}<Pencil size={15} />Edit day{/if}
+			{#if editing}Done{:else}<Pencil size={16} />Edit day{/if}
 		</button>
 	</header>
 
@@ -124,7 +124,7 @@
 					aria-label="Move {day.name} earlier"
 					onclick={() => shiftDay(-1)}
 				>
-					<ArrowUp size={15} />
+					<ArrowUp size={16} />
 				</button>
 				<button
 					type="button"
@@ -133,7 +133,7 @@
 					aria-label="Move {day.name} later"
 					onclick={() => shiftDay(1)}
 				>
-					<ArrowDown size={15} />
+					<ArrowDown size={16} />
 				</button>
 				<button
 					type="button"
@@ -141,7 +141,7 @@
 					aria-label="Duplicate {day.name}"
 					onclick={() => week.days.splice(index + 1, 0, store.cloneDay(day))}
 				>
-					<Copy size={15} />
+					<Copy size={16} />
 				</button>
 				<button
 					type="button"
@@ -149,7 +149,7 @@
 					aria-label="Delete {day.name}"
 					onclick={() => (deleting = true)}
 				>
-					<Trash size={15} />
+					<Trash size={16} />
 				</button>
 			</div>
 		</div>

@@ -35,11 +35,11 @@
 		{:else if !store.isCoach}
 			{#if pending}
 				<button type="button" class="btn text-warning" onclick={() => (confirming = true)}>
-					<FastForward size={15} />Skip remaining exercises
+					<FastForward size={16} />Skip remaining exercises
 				</button>
 			{:else}
 				<button type="button" class="btn btn-primary" onclick={finish}>
-					<Check size={15} />Finish day
+					<Check size={16} />Finish day
 				</button>
 			{/if}
 		{/if}

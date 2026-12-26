@@ -50,10 +50,13 @@
 	h1,
 	h2,
 	h3 {
-		font-weight: 600;
-		letter-spacing: -0.015em;
+		font-weight: 500;
 		overflow-wrap: break-word;
 		min-width: 0;
+	}
+
+	h1 {
+		letter-spacing: -0.015em;
 	}
 
 	h1,
@@ -118,7 +121,7 @@
 		background: var(--color-accent);
 		border-color: var(--color-accent);
 		color: var(--color-paper);
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.btn-primary:hover {
 		border-color: var(--color-ink);
@@ -150,7 +153,7 @@
 		position: absolute;
 		inset: auto 0.625rem 0;
 		height: 2px;
-		background: var(--color-accent);
+		background: var(--color-ink);
 	}
 
 	.field {
@@ -214,7 +217,7 @@
 
 	.figure {
 		font-size: 2rem;
-		font-weight: 600;
+		font-weight: 500;
 		letter-spacing: -0.03em;
 		line-height: 1.1;
 	}

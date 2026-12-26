@@ -153,7 +153,7 @@
 		aria-label="Watch video, {label}"
 		onclick={() => (watching = true)}
 	>
-		<Play size={15} class="text-accent" />{text}
+		<Play size={16} class="text-accent" />{text}
 	</button>
 {:else if queued}
 	<button
@@ -167,7 +167,7 @@
 			)}
 	>
 		{#if queued.problem}
-			<Alert size={15} class="text-error" />
+			<Alert size={16} class="text-error" />
 		{:else}
 			<span class="text-xs tabular-nums">{Math.round(sending * 100)}%</span>
 		{/if}
@@ -181,10 +181,10 @@
 			{#if store.remote || shrinking}
 				<span class="text-xs tabular-nums">{Math.round(progress * 100)}%</span>
 			{:else}
-				<Loader size={15} class="motion-safe:animate-spin" />
+				<Loader size={16} class="motion-safe:animate-spin" />
 			{/if}
 		{:else}
-			<Upload size={15} />
+			<Upload size={16} />
 		{/if}
 		<span class="sr-only">
 			{shrinking ? 'Making the video smaller' : busy ? 'Saving video' : 'Add video'}, {label}
@@ -204,7 +204,7 @@
 			aria-label="Cancel making the video smaller, {label}"
 			onclick={() => shrinkAbort?.abort()}
 		>
-			<X size={15} />
+			<X size={16} />
 		</button>
 	{/if}
 {/if}

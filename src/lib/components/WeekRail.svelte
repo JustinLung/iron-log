@@ -37,12 +37,12 @@
 						</span>
 					{/if}
 				</span>
-				<span class="block text-[0.8125rem] {complete ? 'font-semibold text-accent' : 'text-soft'}">
+				<span class="block text-[0.8125rem] {complete ? 'font-medium text-accent' : 'text-soft'}">
 					{complete ? 'Completed' : `${done}/${week.days.length} days`}
 				</span>
 			</span>
 			{#if complete}
-				<CircleCheck size={18} class="shrink-0 text-accent" aria-hidden="true" />
+				<CircleCheck size={16} class="shrink-0 text-accent" aria-hidden="true" />
 			{/if}
 		</button>
 	{/each}

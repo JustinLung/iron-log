@@ -97,7 +97,7 @@
 				aria-expanded={editingProgram}
 				onclick={() => (editingProgram = !editingProgram)}
 			>
-				{#if editingProgram}Done{:else}<Pencil size={15} />Edit program{/if}
+				{#if editingProgram}Done{:else}<Pencil size={16} />Edit program{/if}
 			</button>
 		{/if}
 	</header>
@@ -142,10 +142,10 @@
 					aria-expanded={editingBlock}
 					onclick={() => (editingBlock = !editingBlock)}
 				>
-					{#if editingBlock}Done{:else}<Pencil size={15} />Edit block{/if}
+					{#if editingBlock}Done{:else}<Pencil size={16} />Edit block{/if}
 				</button>
 				<button type="button" class="btn btn-ghost" onclick={addBlock}>
-					<Plus size={15} />Add block
+					<Plus size={16} />Add block
 				</button>
 			{/if}
 		</div>
@@ -207,14 +207,14 @@
 				<div class="flex flex-wrap items-center gap-3">
 					{#if fullDay}
 						<button type="button" class="btn" onclick={() => setParam('day', '')}>
-							<ArrowLeft size={15} />All days
+							<ArrowLeft size={16} />All days
 						</button>
 					{/if}
 					<h2 class="text-xl">Week {weekIndex + 1}</h2>
 					<span
 						class="rounded-full border px-3 py-0.5 text-[0.8125rem] {week.days.length &&
 						trained === week.days.length
-							? 'border-accent bg-accent font-semibold text-paper'
+							? 'border-accent bg-accent font-medium text-paper'
 							: 'border-line text-soft'}"
 					>
 						{trained}/{week.days.length} days done
@@ -226,7 +226,7 @@
 							onclick={addDay}
 							disabled={week.days.length >= 7}
 						>
-							<Plus size={15} />Add training day
+							<Plus size={16} />Add training day
 						</button>
 					{/if}
 				</div>

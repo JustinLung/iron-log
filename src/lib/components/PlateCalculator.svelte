@@ -31,7 +31,7 @@
 </script>
 
 <button type="button" class="btn btn-ghost justify-self-start" onclick={show}>
-	<Calculator size={15} />Plates and warm-up<span class="sr-only">&nbsp;for {name}</span>
+	<Calculator size={16} />Plates and warm-up<span class="sr-only">&nbsp;for {name}</span>
 </button>
 
 <Modal bind:open title="Plates and warm-up, {name}">

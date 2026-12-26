@@ -24,7 +24,6 @@
 		addDays,
 		formatDate,
 		formatDayDate,
-		greeting,
 		parseDate,
 		today,
 		weekStart
@@ -43,9 +42,9 @@
 		const ms = parseDate(weekStart(today())).getTime() - parseDate(block.startDate).getTime();
 		return Math.min(block.weeks.length, Math.max(1, Math.floor(ms / 604_800_000) + 1));
 	});
-
-	// Read again on focus, so a tab left open overnight does not still say good evening.
-	let now = $state(new Date());
+	const blockTitle = $derived(
+		block ? `${block.name} block, week ${weekNumber} of ${block.weeks.length}` : ''
+	);
 
 	const meets = $derived(scoredMeets(store.db.competitions));
 
@@ -107,24 +106,15 @@
 	const upcoming = $derived(store.upcoming(4));
 </script>
 
-<svelte:window onfocus={() => (now = new Date())} />
-
 <header class="flex flex-wrap items-end justify-between gap-4 sm:py-2">
 	<div>
-		<h1 class="text-2xl">
-			{#if store.isCoach}
-				{store.db.athlete.name}
-			{:else}
-				{greeting(now)}, {store.db.athlete.name.split(' ')[0]}
-			{/if}
-		</h1>
-		<p class="text-soft">
-			{#if block}
-				{block.name} block, week {weekNumber} of {block.weeks.length}
-			{:else}
-				No active training block
-			{/if}
-		</p>
+		{#if store.isCoach}
+			<h1 class="text-2xl">{store.db.athlete.name}</h1>
+			<p class="text-soft">{blockTitle || 'No active training block'}</p>
+		{:else}
+			<h1 class="text-2xl">{blockTitle || 'Dashboard'}</h1>
+			{#if !blockTitle}<p class="text-soft">No active training block</p>{/if}
+		{/if}
 	</div>
 	{#if store.next}
 		<a href="/calendar" class="text-sm text-soft hover:text-ink max-sm:hidden">
@@ -166,11 +156,11 @@
 			class={[
 				'panel grid content-start gap-2 max-sm:gap-1 max-sm:border max-sm:border-line max-sm:p-2.5',
 				card.lift
-					? ['max-sm:col-span-2 max-sm:border-t-2', LIFT_EDGE[card.lift]]
+					? ['max-sm:col-span-2 max-sm:border-t-2 max-sm:px-1.5', LIFT_EDGE[card.lift]]
 					: 'max-sm:order-1 max-sm:col-span-3'
 			]}
 		>
-			<h2 class="text-sm font-medium text-soft max-sm:text-[0.8125rem]">
+			<h2 class="text-sm font-medium text-soft max-sm:text-[clamp(0.6875rem,3.2vw,0.8125rem)]">
 				{phone.current ? card.shortTitle : card.title}
 			</h2>
 			<p class="figure text-[2.5rem] max-sm:text-[clamp(1.125rem,6.2vw,1.5rem)]">
@@ -180,7 +170,7 @@
 						{unit()}
 					</span>{/if}
 			</p>
-			<p class="text-[0.8125rem] text-soft">
+			<p class="text-[0.8125rem] text-soft max-sm:text-[clamp(0.6875rem,3.2vw,0.8125rem)]">
 				{#if change !== null}
 					<span class={change > 0 ? 'text-success' : change < 0 ? 'text-warning' : ''}>
 						{change > 0 ? '+' : ''}{change}%
@@ -189,7 +179,7 @@
 						? card.shortPeriod
 						: `from ${weight(card.previous)}, ${card.previousLabel}`}
 				{:else}
-					{phone.current ? 'No earlier data' : 'Nothing earlier to compare'}
+					{phone.current ? 'No history' : 'Nothing earlier to compare'}
 				{/if}
 			</p>
 		</article>
@@ -223,7 +213,7 @@
 				href={tile.href}
 				class="panel flex min-h-14 items-center gap-3 border border-line p-3 text-sm font-medium"
 			>
-				<tile.icon size={18} class="shrink-0 text-accent" aria-hidden="true" />{tile.label}
+				<tile.icon size={16} class="shrink-0 text-soft" aria-hidden="true" />{tile.label}
 			</a>
 		{/each}
 	</nav>

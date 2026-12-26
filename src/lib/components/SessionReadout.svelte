@@ -27,6 +27,8 @@
 
 {#each session.exercises as exercise (exercise.id)}
 	{const name = $derived(store.exercise(exercise.exerciseId)?.name ?? 'Unknown exercise')}
+	<!-- A column of dashes only squeezes the set targets on a phone. -->
+	{const filmed = $derived(exercise.sets.some((s) => s.video))}
 	<section class="panel grid gap-3 overflow-x-auto" aria-label={name}>
 		<div class="flex flex-wrap items-baseline justify-between gap-2">
 			<h2>{name}</h2>
@@ -46,15 +48,15 @@
 					<th>RPE</th>
 					{#if velocity}<th>Best / last m/s</th>{/if}
 					<th>Status</th>
-					<th>Video</th>
+					{#if filmed}<th>Video</th>{/if}
 				</tr>
 			</thead>
 			<tbody>
 				{#each exercise.sets as set, i (set.id)}
 					<tr>
 						<td>
-							<span class="font-medium">{i + 1}. {SET_TYPE_LABEL[set.type]}</span>
-							<span class="text-soft">{targetLabel(set, velocity, unit())}</span>
+							<span class="font-medium whitespace-nowrap">{i + 1}. {SET_TYPE_LABEL[set.type]}</span>
+							<span class="text-soft max-sm:block">{targetLabel(set, velocity, unit())}</span>
 							{#if Math.abs(gap(set)) >= 1}
 								<span class="block text-warning">
 									{Math.abs(gap(set))} RPE {gap(set) > 0 ? 'harder' : 'easier'} than planned
@@ -76,19 +78,21 @@
 							</td>
 						{/if}
 						<td class={set.status === 'done' ? '' : 'text-soft'}>{STATUS[set.status]}</td>
-						<td>
-							{#if set.video}
-								<VideoButton
-									holder={set}
-									target={{ kind: 'set', sessionId: session.id, setId: set.id }}
-									comments
-									label="set {i + 1} of {name}"
-									text="Watch"
-								/>
-							{:else}
-								<span class="text-soft">–</span>
-							{/if}
-						</td>
+						{#if filmed}
+							<td>
+								{#if set.video}
+									<VideoButton
+										holder={set}
+										target={{ kind: 'set', sessionId: session.id, setId: set.id }}
+										comments
+										label="set {i + 1} of {name}"
+										text="Watch"
+									/>
+								{:else}
+									<span class="text-soft">–</span>
+								{/if}
+							</td>
+						{/if}
 					</tr>
 				{/each}
 			</tbody>

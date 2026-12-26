@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '$lib/components/BackLink.svelte';
 	import { shown, unit, weight } from '$lib/units';
 	import Chart from '$lib/components/Chart.svelte';
 	import Empty from '$lib/components/Empty.svelte';
@@ -42,6 +43,8 @@
 	const weeks = $derived([...rpe.byWeek].sort((a, b) => a.key.localeCompare(b.key)));
 	const adherence = $derived(consistency(store.db, from, today()));
 </script>
+
+<BackLink />
 
 <div class="flex flex-wrap items-center justify-between gap-3">
 	<h1 class="text-2xl">Analytics</h1>

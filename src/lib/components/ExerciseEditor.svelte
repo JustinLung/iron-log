@@ -190,12 +190,12 @@
 					aria-label="Remove row {i + 1}"
 					onclick={() => ((removingRow = set.id), (confirmingRow = true))}
 				>
-					<Trash size={15} />
+					<Trash size={16} />
 				</button>
 			</div>
 		{/each}
 		<button type="button" class="btn justify-self-start" onclick={addSet}>
-			<Plus size={15} />Add set row
+			<Plus size={16} />Add set row
 		</button>
 
 		<div
@@ -240,7 +240,7 @@
 				aria-label="Move {name} up"
 				onclick={() => shift(-1)}
 			>
-				<ArrowUp size={15} />
+				<ArrowUp size={16} />
 			</button>
 			<button
 				type="button"
@@ -249,7 +249,7 @@
 				aria-label="Move {name} down"
 				onclick={() => shift(1)}
 			>
-				<ArrowDown size={15} />
+				<ArrowDown size={16} />
 			</button>
 			<button
 				type="button"

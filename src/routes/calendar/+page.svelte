@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '$lib/components/BackLink.svelte';
 	import { page } from '$app/state';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -76,9 +77,9 @@
 	const summary = $derived.by(() => {
 		const { done, missed, left } = tally(inMonth);
 		const parts = [
-			done && `${done} done`,
-			missed && `${missed} missed`,
-			left && `${left} still to do`
+			done && `${done}\u00a0done`,
+			missed && `${missed}\u00a0missed`,
+			left && `${left}\u00a0still\u00a0to\u00a0do`
 		].filter(Boolean);
 		const meet = store.db.competitions
 			.filter((c) => c.status === 'upcoming' && c.date >= now)
@@ -93,7 +94,11 @@
 
 	const score = (list: CalendarEntry[]) => {
 		const { done, missed, left } = tally(list);
-		return [done && `${done} done`, missed && `${missed} missed`, left && `${left} to do`]
+		return [
+			done && `${done}\u00a0done`,
+			missed && `${missed}\u00a0missed`,
+			left && `${left}\u00a0to\u00a0do`
+		]
 			.filter(Boolean)
 			.join(', ');
 	};
@@ -177,6 +182,8 @@
 	</ul>
 {/snippet}
 
+<BackLink />
+
 <div class="grid gap-4 md:hidden">
 	<div class="flex items-center justify-between gap-2">
 		<button
@@ -245,7 +252,7 @@
 					>
 						<span class="w-12 flex-none text-[0.8125rem] text-soft">{day}</span>
 						<span class="grid min-w-0 flex-1">
-							<span class="font-semibold break-words">{splitName(entry.name).title}</span>
+							<span class="font-medium break-words">{splitName(entry.name).title}</span>
 							<span class="text-[0.8125rem] text-soft">
 								{[splitName(entry.name).rank, entry.headline].filter(Boolean).join(' · ')}
 							</span>
@@ -323,7 +330,7 @@
 				{/if}
 				<div class="grid gap-2" style:grid-template-columns={columns}>
 					<div class="pt-2">
-						<p class="font-semibold">
+						<p class="font-medium">
 							{found ? `Week ${found.number}` : formatDate(monday)}
 						</p>
 						<p class="mt-1 text-[0.8125rem] text-soft">{score(dates.flatMap(on))}</p>
@@ -349,13 +356,13 @@
 										{splitName(entry.name).title}
 										<span class="sr-only">{splitName(entry.name).rank}</span>
 									</span>
-									<span class="text-base font-semibold">{entry.headline}</span>
+									<span class="text-base font-medium">{entry.headline}</span>
 								</button>
 							{:else}
 								<p
 									class={[
 										'pt-2 text-center text-[0.8125rem]',
-										date === now ? 'font-semibold text-accent' : 'text-soft'
+										date === now ? 'font-medium text-accent' : 'text-soft'
 									]}
 								>
 									{dayNumber(date)}

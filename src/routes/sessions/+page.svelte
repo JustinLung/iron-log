@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '$lib/components/BackLink.svelte';
 	import { volume } from '$lib/units';
 	import { page } from '$app/state';
 	import Empty from '$lib/components/Empty.svelte';
@@ -16,6 +17,8 @@
 		Math.min(pages, Math.max(1, Number(page.url.searchParams.get('page')) || 1))
 	);
 </script>
+
+<BackLink />
 
 <h1 class="text-2xl">Workout sessions</h1>
 

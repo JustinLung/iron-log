@@ -234,7 +234,7 @@
 				>
 					<span class="min-w-0 text-sm font-medium">{name}</span>
 					<span class="flex shrink-0 items-center gap-2 text-[0.8125rem] text-soft">
-						{#if complete_}<Check size={15} class="text-success" />{/if}
+						{#if complete_}<Check size={16} class="text-success" />{/if}
 						{exercise.sets.filter((s) => s.status === 'done').length} of {exercise.sets.length}
 						<ChevronDown size={16} aria-hidden="true" />
 					</span>
@@ -245,7 +245,7 @@
 						<h2 class="flex items-center gap-2">
 							{name}
 							{#if complete_}<span class="flex items-center gap-1 text-sm font-medium text-success">
-									<Check size={15} />Complete
+									<Check size={16} />Complete
 								</span>{/if}
 						</h2>
 						<p class="text-[0.8125rem] text-soft">
@@ -301,9 +301,9 @@
 											</span>
 										</span>
 										<span class="flex shrink-0 items-center gap-2 text-soft">
-											{#if set.video}<Video size={15} aria-label="Has a video" />{/if}
+											{#if set.video}<Video size={16} aria-label="Has a video" />{/if}
 											{#if set.status === 'done'}
-												<Check size={15} class="text-accent" aria-label="Done" />
+												<Check size={16} class="text-accent" aria-label="Done" />
 											{:else if set.status === 'skipped'}
 												Skipped
 											{:else}
@@ -400,7 +400,7 @@
 											role="status"
 										>
 											{#if set.status === 'done'}
-												<Check size={15} class="text-accent" aria-hidden="true" />Done<span
+												<Check size={16} class="text-accent" aria-hidden="true" />Done<span
 													class="sr-only"
 												>
 													, set {i + 1} of {name}
@@ -431,7 +431,7 @@
 
 					<div class="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
 						<button type="button" class="btn" onclick={() => addSet(exercise)}>
-							<Plus size={15} />Add set
+							<Plus size={16} />Add set
 						</button>
 						<input
 							class="input"

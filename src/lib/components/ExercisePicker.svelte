@@ -23,7 +23,7 @@
 	aria-label={label}
 	onclick={() => ((query = ''), (open = true))}
 >
-	<Plus size={15} />Add an exercise
+	<Plus size={16} />Add an exercise
 </button>
 
 <Modal bind:open title={label}>

@@ -14,12 +14,12 @@
 	);
 </script>
 
-<nav aria-label="Main" class="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto">
+<nav aria-label="Main" class="flex min-h-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto">
 	{#each groups as group (group.title)}
 		<div class="grid gap-0.5">
 			<p
 				class={[
-					'px-2.5 pb-1 text-[0.8125rem] whitespace-nowrap text-soft transition-opacity duration-200',
+					'px-2.5 pb-2 text-[0.8125rem] whitespace-nowrap text-soft transition-opacity duration-200',
 					{ 'opacity-0': collapsed }
 				]}
 			>
@@ -35,7 +35,7 @@
 					title={collapsed ? item.label : undefined}
 					class="flex min-h-9 items-center gap-3 rounded-control px-2.5 text-sm text-soft transition-colors hover:bg-raised hover:text-ink aria-[current=page]:bg-raised aria-[current=page]:text-accent"
 				>
-					<item.icon size={17} class="shrink-0" aria-hidden="true" />
+					<item.icon size={16} class="shrink-0" aria-hidden="true" />
 					<span
 						class={[
 							'whitespace-nowrap transition-opacity duration-200',
@@ -86,7 +86,7 @@
 				store.signOut();
 			}}
 		>
-			<LogOut size={17} class="shrink-0" aria-hidden="true" />
+			<LogOut size={16} class="shrink-0" aria-hidden="true" />
 			<span
 				class={['whitespace-nowrap transition-opacity duration-200', { 'opacity-0': collapsed }]}
 				aria-hidden={collapsed}

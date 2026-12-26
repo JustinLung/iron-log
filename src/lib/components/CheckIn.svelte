@@ -47,7 +47,7 @@
 			{const Icon = $derived(ROW[key][1])}
 			<li class="flex min-h-14 flex-wrap items-center justify-between gap-2 py-2">
 				<span class="flex items-center gap-2 text-sm font-medium">
-					<Icon size={17} class="text-soft" aria-hidden="true" />{ROW[key][0]}
+					<Icon size={16} class="text-soft" aria-hidden="true" />{ROW[key][0]}
 				</span>
 				{#if readOnly}
 					<span class="text-sm text-soft">
@@ -67,7 +67,7 @@
 		{/each}
 		<li class="flex min-h-14 flex-wrap items-center justify-between gap-2 py-2">
 			<span class="flex items-center gap-2 text-sm font-medium">
-				<Scale size={17} class="text-soft" aria-hidden="true" />Body weight
+				<Scale size={16} class="text-soft" aria-hidden="true" />Body weight
 			</span>
 			{#if readOnly}
 				<span class="text-sm text-soft">
@@ -92,13 +92,13 @@
 	</ul>
 	{#if readOnly}
 		<p class="flex items-center gap-2 text-sm font-medium">
-			<NotebookPen size={17} class="text-soft" aria-hidden="true" />Notes
+			<NotebookPen size={16} class="text-soft" aria-hidden="true" />Notes
 		</p>
 		<p class="text-sm whitespace-pre-line text-soft">{session?.notes || '–'}</p>
 	{:else}
 		<label class="grid gap-2 text-sm font-medium">
 			<span class="flex items-center gap-2">
-				<NotebookPen size={17} class="text-soft" aria-hidden="true" />Notes for your coach
+				<NotebookPen size={16} class="text-soft" aria-hidden="true" />Notes for your coach
 			</span>
 			<textarea
 				class="input field-sizing-content font-normal"

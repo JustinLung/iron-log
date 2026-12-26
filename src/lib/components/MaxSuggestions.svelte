@@ -33,7 +33,10 @@
 	}
 </script>
 
-<section class="panel grid max-w-2xl gap-3 overflow-x-auto" aria-labelledby="suggested">
+<section
+	class="panel grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-3 overflow-x-auto"
+	aria-labelledby="suggested"
+>
 	<h2 id="suggested">Suggested training maxes</h2>
 	<label class="field max-w-xs">
 		Share of the estimated 1RM
@@ -41,16 +44,20 @@
 			{#each SHARES as value (value)}<option {value}>{value}%</option>{/each}
 		</select>
 	</label>
-	<table class="table">
+	<table class="table max-sm:text-[0.8125rem] max-sm:[&_.btn]:px-2">
 		<thead>
-			<tr><th>Lift</th><th>Estimated 1RM</th><th>Now</th><th>Suggested</th></tr>
+			<tr>
+				<th>Lift</th><th>
+					<abbr title="Estimated one-rep max" class="no-underline">e1RM</abbr>
+				</th><th>Now</th><th>Suggested</th>
+			</tr>
 		</thead>
 		<tbody>
 			{#each rows as { lift, estimate, current, next } (lift)}
 				<tr>
-					<td>{LIFT_LABEL[lift]}</td>
-					<td>{estimate ? weight(estimate) : 'No data'}</td>
-					<td>{weight(current)}</td>
+					<td class="whitespace-nowrap">{LIFT_LABEL[lift]}</td>
+					<td class="whitespace-nowrap">{estimate ? weight(estimate) : 'No data'}</td>
+					<td class="whitespace-nowrap">{weight(current)}</td>
 					<td>
 						{#if next === null}
 							–

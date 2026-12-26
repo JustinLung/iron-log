@@ -15,7 +15,7 @@
 {#if previous}
 	<details class="text-sm">
 		<summary class="flex min-h-8 cursor-pointer flex-wrap items-center gap-2">
-			<History size={15} class="text-warning" aria-hidden="true" />
+			<History size={16} class="text-warning" aria-hidden="true" />
 			<span class="font-medium">Last time</span>
 			{#if sameProtocol(previous.exercise.sets, planned)}
 				<span class="rounded-control bg-raised px-2 py-0.5 text-xs text-success">

@@ -54,7 +54,7 @@
 							aria-label="Delete comment: {comment.text.slice(0, 40)}"
 							onclick={() => store.removeComment(comment.id)}
 						>
-							<X size={14} />
+							<X size={16} />
 						</button>
 					{/if}
 				</li>

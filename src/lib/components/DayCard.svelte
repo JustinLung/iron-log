@@ -51,14 +51,14 @@
 			{/if}
 			<span class="min-w-0 flex-1">
 				{day.name}
-				<span class="block text-[0.8125rem] font-normal tracking-normal text-soft">
+				<span class="block text-[0.8125rem] font-normal text-soft">
 					{WEEKDAYS[day.weekday]}, {day.durationMin} min{videoSuffix(session)}
 				</span>
 			</span>
 			{#if completed}
 				<CompletedBadge />
 			{:else}
-				<span class="shrink-0 text-[0.8125rem] font-normal tracking-normal text-soft">
+				<span class="shrink-0 text-[0.8125rem] font-normal text-soft">
 					{done}/{total} sets
 				</span>
 			{/if}
@@ -69,11 +69,11 @@
 
 	<div class="flex flex-wrap gap-2">
 		<button type="button" class="btn flex-1" onclick={() => (checkingIn = true)}>
-			<ClipboardPen size={14} />Check-in
+			<ClipboardPen size={16} />Check-in
 		</button>
 		{#if !full}
 			<button type="button" class="btn flex-1" onclick={() => setParam('day', day.id)}>
-				<Maximize size={14} />Full day
+				<Maximize size={16} />Full day
 			</button>
 		{:else if session}
 			<a href="/sessions/{session.id}" class="btn flex-1">Open logged workout</a>

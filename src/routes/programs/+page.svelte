@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '$lib/components/BackLink.svelte';
 	import { goto } from '$app/navigation';
 	import Archive from '@lucide/svelte/icons/archive';
 	import Copy from '@lucide/svelte/icons/copy';
@@ -41,6 +42,8 @@
 		goto(`/programs/${id}`);
 	}
 </script>
+
+<BackLink />
 
 <div class="flex flex-wrap items-center justify-between gap-3">
 	<h1 class="text-2xl">Training programs</h1>
@@ -89,14 +92,14 @@
 						class="btn"
 						onclick={() => goto(`/programs/${store.duplicateProgram(program)}`)}
 					>
-						<Copy size={15} />Duplicate
+						<Copy size={16} />Duplicate
 					</button>
 					<button
 						type="button"
 						class="btn btn-ghost"
 						onclick={() => setArchived(program, !program.archived, today())}
 					>
-						<Archive size={15} />{program.archived ? 'Restore' : 'Archive'}
+						<Archive size={16} />{program.archived ? 'Restore' : 'Archive'}
 					</button>
 				{/if}
 			</div>

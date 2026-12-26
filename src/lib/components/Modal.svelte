@@ -49,7 +49,7 @@
 			aria-label="Close"
 			onclick={() => (open = false)}
 		>
-			<X size={18} />
+			<X size={16} />
 		</button>
 	</div>
 	{#if open || closing}{@render children()}{/if}

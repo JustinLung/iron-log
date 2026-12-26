@@ -12,6 +12,8 @@ Tokens live in `src/lib/css/app.css` (`@theme`). Use them; do not hard-code colo
 ## Type and layout
 
 - Geist, tabular numbers. `figure` class for headline numbers.
+- Weights 400 and 500; 600 is for the wordmark only. Tight letter spacing only on large text.
+- Lucide icons are 16px: 18px for the app header's icon buttons, 12px beside 12px text.
 - Content sits in `.panel`. Controls use `.btn`, `.input`, `.field`, `.table`.
 - Must work from a phone width up; wide tables scroll inside their panel. A layout that cannot
   shrink gets a phone version instead (the calendar shows a week below `md`, a month above).

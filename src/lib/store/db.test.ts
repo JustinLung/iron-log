@@ -179,8 +179,8 @@ test('a video whose item has gone is kept rather than attached or deleted', asyn
 
 test('a video discarded while it is on its way is not attached', async () => {
 	const store = await open();
+	world.duringUpload = () => world.queue.clear();
 	await store.addVideo(ATHLETE, SET, clip());
-	world.queue.clear();
 	await store.uploads.run();
 	assert.equal(store.db.sessions[0].exercises[0].sets[0].video, undefined);
 	assert.equal(world.stored.size, 0);

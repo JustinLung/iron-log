@@ -19,6 +19,8 @@ export const world = {
 	queue: new Map<string, { upload: Upload; file: Blob }>(),
 	/** What the next uploads end in: a status, 0 for no answer, or nothing for success. */
 	storage: undefined as number | undefined,
+	/** Runs while a file is on its way. */
+	duringUpload: () => {},
 	/** True while files cannot be deleted. */
 	keepFiles: false,
 	stored: new Set<string>(),
@@ -32,6 +34,7 @@ export const world = {
 		this.refuse = '';
 		this.storage = undefined;
 		this.keepFiles = false;
+		this.duringUpload = () => {};
 		for (const [key, cell] of snapshot([{ id: athleteId, log }])) {
 			this.cells.set(key, { ...cell, revision: ++this.revision });
 		}
@@ -87,6 +90,7 @@ export const removeCopy = async () => {};
 export const syncSeen = async () => {};
 
 export async function saveVideo(athleteId: string, id: string) {
+	world.duringUpload();
 	const status = world.storage;
 	if (status === undefined) return void world.stored.add(`${athleteId}/${id}`);
 	throw Object.assign(new Error('Upload failed'), {

@@ -30,7 +30,7 @@ const changeSchema = z.union([columnSchema, itemSchema]);
 
 export type Outbox = Map<string, Change>;
 
-const same = (a: Change | undefined, b: Change | undefined) =>
+export const sameChange = (a: Change | undefined, b: Change | undefined) =>
 	a?.value === b?.value && a?.removed === b?.removed;
 
 /** Anything unreadable is left out rather than losing the rest. */
@@ -60,11 +60,11 @@ export function updateOutbox(stored: Outbox, mine: Outbox, pending: Change[]): O
 	const now: Outbox = new Map(pending.map((c) => [changeKey(c), c]));
 	for (const [key, change] of mine) {
 		if (now.has(key)) continue;
-		if (same(next.get(key), change)) next.delete(key);
+		if (sameChange(next.get(key), change)) next.delete(key);
 		mine.delete(key);
 	}
 	for (const [key, change] of now) {
-		if (same(mine.get(key), change)) continue;
+		if (sameChange(mine.get(key), change)) continue;
 		next.set(key, change);
 		mine.set(key, change);
 	}
@@ -122,3 +122,9 @@ export function applyChanges(athletes: { id: string; log: Db }[], list: Iterable
 	}
 	return applied;
 }
+
+/**
+ * Whether the database answered that it will not take a change, as opposed to not being reached.
+ * Postgres: bad data (22), broken constraint (23) or not permitted (42501).
+ */
+export const isRefusal = (code: string | undefined) => /^(22|23|42501)/.test(code ?? '');

@@ -6,13 +6,31 @@ import { exerciseLibrary } from '$lib/data/exercises';
 import { createSampleWorkspace } from '$lib/data/seed';
 import { plannedSessions, weekLabel } from '$lib/domain/calc';
 import { prescribe } from '$lib/domain/log';
+import {
+	applyChanges,
+	isRefusal,
+	parseOutbox,
+	sameChange,
+	serializeOutbox,
+	updateOutbox,
+	type Outbox
+} from '$lib/domain/outbox';
 import { today, weekStart, addDays } from '$lib/domain/date';
-import { changeKey, changes, snapshot, writable, type Snapshot } from '$lib/domain/sync';
+import {
+	changeKey,
+	changes,
+	snapshot,
+	writable,
+	type Change,
+	type Snapshot
+} from '$lib/domain/sync';
 import type { Athlete, Day, Db, ExerciseDef, Program, Session } from '$lib/domain/types';
 import { emptyLog, parseWorkspace, type Role, type Workspace } from '$lib/domain/workspace';
 
 const KEY = 'ironlog:db';
 const ACTIVE = 'ironlog:athlete';
+/** Followed by the account id, so that nobody is sent another account's changes. */
+const OUTBOX = 'ironlog:outbox:';
 
 // Ships with the app and is never written to storage; only your own exercises are.
 const catalog = catalogData as ExerciseDef[];
@@ -34,6 +52,8 @@ class Store {
 	readonly remote = !!supabase;
 	account = $state.raw<Account | null>(null);
 	uploading = $state(0);
+	/** Changes the database will not take. They stay queued until discarded. */
+	refused = $state.raw<Change[]>([]);
 
 	/** What the database holds, as far as this tab knows. */
 	private saved: Snapshot = new Map();
@@ -42,6 +62,10 @@ class Store {
 	/** Counts changes sent, so a read that overlapped a write can be thrown away. */
 	private sent = 0;
 	private refreshing = false;
+	/** What this tab has put in the queue on this device. */
+	private kept: Outbox = new Map();
+	/** False when the device would not store the queue. */
+	private stored = true;
 
 	get ready() {
 		return this.gate === 'open';
@@ -83,8 +107,12 @@ class Store {
 	async loadRemote() {
 		try {
 			await this.flush();
-			if (this.unsaved) return;
+			this.persist();
 			const account = await readAccount();
+			// Someone else signed in from another tab: nothing here may carry over to them.
+			if (account && this.account && account.id !== this.account.id) {
+				return void location.assign('/');
+			}
 			this.account = account;
 			if (!account) return void (this.gate = 'sign-in');
 			const athletes = await readAthletes(account);
@@ -101,13 +129,29 @@ class Store {
 		}
 	}
 
-	/** Takes over a read, staying on the chosen athlete while they are still in it. */
+	/**
+	 * Takes over a read, staying on the chosen athlete while they are still in it. What has not been
+	 * sent yet, from this tab or from the queue on this device, goes on top.
+	 */
 	private adopt(
 		role: Workspace['role'],
 		chosen: string | null,
 		athletes: Workspace['athletes'],
 		saved = snapshot(athletes)
 	) {
+		this.persist();
+		const stored = this.readOutbox();
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read once, never rendered
+		const queued = new Map(stored);
+		for (const change of this.pending()) queued.set(changeKey(change), change);
+		const applied = applyChanges(
+			athletes,
+			[...queued.values()].filter((c) => writable(role, c))
+		);
+		// Only what is now in the logs may be taken out of the queue once it matches the database.
+		this.kept = new Map(
+			applied.flatMap((c) => (sameChange(stored.get(changeKey(c)), c) ? [[changeKey(c), c]] : []))
+		);
 		const activeId = athletes.some((a) => a.id === chosen) ? chosen! : athletes[0].id;
 		this.workspace = { version: 2, role, activeId, athletes };
 		this.saved = saved;
@@ -120,9 +164,10 @@ class Store {
 	async refresh() {
 		if (!this.remote || !this.ready || !this.account || this.refreshing) return;
 		// A form or dialog holds on to the objects a new read would replace.
-		// The DOM check comes first, as `unsaved` serialises the whole log.
 		const busy = () =>
-			!!document.querySelector('dialog[open], input:focus, textarea:focus') || this.unsaved;
+			!!document.querySelector('dialog[open], input:focus, textarea:focus') ||
+			!!this.sending ||
+			this.uploading > 0;
 		if (busy()) return;
 		this.refreshing = true;
 		try {
@@ -132,7 +177,7 @@ class Store {
 			// Losing the last athlete changes which screen is shown.
 			if (!athletes.length) return void (await this.loadRemote());
 			const fresh = snapshot(athletes);
-			this.error = '';
+			if (!this.pending().length) this.error = '';
 			if (!changes(this.saved, fresh).length) return;
 			this.adopt(this.workspace.role, this.workspace.activeId, athletes, fresh);
 		} catch {
@@ -165,30 +210,96 @@ class Store {
 		return this.pending().length > 0 || this.uploading > 0;
 	}
 
-	/** Sends changes one at a time, and tries again later if the connection drops. */
+	private readOutbox(): Outbox {
+		if (!this.account) return new Map();
+		try {
+			return parseOutbox(localStorage.getItem(OUTBOX + this.account.id));
+		} catch {
+			return new Map();
+		}
+	}
+
+	/**
+	 * Writes what has not been sent to this device, so that closing the page does not lose it. It is
+	 * synchronous, as a page being closed gets no time for anything else.
+	 */
+	persist() {
+		if (!this.remote || !this.ready || !this.account) return;
+		const key = OUTBOX + this.account.id;
+		try {
+			const kept = new Map(this.kept);
+			const next = updateOutbox(parseOutbox(localStorage.getItem(key)), kept, this.pending());
+			if (next.size) localStorage.setItem(key, serializeOutbox(next));
+			else localStorage.removeItem(key);
+			this.kept = kept;
+			this.stored = true;
+		} catch {
+			this.stored = false;
+		}
+	}
+
+	/** Sends changes one at a time. One that fails does not hold back the others. */
 	private flush(): Promise<void> {
 		this.sending ??= (async () => {
 			clearTimeout(this.retry);
-			try {
-				for (const change of this.pending()) {
+			const refused: Change[] = [];
+			let waiting = false;
+			for (const change of this.pending()) {
+				try {
 					await send(change);
 					this.sent++;
 					const key = changeKey(change);
 					if (change.removed) this.saved.delete(key);
 					else this.saved.set(key, change);
+				} catch (error) {
+					const { code } = error as { code?: string };
+					if (isRefusal(code)) refused.push(change);
+					else waiting = true;
+					// No code means no answer, so the rest would not get through either.
+					if (!code) break;
 				}
-				this.error = '';
-			} catch {
-				this.error = 'Changes are not saved yet. Keep this page open; it will try again.';
-				this.retry = setTimeout(() => this.flush(), 5000);
 			}
+			this.persist();
+			await this.report(refused, waiting);
 		})().finally(() => (this.sending = undefined));
 		return this.sending;
+	}
+
+	private async report(refused: Change[], waiting: boolean) {
+		// Without a session everything is refused, which signing in again puts right.
+		if (refused.length && !(await supabase!.auth.getSession()).data.session) {
+			this.refused = [];
+			this.error = 'You are signed out. Reload the page and sign in to send your changes.';
+			return;
+		}
+		this.refused = refused;
+		if (waiting) {
+			this.error = this.stored
+				? 'Changes are not saved yet. They are kept on this device and will be tried again.'
+				: 'Changes are not saved yet. Keep this page open; it will try again.';
+			this.retry = setTimeout(() => this.flush(), 5000);
+		} else if (refused.length) {
+			const what = refused.length === 1 ? '1 change' : `${refused.length} changes`;
+			this.error = `The server refused ${what}. Discard to go back to the saved version.`;
+		} else this.error = '';
+	}
+
+	/** Puts what the database holds back in place of the changes it refused. */
+	discardRefused() {
+		const reverts = this.refused.map((change) => {
+			const was = this.saved.get(changeKey(change));
+			return was ? { ...was, removed: false } : { ...change, removed: true };
+		});
+		applyChanges(this.workspace.athletes, reverts);
+		this.refused = [];
+		this.error = '';
+		this.save();
 	}
 
 	save(data = JSON.stringify(this.workspace)) {
 		if (!this.ready) return;
 		if (this.remote) {
+			this.persist();
 			// A change made while sending goes in the next round.
 			return void (this.sending ?? Promise.resolve()).then(() => this.flush());
 		}

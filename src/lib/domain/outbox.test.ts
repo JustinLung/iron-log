@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyChanges, parseOutbox, serializeOutbox, updateOutbox, type Outbox } from './outbox.ts';
+import {
+	applyChanges,
+	isRefusal,
+	parseOutbox,
+	serializeOutbox,
+	updateOutbox,
+	type Outbox
+} from './outbox.ts';
 import { changes, snapshot } from './sync.ts';
 import { createSeed } from '../data/seed.ts';
 
@@ -48,4 +55,9 @@ test('unreadable entries are dropped, and ones that cannot be applied are report
 	const bad = { athleteId: 'a1', table: 'sessions', id: 'x', value: '{}', removed: false } as const;
 	const gone = { ...bad, athleteId: 'someone else' };
 	assert.deepEqual(applyChanges(athletes(), [bad, gone]), []);
+});
+
+test('only an answer that will not change counts as a refusal', () => {
+	for (const code of ['42501', '23514', '22P02']) assert.ok(isRefusal(code));
+	for (const code of ['', undefined, 'PGRST301', '57014']) assert.ok(!isRefusal(code));
 });

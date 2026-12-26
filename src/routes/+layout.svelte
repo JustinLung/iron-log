@@ -8,6 +8,7 @@
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Play from '@lucide/svelte/icons/play';
 	import CoachLinks from '$lib/components/CoachLinks.svelte';
+	import Confirm from '$lib/components/Confirm.svelte';
 	import Drawer from '$lib/components/Drawer.svelte';
 	import Empty from '$lib/components/Empty.svelte';
 	import ProfileSetup from '$lib/components/ProfileSetup.svelte';
@@ -26,6 +27,7 @@
 	let collapsed = $state(false);
 	let drawer = $state(false);
 	let notices = $state(false);
+	let discarding = $state(false);
 	let main = $state<HTMLElement>();
 	// Derived, so that query changes (tabs, ranges) do not replay the entrance.
 	const path = $derived(page.url.pathname);
@@ -113,13 +115,15 @@
 	onfocus={() => store.refresh()}
 	ononline={() => store.refresh()}
 	onresize={() => matchMedia('(min-width: 64rem)').matches && (drawer = false)}
+	onpagehide={() => store.persist()}
 	onbeforeunload={(event) => {
 		if (store.unsaved) event.preventDefault();
 	}}
 />
 
 <svelte:document
-	onvisibilitychange={() => document.visibilityState === 'visible' && store.refresh()}
+	onvisibilitychange={() =>
+		document.visibilityState === 'visible' ? store.refresh() : store.persist()}
 />
 
 <svelte:head>
@@ -252,7 +256,12 @@
 			<ViewSwitcher />
 
 			{#if store.error}
-				<p role="alert" class="bg-raised px-6 py-2 text-sm text-error">{store.error}</p>
+				<div class="flex flex-wrap items-center gap-3 bg-raised px-6 py-2 text-sm">
+					<p role="alert" class="text-error">{store.error}</p>
+					{#if store.refused.length}
+						<button type="button" class="btn" onclick={() => (discarding = true)}>Discard</button>
+					{/if}
+				</div>
 			{/if}
 
 			<main bind:this={main} id="main" class="grid w-full content-start gap-4 p-4 sm:p-6">
@@ -269,6 +278,15 @@
 			</main>
 		</div>
 	</div>
+
+	<Confirm
+		bind:open={discarding}
+		title="Discard what the server refused?"
+		body="Those changes are removed from this device and the saved version comes back. This cannot be undone."
+		action="Discard"
+		danger
+		onconfirm={() => store.discardRefused()}
+	/>
 
 	<Drawer bind:open={drawer}>
 		<Nav onnavigate={() => (drawer = false)} />

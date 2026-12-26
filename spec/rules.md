@@ -38,6 +38,8 @@
 - Locally, the browser stores one workspace (`ironlog:db`): the previewed role, the selected athlete and one
   log per athlete. Saves from older versions must keep loading (`parseWorkspace`), with a test.
 - Data from outside (storage, an imported file) is parsed with the Zod schemas before use.
+- Signed in, unsent changes are also queued in `localStorage` per account (`domain/outbox.ts`), and
+  applied on top of what is read until the database has them.
 - Links that end up in an `href` accept only `http` and `https`.
 - Video files live in IndexedDB (`store/videos.ts`); the log holds only their id, name and size.
   Whatever removes a set removes its file.

@@ -49,7 +49,9 @@ row level security in `supabase/migrations` does. Full table in
 ## Your data
 
 Signed in, the log is saved to Supabase as you go and videos go to a private bucket. There is no
-offline mode: keep the page open until a "not saved yet" warning clears. Another person's changes
+offline mode: the app needs a connection to open. Changes that have not reached Supabase are kept in
+this browser and sent the next time it can; videos are not, so keep the page open while one uploads.
+A change sent late replaces anything newer written to the same item elsewhere. Another person's changes
 show when you return to the tab, change page or switch athlete.
 
 Without a project, everything is in this browser: the log in `localStorage`, videos in IndexedDB.

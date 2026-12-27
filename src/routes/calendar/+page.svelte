@@ -155,7 +155,7 @@
 {#snippet action(entry: CalendarEntry)}
 	{#if entry.sessionId}
 		<a href="/sessions/{entry.sessionId}" class="btn">
-			{entry.status === 'in_progress' ? 'Resume workout' : 'Open the log'}
+			{entry.status === 'in_progress' && !store.isCoach ? 'Resume workout' : 'Open the log'}
 		</a>
 	{:else if !store.isCoach}
 		<button type="button" class="btn" onclick={() => openWorkout(entry.dayId!)}>

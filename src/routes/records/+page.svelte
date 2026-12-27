@@ -198,7 +198,7 @@
 </div>
 
 {#if bests.length}
-	<dl class="panel grid gap-4 sm:grid-cols-3 xl:grid-cols-5" {@attach swapIn(tab)}>
+	<dl class="panel grid grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-4" {@attach swapIn(tab)}>
 		{#each bests as best (best.kind)}
 			<div>
 				<dt class="text-[0.8125rem] text-soft">{KIND_LABEL[best.kind]}</dt>

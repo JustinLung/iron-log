@@ -99,7 +99,7 @@
 				Last workout {row.last ? formatDate(row.last) : 'never'}. Last 4 weeks:
 				{row.recent.done} done, {row.recent.missed} missed
 			</p>
-			<label class="mt-2 flex w-fit cursor-pointer items-center gap-2 text-sm">
+			<label class="mt-2 flex min-h-8 w-fit cursor-pointer items-center gap-2 text-sm">
 				<input
 					type="checkbox"
 					class="size-4 accent-accent"

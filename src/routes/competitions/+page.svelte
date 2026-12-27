@@ -48,7 +48,10 @@
 					{const total = $derived(meetTotal(meet))}
 					<tr>
 						<td>
-							<a class="font-medium hover:text-accent" href="/competitions/{meet.id}">
+							<a
+								class="inline-flex min-h-8 items-center font-medium hover:text-accent"
+								href="/competitions/{meet.id}"
+							>
 								{meet.name}
 							</a><span class="block text-[0.8125rem] text-soft">
 								{meet.federation}, {meet.location}

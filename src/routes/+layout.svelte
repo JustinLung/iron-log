@@ -35,6 +35,7 @@
 	let discarding = $state(false);
 	let main = $state<HTMLElement>();
 	let bell = $state<HTMLButtonElement>();
+	let noticeArea = $state<HTMLElement>();
 	// Derived, so that query changes (tabs, ranges) do not replay the entrance.
 	const path = $derived(page.url.pathname);
 
@@ -80,6 +81,13 @@
 					? store.db.sessions
 					: store.db.competitions;
 		return list.find((item) => item.id === page.params.id)?.name ?? '';
+	});
+
+	// Workouts repeat by name, so the date tells their tabs apart.
+	const titled = $derived.by(() => {
+		if (current?.href !== '/sessions') return detail;
+		const session = store.db.sessions.find((s) => s.id === page.params.id);
+		return session ? `${detail}, ${formatDate(session.date)}` : detail;
 	});
 
 	const openSession = $derived(
@@ -165,6 +173,14 @@
 
 <!-- A modal drawer left open past the lg breakpoint would keep the desktop page inert. -->
 <svelte:window
+	onkeydown={(event) => {
+		if (event.key !== 'Escape' || !notices) return;
+		notices = false;
+		bell?.focus();
+	}}
+	onpointerdown={(event) => {
+		if (notices && !noticeArea?.contains(event.target as Node)) notices = false;
+	}}
 	onfocus={() => store.refresh()}
 	ononline={() => (store.refresh({ force: true }), store.uploads.run())}
 	onresize={() => matchMedia('(min-width: 64rem)').matches && (drawer = false)}
@@ -180,7 +196,7 @@
 />
 
 <svelte:head>
-	<title>{current?.label ?? 'Not found'} | IRONLOG</title>
+	<title>{detail ? `${titled} | ` : ''}{current?.label ?? 'Not found'} | IRONLOG</title>
 </svelte:head>
 
 {#snippet unreadable()}
@@ -276,7 +292,15 @@
 						<p class="truncate text-sm font-medium">{detail}</p>
 					{/if}
 				</div>
-				<div class="relative">
+				<div
+					bind:this={noticeArea}
+					class="relative"
+					onfocusout={(event) => {
+						// No target when a pressed button is removed, which is not leaving the panel.
+						const next = event.relatedTarget as Node | null;
+						if (next && !event.currentTarget.contains(next)) notices = false;
+					}}
+				>
 					<button
 						bind:this={bell}
 						type="button"

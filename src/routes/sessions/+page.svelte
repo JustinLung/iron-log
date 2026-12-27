@@ -41,7 +41,10 @@
 			{#each shown as session (session.id)}
 				<li class="py-3">
 					<div class="flex items-start justify-between gap-3">
-						<a href="/sessions/{session.id}" class="min-w-0 wrap-break-word hover:text-accent">
+						<a
+							href="/sessions/{session.id}"
+							class="inline-flex min-h-8 min-w-0 items-center wrap-break-word hover:text-accent"
+						>
 							{session.name}
 						</a>
 						<span class="shrink-0 {tone(session.status)}">{STATUS[session.status]}</span>
@@ -68,7 +71,12 @@
 								{formatFullDate(session.date)}
 							</td>
 							<td>
-								<a href="/sessions/{session.id}" class="hover:text-accent">{session.name}</a>
+								<a
+									href="/sessions/{session.id}"
+									class="inline-flex min-h-8 items-center hover:text-accent"
+								>
+									{session.name}
+								</a>
 								<span class="block text-[0.8125rem] text-soft">
 									{session.week}{videoSuffix(session)}
 								</span>

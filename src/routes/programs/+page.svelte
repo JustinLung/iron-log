@@ -74,7 +74,12 @@
 		<article class="panel grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
 			<div class="min-w-0">
 				<h2 class="text-lg">
-					<a href="/programs/{program.id}" class="hover:text-accent">{program.name}</a>
+					<a
+						href="/programs/{program.id}"
+						class="inline-flex min-h-8 items-center hover:text-accent"
+					>
+						{program.name}
+					</a>
 				</h2>
 				<p class="text-soft">{program.description || 'No description yet.'}</p>
 				<p class="text-[0.8125rem] text-soft">

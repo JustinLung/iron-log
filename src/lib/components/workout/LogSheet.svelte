@@ -11,7 +11,14 @@
 	import VideoButton from '$lib/components/video/VideoButton.svelte';
 	import VelocityInputs from './VelocityInputs.svelte';
 	import { rowLabel, suggestLoad, velocityLoss, velocityNotes } from '$lib/domain/calc';
-	import { isSkipped, lastTime, prescribe, settle, toggleSkipped } from '$lib/domain/log';
+	import {
+		fillPlanned,
+		isSkipped,
+		lastTime,
+		prescribe,
+		settle,
+		toggleSkipped
+	} from '$lib/domain/log';
 	import type { Day, LoggedSet, ProgramExercise } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 
@@ -58,6 +65,14 @@
 			if (set.status !== 'pending') continue;
 			set.weight = sets[0].weight;
 			set.reps = sets[0].reps;
+			settle(set, set.reps);
+		}
+	}
+
+	function fillFromPlan() {
+		for (const set of ensure().sets) {
+			if (set.status !== 'pending') continue;
+			fillPlanned(set);
 			settle(set, set.reps);
 		}
 	}
@@ -215,11 +230,14 @@
 				</li>
 			{/each}
 		</ol>
-		{#if previous}
-			<button type="button" class="btn justify-self-start" onclick={fillFromLast}>
-				Fill from last time
-			</button>
-		{/if}
+		<div class="flex flex-wrap gap-2">
+			{#if shown.sets.some((s) => s.status === 'pending' && s.targetWeight !== null)}
+				<button type="button" class="btn" onclick={fillFromPlan}>Fill from plan</button>
+			{/if}
+			{#if previous}
+				<button type="button" class="btn" onclick={fillFromLast}>Fill from last time</button>
+			{/if}
+		</div>
 		<textarea
 			class="input field-sizing-content"
 			rows="2"

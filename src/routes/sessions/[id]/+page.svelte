@@ -9,6 +9,7 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Video from '@lucide/svelte/icons/video';
 	import Check from '@lucide/svelte/icons/check';
+	import Trash from '@lucide/svelte/icons/trash-2';
 	import Plus from '@lucide/svelte/icons/plus';
 	import CheckIn from '$lib/components/workout/CheckIn.svelte';
 	import Confirm from '$lib/components/ui/Confirm.svelte';
@@ -25,10 +26,11 @@
 		velocityLoss,
 		velocityNotes
 	} from '$lib/domain/calc';
-	import { finishSession, settle } from '$lib/domain/log';
+	import { fillPlanned, finishSession, settle } from '$lib/domain/log';
 	import { formatClock, formatDate } from '$lib/domain/date';
 	import { newsKey, replyKey, replySignature, signature } from '$lib/domain/news';
 	import { markSeen } from '$lib/state/seen.svelte';
+	import { readRest, writeRest } from '$lib/state/rest';
 	import { primeSound } from '$lib/utils/sound';
 	import { keepAwake } from '$lib/utils/wake';
 	import { SET_TYPE_LABEL, type LoggedExercise, type LoggedSet } from '$lib/domain/types';
@@ -105,7 +107,17 @@
 		if (running && !store.isCoach) return keepAwake();
 	});
 
+	// Kept on the device, so that leaving the page or reloading does not lose the rest.
 	let restEnds = $state(0);
+	let restFor = $state('');
+	$effect(() => {
+		const id = page.params.id ?? '';
+		restEnds = readRest(id);
+		restFor = id;
+	});
+	$effect(() => {
+		if (restFor) writeRest(restFor, restEnds);
+	});
 	let finishing = $state(false);
 	let discarding = $state(false);
 	let now = $state(Date.now());
@@ -133,9 +145,10 @@
 		// Lifts the next set clear of the timer, unless the athlete has already gone to another field.
 		await new Promise((resolve) => setTimeout(resolve, 100));
 		if (document.activeElement instanceof HTMLInputElement) return;
-		document
-			.querySelector('[data-current="true"]')
-			?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+		document.querySelector('[data-current="true"]')?.scrollIntoView({
+			block: 'center',
+			behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+		});
 	}
 
 	function addSet(exercise: LoggedExercise) {
@@ -150,8 +163,47 @@
 			weight: null,
 			reps: null,
 			rpe: null,
-			status: 'pending'
+			status: 'pending',
+			extra: true
 		});
+	}
+
+	async function useTarget(set: LoggedSet, exercise: LoggedExercise, load: number | null) {
+		fillPlanned(set, load);
+		entered(set, exercise, set.reps);
+		await tick();
+		// The button is gone, so the focus moves to the first field still to fill.
+		document
+			.querySelectorAll<HTMLInputElement>(`[data-set="${set.id}"] input`)
+			.values()
+			.find((input) => !input.value)
+			?.focus();
+	}
+
+	let removing = $state<{ set: LoggedSet; exercise: LoggedExercise }>();
+	let confirmingRemove = $state(false);
+
+	/** An untouched set goes at once; one with anything in it asks first. */
+	function askRemove(set: LoggedSet, exercise: LoggedExercise) {
+		removing = { set, exercise };
+		const filled = set.weight !== null || set.reps !== null || set.rpe !== null;
+		const filming = store.uploads.list.some(
+			(u) => u.target.kind === 'set' && u.target.setId === set.id
+		);
+		if (filled || set.video || filming) confirmingRemove = true;
+		else void removeSet();
+	}
+
+	async function removeSet() {
+		if (!removing) return;
+		const { set, exercise } = removing;
+		const videos = set.video ? [set.video.id] : [];
+		exercise.sets = exercise.sets.filter((s) => s.id !== set.id);
+		await tick();
+		document.getElementById(`add-${exercise.id}`)?.focus();
+		store.forgetComments(videos);
+		await store.uploads.discardWhere((t) => t.kind === 'set' && t.setId === set.id);
+		await store.removeVideos(store.workspace.activeId, videos);
 	}
 
 	function finish() {
@@ -163,6 +215,7 @@
 	async function discard() {
 		const id = session?.id;
 		const videos = session ? sessionVideoIds(session) : [];
+		restEnds = 0;
 		await goto('/sessions');
 		store.db.sessions = store.db.sessions.filter((s) => s.id !== id);
 		// A file that cannot be removed now is only left over; the workout is gone either way.
@@ -336,34 +389,50 @@
 										}
 									]}
 								>
-									<p class="text-sm max-md:col-span-full md:pt-2.5">
-										<span class="font-medium">{i + 1}. {SET_TYPE_LABEL[set.type]}</span>
-										<span class="text-soft">{targetLabel(set, velocity, unit())}</span>
-										{#if set.status === 'pending'}
-											{const load = $derived(
-												suggestLoad(store.db.sessions, exercise.exerciseId, set, {
+									{const load = $derived(
+										set.status === 'pending'
+											? suggestLoad(store.db.sessions, exercise.exerciseId, set, {
 													date: session.date,
 													rounding: store.db.settings,
 													skip: session.id
 												})
-											)}
+											: null
+									)}
+									{const usable = $derived(set.weight ?? set.targetWeight ?? load)}
+									<div class="max-md:col-span-full">
+										<p class="text-sm md:pt-2.5">
+											<span class="font-medium">{i + 1}. {SET_TYPE_LABEL[set.type]}</span>
+											<span class="text-soft">{targetLabel(set, velocity, unit())}</span>
 											{#if load}<span class="block text-accent">
 													Suggested {formatted(load)}
 												</span>{/if}
+											{#if velocity}
+												{const loss = $derived(velocityLoss(set))}
+												{#if loss !== null}<span class="block">{loss}% velocity loss</span>{/if}
+												{#each velocityNotes(set) as note (note)}
+													<span class="block text-warning">{note}</span>
+												{/each}
+											{/if}
+											{#if Math.abs(gap(set)) >= 1}
+												<span class="block text-warning">
+													{Math.abs(gap(set))} RPE {gap(set) > 0 ? 'harder' : 'easier'} than planned
+												</span>
+											{/if}
+										</p>
+										{#if set.status === 'pending' && usable !== null && (set.weight === null || (set.reps === null && set.type !== 'amrap'))}
+											<button
+												type="button"
+												class="btn mt-1"
+												onclick={() => useTarget(set, exercise, load)}
+											>
+												Use {formatted(usable)}{set.type === 'amrap'
+													? ''
+													: ` × ${set.reps ?? set.targetReps}`}<span class="sr-only">
+													, set {i + 1} of {name}
+												</span>
+											</button>
 										{/if}
-										{#if velocity}
-											{const loss = $derived(velocityLoss(set))}
-											{#if loss !== null}<span class="block">{loss}% velocity loss</span>{/if}
-											{#each velocityNotes(set) as note (note)}
-												<span class="block text-warning">{note}</span>
-											{/each}
-										{/if}
-										{#if Math.abs(gap(set)) >= 1}
-											<span class="block text-warning">
-												{Math.abs(gap(set))} RPE {gap(set) > 0 ? 'harder' : 'easier'} than planned
-											</span>
-										{/if}
-									</p>
+									</div>
 									<NumberInput
 										label="{name} set {i + 1} weight in {unit()}"
 										placeholder={unit()}
@@ -419,6 +488,16 @@
 											comments
 											label="set {i + 1} of {name}"
 										/>
+										{#if set.extra}
+											<button
+												type="button"
+												class="btn btn-ghost btn-icon hover:text-error focus-visible:text-error"
+												aria-label="Remove set {i + 1} of {name}"
+												onclick={() => askRemove(set, exercise)}
+											>
+												<Trash size={16} />
+											</button>
+										{/if}
 										<!--
 											Gone from a done set, where one press would wipe what was lifted. It keeps its
 											space, and comes after the video button so that Tab from RPE has a target that stays.
@@ -440,7 +519,12 @@
 					</ol>
 
 					<div class="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
-						<button type="button" class="btn" onclick={() => addSet(exercise)}>
+						<button
+							id="add-{exercise.id}"
+							type="button"
+							class="btn"
+							onclick={() => addSet(exercise)}
+						>
 							<Plus size={16} />Add set
 						</button>
 						<input
@@ -481,6 +565,14 @@
 
 	<RestTimer bind:endsAt={restEnds} sound={store.db.settings.restTimerSound} />
 
+	<Confirm
+		bind:open={confirmingRemove}
+		title="Remove this set?"
+		body="What was entered for it and its video are deleted. This cannot be undone."
+		action="Remove set"
+		danger
+		onconfirm={removeSet}
+	/>
 	<Confirm
 		bind:open={finishing}
 		title="Finish this workout?"

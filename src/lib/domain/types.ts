@@ -122,6 +122,8 @@ export const loggedSetSchema = keeping(
 		rpe: rpe.nullable(),
 		// Mean concentric velocity of the best rep, in m/s. Absent unless the athlete entered one.
 		velocity: velocity.nullable().optional(),
+		// Added during the workout rather than planned, so it can be removed again.
+		extra: z.boolean().optional(),
 		lastVelocity: velocity.nullable().optional(),
 		status: z.enum(['pending', 'done', 'skipped']),
 		video: videoSchema.optional()

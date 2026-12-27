@@ -118,7 +118,7 @@
 					<p class="text-sm text-soft">{exercise.description}</p>
 					{#if instructions[exercise.id]}
 						<details class="text-sm text-soft">
-							<summary class="cursor-pointer py-1 hover:text-ink">How to perform</summary>
+							<summary class="cursor-pointer py-1.5 hover:text-ink">How to perform</summary>
 							<p class="max-w-[65ch] pt-1">{instructions[exercise.id]}</p>
 						</details>
 					{/if}

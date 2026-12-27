@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	currentWeek,
+	fillPlanned,
 	finishSession,
 	isSkipped,
 	lastTime,
@@ -12,7 +13,7 @@ import {
 } from './log.ts';
 import { exerciseLibrary } from '../data/exercises.ts';
 import { sessionSchema } from './types.ts';
-import type { Athlete, Day, Session } from './types.ts';
+import type { Athlete, Day, LoggedSet, Session } from './types.ts';
 
 const athlete: Athlete = {
 	name: 'Test lifter',
@@ -152,3 +153,32 @@ test('skipping an exercise leaves its done sets alone, and so does unskipping', 
 	assert.deepEqual(statuses(), ['done', 'pending']);
 	assert.equal(isSkipped(sets), false);
 });
+
+test('filling from the plan leaves typed values, RPE and AMRAP reps alone', () => {
+	const planned = toSet({});
+	fillPlanned(planned);
+	assert.deepEqual([planned.weight, planned.reps, planned.rpe], [100, 5, null]);
+
+	const typed = toSet({ weight: 90 });
+	fillPlanned(typed);
+	assert.equal(typed.weight, 90);
+
+	const suggested = toSet({ targetWeight: null, type: 'amrap' });
+	fillPlanned(suggested, 80);
+	assert.deepEqual([suggested.weight, suggested.reps], [80, null]);
+});
+
+function toSet(change: Partial<LoggedSet>): LoggedSet {
+	return {
+		id: 'x',
+		type: 'working',
+		targetReps: 5,
+		targetWeight: 100,
+		targetRpe: 8,
+		weight: null,
+		reps: null,
+		rpe: null,
+		status: 'pending',
+		...change
+	};
+}

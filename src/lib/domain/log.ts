@@ -66,6 +66,15 @@ export function settle(set: LoggedSet, entered: number | null) {
 	}
 }
 
+/**
+ * Fills the empty weight and reps with what was planned, `load` standing in where no weight was.
+ * RPE stays the athlete's to judge, and so do the reps of an AMRAP set.
+ */
+export function fillPlanned(set: LoggedSet, load: number | null = null) {
+	set.weight ??= set.targetWeight ?? load;
+	if (set.type !== 'amrap') set.reps ??= set.targetReps;
+}
+
 /** Nothing is left to do and something was skipped, so the exercise can be unskipped. */
 export const isSkipped = (sets: LoggedSet[]) =>
 	sets.every((s) => s.status !== 'pending') && sets.some((s) => s.status === 'skipped');

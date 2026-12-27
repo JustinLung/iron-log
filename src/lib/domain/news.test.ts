@@ -4,6 +4,14 @@ import assert from 'node:assert/strict';
 import { athleteNews, coachNews, replyKey, replySignature, newsKey, signature } from './news.ts';
 import { createSeed } from '../data/seed.ts';
 
+const comment = (author: 'coach' | 'athlete', createdAt: number) => ({
+	id: `c${createdAt}`,
+	videoId: 'v',
+	author,
+	text: 'x',
+	createdAt
+});
+
 test('a session is news until opened, and again when the athlete adds to it', () => {
 	const log = createSeed('2026-12-26');
 	const session = log.sessions.filter((s) => s.status === 'completed').at(-1)!;
@@ -28,13 +36,6 @@ test('comments are news to the other side until opened, and deleting one is not'
 	const [{ id, log }] = createSampleWorkspace('2026-12-26').athletes;
 	const session = log.sessions.toSorted((a, b) => b.date.localeCompare(a.date))[0];
 	session.exercises[0].sets[0].video = { id: 'v', name: 'a.mp4', size: 1, addedAt: 0 };
-	const comment = (author: 'coach' | 'athlete', createdAt: number) => ({
-		id: `c${createdAt}`,
-		videoId: 'v',
-		author,
-		text: 'x',
-		createdAt
-	});
 	log.comments = [comment('coach', 1), comment('coach', 2)];
 	const read = { [replyKey(id, session.id)]: replySignature(session, log.comments) };
 	assert.equal(athleteNews(id, log, {}).length, 1);
@@ -53,4 +54,21 @@ test('comments are news to the other side until opened, and deleting one is not'
 	assert.equal(about(opened), false);
 	log.comments.push(comment('athlete', 9));
 	assert.equal(about(opened), true);
+});
+
+test('marking everything as its news says clears it all', () => {
+	const { athletes } = createSampleWorkspace('2026-12-26');
+	const mark = (items: { key: string; signature: string }[]) =>
+		Object.fromEntries(items.map((item) => [item.key, item.signature]));
+	const news = coachNews(athletes, {}, '2026-12-26');
+	assert.ok(news.length > 10);
+	assert.deepEqual(coachNews(athletes, mark(news), '2026-12-26'), []);
+
+	const [{ id, log }] = athletes;
+	const session = log.sessions.at(-1)!;
+	session.exercises[0].sets[0].video = { id: 'v', name: 'a.mp4', size: 1, addedAt: 0 };
+	log.comments = [comment('coach', 5)];
+	const replies = athleteNews(id, log, {});
+	assert.equal(replies.length, 1);
+	assert.deepEqual(athleteNews(id, log, mark(replies)), []);
 });

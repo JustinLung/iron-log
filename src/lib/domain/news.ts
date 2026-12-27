@@ -32,7 +32,10 @@ export function signature(session: Session, comments: VideoComment[] = []) {
 
 export const newsKey = (athleteId: string, sessionId: string) => `${athleteId}/${sessionId}`;
 
-/** What athletes have logged that the coach has not opened yet. */
+/**
+ * What athletes have logged that the coach has not opened yet. Each comes with the `key` and
+ * `signature` that mark it as opened.
+ */
 export function coachNews(
 	athletes: { id: string; log: Db }[],
 	seen: Record<string, string>,
@@ -49,8 +52,10 @@ export function coachNews(
 				// A comment on an old session is still new.
 				const recent = session.date >= from || said.some((c) => c.createdAt >= Date.parse(from));
 				if (!recent || (!done && !videos && !notes)) return [];
-				const opened = seen[newsKey(id, session.id)]?.split('|');
-				const now = signature(session, log.comments).split('|');
+				const key = newsKey(id, session.id);
+				const current = signature(session, log.comments);
+				const opened = seen[key]?.split('|');
+				const now = current.split('|');
 				// The comment part only counts when it is newer than what was opened.
 				if (
 					opened &&
@@ -67,7 +72,16 @@ export function coachNews(
 				const text =
 					`${log.athlete.name} ${done ? 'finished' : 'logged'} ${session.name}` +
 					(extras.length ? `, with ${extras.join(' and ')}` : '');
-				return [{ athleteId: id, sessionId: session.id, date: session.date, text }];
+				return [
+					{
+						athleteId: id,
+						sessionId: session.id,
+						date: session.date,
+						text,
+						key,
+						signature: current
+					}
+				];
 			})
 		)
 		.sort((a, b) => b.date.localeCompare(a.date));
@@ -83,10 +97,12 @@ export const replySignature = (session: Session, comments: VideoComment[]) =>
 export function athleteNews(athleteId: string, log: Db, seen: Record<string, string>) {
 	return log.sessions
 		.flatMap((session) => {
-			const said = latest(commentsBy('coach', session, log.comments));
-			if (!said || Number(seen[replyKey(athleteId, session.id)] ?? 0) >= said) return [];
+			const signature = replySignature(session, log.comments);
+			const said = Number(signature);
+			const key = replyKey(athleteId, session.id);
+			if (!said || Number(seen[key] ?? 0) >= said) return [];
 			const text = `Your coach commented on ${session.name}`;
-			return [{ sessionId: session.id, date: session.date, text }];
+			return [{ sessionId: session.id, date: session.date, text, key, signature }];
 		})
 		.sort((a, b) => b.date.localeCompare(a.date));
 }

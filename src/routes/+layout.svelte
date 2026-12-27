@@ -21,7 +21,7 @@
 	import { athleteNews, coachNews } from '$lib/domain/news';
 	import type { Conflict } from '$lib/domain/send';
 	import { changeKey, describeHidden } from '$lib/domain/sync';
-	import { seenSessions } from '$lib/seen.svelte';
+	import { markSeen, seenSessions } from '$lib/seen.svelte';
 	import { pageItems, staggerIn } from '$lib/motion';
 	import { NAV, initials, isActive } from '$lib/nav';
 	import { store } from '$lib/store/db.svelte';
@@ -34,6 +34,7 @@
 	let notices = $state(false);
 	let discarding = $state(false);
 	let main = $state<HTMLElement>();
+	let bell = $state<HTMLButtonElement>();
 	// Derived, so that query changes (tabs, ranges) do not replay the entrance.
 	const path = $derived(page.url.pathname);
 
@@ -85,29 +86,25 @@
 		store.ready ? store.db.sessions.find((s) => s.status === 'in_progress') : undefined
 	);
 
+	/** Everything unopened, including what is too far down to be listed. */
+	// Only a coach's news names an athlete: opening it switches to them.
+	type News = ReturnType<typeof athleteNews>[number] & { athleteId?: string };
+	const news = $derived.by((): News[] => {
+		if (!store.ready) return [];
+		return store.isCoach
+			? coachNews(store.workspace.athletes, seenSessions(), today())
+			: athleteNews(store.workspace.activeId, store.db, seenSessions());
+	});
+
 	const notifications = $derived.by(() => {
 		if (!store.ready) return [];
-		const list: { text: string; href: string; athleteId?: string }[] = [];
-		if (store.isCoach) {
-			for (const news of coachNews(store.workspace.athletes, seenSessions(), today()).slice(
-				0,
-				10
-			)) {
-				list.push({
-					text: `${news.text}, ${formatDate(news.date)}`,
-					href: `/sessions/${news.sessionId}`,
-					athleteId: news.athleteId
-				});
-			}
-		} else {
-			const replies = athleteNews(store.workspace.activeId, store.db, seenSessions());
-			for (const news of replies.slice(0, 10)) {
-				list.push({
-					text: `${news.text}, ${formatDate(news.date)}`,
-					href: `/sessions/${news.sessionId}`
-				});
-			}
-		}
+		const list: { text: string; href: string; athleteId?: string }[] = news
+			.slice(0, 10)
+			.map((item) => ({
+				text: `${item.text}, ${formatDate(item.date)}`,
+				href: `/sessions/${item.sessionId}`,
+				athleteId: item.athleteId
+			}));
 		if (openSession) {
 			list.push({
 				text: `${openSession.name} is still in progress`,
@@ -150,6 +147,13 @@
 		const date = item.date ? ` of ${formatDate(item.date)}` : '';
 		const who = store.workspace.athletes.find((a) => a.id === athleteId)?.log.athlete.name;
 		return `${what}${name}${date}${store.isCoach && who ? ` (${who})` : ''}`;
+	}
+
+	/** Reminders stay: they go when what they are about does. */
+	function markAllRead() {
+		markSeen(Object.fromEntries(news.map((item) => [item.key, item.signature])));
+		// The button goes with the news, which would drop focus to the top of the page.
+		bell?.focus();
 	}
 
 	function quickStart() {
@@ -274,6 +278,7 @@
 				</div>
 				<div class="relative">
 					<button
+						bind:this={bell}
 						type="button"
 						class="btn btn-ghost btn-icon"
 						aria-expanded={notices}
@@ -286,24 +291,33 @@
 						{/if}
 					</button>
 					{#if notices}
-						<ul
+						<div
 							class="absolute right-0 mt-2 max-h-[70dvh] w-72 max-w-[80vw] overflow-y-auto rounded-panel border border-line bg-raised p-1.5 text-sm max-sm:-right-24"
 						>
-							<!-- Two sessions can share a name and date, and one session can have two notices. -->
-							{#each notifications as notice (`${notice.athleteId} ${notice.href} ${notice.text}`)}
-								<li>
-									<a
-										href={notice.href}
-										class="block rounded-control p-2.5 hover:bg-card"
-										onclick={() => notice.athleteId && store.select(notice.athleteId)}
-									>
-										{notice.text}
-									</a>
-								</li>
-							{:else}
-								<li class="p-2.5 text-soft">Nothing needs your attention.</li>
-							{/each}
-						</ul>
+							{#if news.length}
+								<div class="flex justify-end border-b border-line pb-1.5">
+									<button type="button" class="btn btn-ghost" onclick={markAllRead}>
+										Mark all read
+									</button>
+								</div>
+							{/if}
+							<ul>
+								<!-- Two sessions can share a name and date, and one session can have two notices. -->
+								{#each notifications as notice (`${notice.athleteId} ${notice.href} ${notice.text}`)}
+									<li>
+										<a
+											href={notice.href}
+											class="block rounded-control p-2.5 hover:bg-card"
+											onclick={() => notice.athleteId && store.select(notice.athleteId)}
+										>
+											{notice.text}
+										</a>
+									</li>
+								{:else}
+									<li class="p-2.5 text-soft">Nothing needs your attention.</li>
+								{/each}
+							</ul>
+						</div>
 					{/if}
 				</div>
 				<a href="/profile" class="btn btn-ghost btn-icon max-sm:hidden" aria-label="Profile">

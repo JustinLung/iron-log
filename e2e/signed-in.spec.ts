@@ -277,3 +277,42 @@ test('the session log fits narrow and wide screens', async ({ page, context }) =
 		).toBe(0);
 	}
 });
+
+test('mark all read clears every workout notice, on the account too', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.rows('profiles')[0].is_coach = true;
+	// A coach sees other people's athletes, not their own.
+	fake.rows('athletes')[0].profile_id = '33333333-3333-3333-3333-333333333333';
+	const date = new Date().toLocaleDateString('sv');
+	// More than are listed, so that the hidden ones must not move up into the list.
+	for (let i = 1; i <= 12; i++) {
+		fake.add('sessions', {
+			id: `n${i}`,
+			date,
+			dayId: null,
+			week: 'Week 1',
+			durationMin: 60,
+			name: `Session ${i}`,
+			status: 'completed',
+			startedAt: null,
+			notes: '',
+			exercises: []
+		});
+	}
+	await fake.attach(context);
+	await signIn(page, '/');
+	const bell = page.getByRole('button', { name: /^Notifications/ });
+	await expect(bell).toHaveAccessibleName('Notifications, 10');
+	await bell.click();
+	await page.getByRole('button', { name: 'Mark all read' }).click();
+
+	await expect(bell).toHaveAccessibleName('Notifications, 0');
+	await expect(bell).toBeFocused();
+	await expect(page.getByText('Nothing needs your attention.')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Mark all read' })).toHaveCount(0);
+	await expect.poll(() => fake.rows('seen').length).toBe(12);
+	// Read from the account alone, as another device would.
+	await page.evaluate(() => localStorage.removeItem('ironlog:seen'));
+	await page.reload();
+	await expect(bell).toHaveAccessibleName('Notifications, 0');
+});

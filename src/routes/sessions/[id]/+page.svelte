@@ -91,7 +91,7 @@
 			? [newsKey(id, session.id), signature(session, store.db.comments)]
 			: [replyKey(id, session.id), replySignature(session, store.db.comments)];
 		// Nothing to remember for an athlete whose coach has said nothing.
-		if (current !== '0') untrack(() => markSeen(key, current));
+		if (current !== '0') untrack(() => markSeen({ [key]: current }));
 	});
 
 	// A phone on the floor should still show the timer between sets.

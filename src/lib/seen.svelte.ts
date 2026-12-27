@@ -37,18 +37,24 @@ async function send() {
 	}
 }
 
-export function markSeen(key: string, signature: string) {
+/** Signatures by key, saved to the account in one write. */
+export function markSeen(entries: Record<string, string>) {
 	const stored = read();
-	if (stored[key] !== signature) {
-		stored[key] = signature;
+	const changed = Object.fromEntries(
+		Object.entries(entries).filter(([key, value]) => stored[key] !== value)
+	);
+	if (Object.keys(changed).length) {
+		Object.assign(stored, changed);
 		store(stored);
 		if (supabase) {
-			unsent[key] = signature;
+			Object.assign(unsent, changed);
 			// Tried again at the next sync.
 			send().catch(() => {});
 		}
 	}
-	if (seen[key] !== signature) seen = { ...stored, [key]: signature };
+	if (Object.entries(entries).some(([key, value]) => seen[key] !== value)) {
+		seen = { ...stored, ...entries };
+	}
 }
 
 /** Brings this device and the account up to date with each other, for the athletes shown. */

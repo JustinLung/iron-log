@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { shown, unit } from '$lib/units';
+	import { shown, unit } from '$lib/utils/units';
 	import { targetLabel, velocityLoss, velocityNotes } from '$lib/domain/calc';
 	import CheckIn from './CheckIn.svelte';
-	import VideoButton from './VideoButton.svelte';
+	import VideoButton from '$lib/components/video/VideoButton.svelte';
 	import { SET_TYPE_LABEL, type LoggedSet, type Session } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 

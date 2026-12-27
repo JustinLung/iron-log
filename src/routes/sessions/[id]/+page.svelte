@@ -1,7 +1,7 @@
 <script lang="ts">
-	import PlateCalculator from '$lib/components/PlateCalculator.svelte';
+	import PlateCalculator from '$lib/components/workout/PlateCalculator.svelte';
 	import { fromUnit, toUnit } from '$lib/domain/units';
-	import { shown, unit, volume, weight as formatted } from '$lib/units';
+	import { shown, unit, volume, weight as formatted } from '$lib/utils/units';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
@@ -10,14 +10,14 @@
 	import Video from '@lucide/svelte/icons/video';
 	import Check from '@lucide/svelte/icons/check';
 	import Plus from '@lucide/svelte/icons/plus';
-	import CheckIn from '$lib/components/CheckIn.svelte';
-	import Confirm from '$lib/components/Confirm.svelte';
-	import Empty from '$lib/components/Empty.svelte';
-	import NumberInput from '$lib/components/NumberInput.svelte';
-	import RestTimer from '$lib/components/RestTimer.svelte';
-	import SessionReadout from '$lib/components/SessionReadout.svelte';
-	import VideoButton from '$lib/components/VideoButton.svelte';
-	import VelocityInputs from '$lib/components/VelocityInputs.svelte';
+	import CheckIn from '$lib/components/workout/CheckIn.svelte';
+	import Confirm from '$lib/components/ui/Confirm.svelte';
+	import Empty from '$lib/components/ui/Empty.svelte';
+	import NumberInput from '$lib/components/ui/NumberInput.svelte';
+	import RestTimer from '$lib/components/workout/RestTimer.svelte';
+	import SessionReadout from '$lib/components/workout/SessionReadout.svelte';
+	import VideoButton from '$lib/components/video/VideoButton.svelte';
+	import VelocityInputs from '$lib/components/workout/VelocityInputs.svelte';
 	import {
 		sessionVolume,
 		suggestLoad,
@@ -28,9 +28,9 @@
 	import { finishSession, settle } from '$lib/domain/log';
 	import { formatClock, formatDate } from '$lib/domain/date';
 	import { newsKey, replyKey, replySignature, signature } from '$lib/domain/news';
-	import { markSeen } from '$lib/seen.svelte';
-	import { primeSound } from '$lib/sound';
-	import { keepAwake } from '$lib/wake';
+	import { markSeen } from '$lib/state/seen.svelte';
+	import { primeSound } from '$lib/utils/sound';
+	import { keepAwake } from '$lib/utils/wake';
 	import { SET_TYPE_LABEL, type LoggedExercise, type LoggedSet } from '$lib/domain/types';
 	import { sessionVideoIds } from '$lib/domain/video';
 	import { store, uid } from '$lib/store/db.svelte';

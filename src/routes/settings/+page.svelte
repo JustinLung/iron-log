@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { DEFAULT_STEP } from '$lib/domain/units';
-	import Confirm from '$lib/components/Confirm.svelte';
-	import ImportLog from '$lib/components/ImportLog.svelte';
+	import Confirm from '$lib/components/ui/Confirm.svelte';
+	import ImportLog from '$lib/components/account/ImportLog.svelte';
 	import { sessionsCsv } from '$lib/domain/csv';
 	import { today } from '$lib/domain/date';
 	import { dbSchema, type Db, type Unit } from '$lib/domain/types';

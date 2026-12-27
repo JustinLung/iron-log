@@ -1,10 +1,10 @@
 <script lang="ts">
-	import WeightClassSelect from './WeightClassSelect.svelte';
+	import WeightClassSelect from '$lib/components/athlete/WeightClassSelect.svelte';
 	import { competitionSchema, type Competition } from '$lib/domain/types';
 	import { today } from '$lib/domain/date';
-	import { linkErrors, parseForm } from '$lib/forms';
+	import { linkErrors, parseForm } from '$lib/utils/forms';
 	import { keep, unitMessage } from '$lib/domain/units';
-	import { shown, unit } from '$lib/units';
+	import { shown, unit } from '$lib/utils/units';
 	import { store, uid } from '$lib/store/db.svelte';
 
 	let { competition, onsave }: { competition?: Competition; onsave: (value: Competition) => void } =

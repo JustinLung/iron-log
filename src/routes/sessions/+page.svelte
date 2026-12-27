@@ -1,14 +1,14 @@
 <script lang="ts">
-	import BackLink from '$lib/components/BackLink.svelte';
-	import { volume } from '$lib/units';
+	import BackLink from '$lib/components/ui/BackLink.svelte';
+	import { volume } from '$lib/utils/units';
 	import { page } from '$app/state';
-	import Empty from '$lib/components/Empty.svelte';
-	import UpcomingList from '$lib/components/UpcomingList.svelte';
+	import Empty from '$lib/components/ui/Empty.svelte';
+	import UpcomingList from '$lib/components/workout/UpcomingList.svelte';
 	import { sessionVolume } from '$lib/domain/calc';
 	import { formatFullDate } from '$lib/domain/date';
 	import { videoSuffix } from '$lib/domain/video';
 	import { store } from '$lib/store/db.svelte';
-	import { setParam } from '$lib/url';
+	import { setParam } from '$lib/utils/url';
 
 	const SIZE = 15;
 	const all = $derived([...store.db.sessions].sort((a, b) => b.date.localeCompare(a.date)));

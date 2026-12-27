@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import Confirm from './Confirm.svelte';
+	import Confirm from '$lib/components/ui/Confirm.svelte';
 	import { store } from '$lib/store/db.svelte';
 	import { acceptLink, inviteCoach, readLinks, removeLink, type Link } from '$lib/store/remote';
 

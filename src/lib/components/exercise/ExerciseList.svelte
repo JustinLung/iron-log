@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { shown, unit } from '$lib/units';
+	import { shown, unit } from '$lib/utils/units';
 	import ExerciseEditor from './ExerciseEditor.svelte';
 	import ExerciseRow from './ExerciseRow.svelte';
-	import LastTime from './LastTime.svelte';
-	import LogSheet from './LogSheet.svelte';
-	import VideoButton from './VideoButton.svelte';
+	import LastTime from '$lib/components/workout/LastTime.svelte';
+	import LogSheet from '$lib/components/workout/LogSheet.svelte';
+	import VideoButton from '$lib/components/video/VideoButton.svelte';
 	import { prescribe } from '$lib/domain/log';
 	import type { Day, Week } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';

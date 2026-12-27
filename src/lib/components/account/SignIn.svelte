@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { z } from 'zod';
-	import { linkErrors, parseForm } from '$lib/forms';
+	import { linkErrors, parseForm } from '$lib/utils/forms';
 	import { store } from '$lib/store/db.svelte';
 	import { supabase } from '$lib/store/supabase';
 

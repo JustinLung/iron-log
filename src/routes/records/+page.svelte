@@ -1,14 +1,14 @@
 <script lang="ts">
-	import BackLink from '$lib/components/BackLink.svelte';
+	import BackLink from '$lib/components/ui/BackLink.svelte';
 	import { bySet } from '$lib/domain/records';
 	import { fromUnit, unitMessage } from '$lib/domain/units';
-	import { shown, unit } from '$lib/units';
+	import { shown, unit } from '$lib/utils/units';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Confirm from '$lib/components/Confirm.svelte';
-	import Empty from '$lib/components/Empty.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Segmented from '$lib/components/Segmented.svelte';
-	import VideoButton from '$lib/components/VideoButton.svelte';
+	import Confirm from '$lib/components/ui/Confirm.svelte';
+	import Empty from '$lib/components/ui/Empty.svelte';
+	import Modal from '$lib/components/ui/Modal.svelte';
+	import Segmented from '$lib/components/ui/Segmented.svelte';
+	import VideoButton from '$lib/components/video/VideoButton.svelte';
 	import {
 		e1rm,
 		e1rmSets,
@@ -20,10 +20,10 @@
 	} from '$lib/domain/calc';
 	import { formatFullDate, today } from '$lib/domain/date';
 	import { COMPETITION_ID, recordSchema, type Lift } from '$lib/domain/types';
-	import { linkErrors, parseForm } from '$lib/forms';
-	import { swapIn } from '$lib/motion';
+	import { linkErrors, parseForm } from '$lib/utils/forms';
+	import { swapIn } from '$lib/utils/motion';
 	import { store, uid } from '$lib/store/db.svelte';
-	import { param, setParam } from '$lib/url';
+	import { param, setParam } from '$lib/utils/url';
 
 	const TABS = [
 		['squat', 'Squat'],

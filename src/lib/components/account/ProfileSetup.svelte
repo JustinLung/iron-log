@@ -1,8 +1,8 @@
 <script lang="ts">
-	import CategoryFields from './CategoryFields.svelte';
+	import CategoryFields from '$lib/components/athlete/CategoryFields.svelte';
 	import { athleteSchema, type Unit } from '$lib/domain/types';
 	import { fromUnit, unitMessage } from '$lib/domain/units';
-	import { linkErrors, parseForm } from '$lib/forms';
+	import { linkErrors, parseForm } from '$lib/utils/forms';
 	import { store } from '$lib/store/db.svelte';
 
 	let errors = $state<Record<string, string>>({});

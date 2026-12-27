@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import Segmented from './Segmented.svelte';
+	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import type { Role } from '$lib/domain/workspace';
-	import { NAV, isActive } from '$lib/nav';
+	import { NAV, isActive } from '$lib/utils/nav';
 	import { store } from '$lib/store/db.svelte';
 
 	const ROLES = [

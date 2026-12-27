@@ -1,14 +1,14 @@
 <script lang="ts">
 	import PlateCalculator from './PlateCalculator.svelte';
 	import { fromUnit, toUnit } from '$lib/domain/units';
-	import { shown as inUnit, unit } from '$lib/units';
+	import { shown as inUnit, unit } from '$lib/utils/units';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import Check from '@lucide/svelte/icons/check';
 	import X from '@lucide/svelte/icons/x';
 	import LastTime from './LastTime.svelte';
-	import Modal from './Modal.svelte';
-	import NumberInput from './NumberInput.svelte';
-	import VideoButton from './VideoButton.svelte';
+	import Modal from '$lib/components/ui/Modal.svelte';
+	import NumberInput from '$lib/components/ui/NumberInput.svelte';
+	import VideoButton from '$lib/components/video/VideoButton.svelte';
 	import VelocityInputs from './VelocityInputs.svelte';
 	import { rowLabel, suggestLoad, velocityLoss, velocityNotes } from '$lib/domain/calc';
 	import { isSkipped, lastTime, prescribe, settle, toggleSkipped } from '$lib/domain/log';

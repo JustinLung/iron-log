@@ -1,10 +1,10 @@
 <script lang="ts">
 	import Calculator from '@lucide/svelte/icons/calculator';
-	import Modal from './Modal.svelte';
-	import NumberInput from './NumberInput.svelte';
+	import Modal from '$lib/components/ui/Modal.svelte';
+	import NumberInput from '$lib/components/ui/NumberInput.svelte';
 	import { BARS, PLATES, platesPerSide, warmupSets } from '$lib/domain/lifting';
 	import { toUnit } from '$lib/domain/units';
-	import { shown, unit } from '$lib/units';
+	import { shown, unit } from '$lib/utils/units';
 
 	/** What goes on the bar, and how to work up to it. `target` is in kg. */
 	let { name, target }: { name: string; target: number | null } = $props();

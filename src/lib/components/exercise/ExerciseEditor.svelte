@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { fromUnit, toUnit } from '$lib/domain/units';
-	import { shown, unit } from '$lib/units';
+	import { shown, unit } from '$lib/utils/units';
 	import type { Snippet } from 'svelte';
-	import Confirm from './Confirm.svelte';
-	import Modal from './Modal.svelte';
+	import Confirm from '$lib/components/ui/Confirm.svelte';
+	import Modal from '$lib/components/ui/Modal.svelte';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash from '@lucide/svelte/icons/trash-2';
-	import NumberInput from './NumberInput.svelte';
+	import NumberInput from '$lib/components/ui/NumberInput.svelte';
 	import { resolveWeight } from '$lib/domain/calc';
 	import {
 		LIFTS,

@@ -30,5 +30,5 @@ Tokens live in `src/lib/css/app.css` (`@theme`). Use them; do not hard-code colo
 - Never carry meaning by colour alone.
 - Edges that identify a control or a selected state need 3:1. Do not dim text with opacity, except on disabled controls.
 - Anything that deletes or replaces data asks first.
-- Form errors are visible text, tied to their control (`linkErrors` in `$lib/forms`).
+- Form errors are visible text, tied to their control (`linkErrors` in `$lib/utils/forms`).
 - Charts offer their data as a table, and lines differ by dash pattern, not only colour.

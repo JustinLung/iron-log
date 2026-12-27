@@ -3,14 +3,14 @@
 	import { fromUnit, unitMessage } from '$lib/domain/units';
 	import { goto } from '$app/navigation';
 	import Plus from '@lucide/svelte/icons/plus';
-	import CoachLinks from '$lib/components/CoachLinks.svelte';
-	import Confirm from '$lib/components/Confirm.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import CategoryFields from '$lib/components/CategoryFields.svelte';
+	import CoachLinks from '$lib/components/account/CoachLinks.svelte';
+	import Confirm from '$lib/components/ui/Confirm.svelte';
+	import Modal from '$lib/components/ui/Modal.svelte';
+	import CategoryFields from '$lib/components/athlete/CategoryFields.svelte';
 	import { completedSessions, consistency } from '$lib/domain/calc';
 	import { addDays, formatDate, today } from '$lib/domain/date';
 	import { athleteSchema } from '$lib/domain/types';
-	import { linkErrors, parseForm } from '$lib/forms';
+	import { linkErrors, parseForm } from '$lib/utils/forms';
 	import { store } from '$lib/store/db.svelte';
 	import { removeLink } from '$lib/store/remote';
 

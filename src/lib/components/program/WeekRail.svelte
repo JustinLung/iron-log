@@ -4,7 +4,7 @@
 	import { currentWeek, dayDone } from '$lib/domain/log';
 	import type { Block } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
-	import { setParams } from '$lib/url';
+	import { setParams } from '$lib/utils/url';
 
 	let { block, weekIndex }: { block: Block; weekIndex: number } = $props();
 

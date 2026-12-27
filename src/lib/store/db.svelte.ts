@@ -26,7 +26,7 @@ import {
 } from '$lib/domain/outbox';
 import { parseCache, serializeCache } from '$lib/domain/cache';
 import { combine, sendAll, type Conflict, type Sent } from '$lib/domain/send';
-import { syncSeen } from '$lib/seen.svelte';
+import { syncSeen } from '$lib/state/seen.svelte';
 import { readCopy, removeCopy, writeCopy } from './offline';
 import { today, weekStart, addDays } from '$lib/domain/date';
 import {

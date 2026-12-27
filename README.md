@@ -83,16 +83,18 @@ client-only (`src/routes/+layout.ts`).
 
 ## Layout
 
-| Path                               | Holds                                                   |
-| ---------------------------------- | ------------------------------------------------------- |
-| `src/lib/domain`                   | Zod schemas, types and all calculations (no UI imports) |
-| `src/lib/data`                     | Exercise library and the generated sample athletes      |
-| `src/lib/store`                    | The only place the training log is read or written      |
-| `src/lib/components`, `src/routes` | UI                                                      |
-| `supabase/migrations`              | Postgres schema and row level security                  |
-| `supabase/functions`               | Edge function that removes a deleted athlete's videos   |
-| `scripts`                          | Exercise catalogue import                               |
-| [`spec`](spec/README.md)           | Project, design and motion rules                        |
+| Path                             | Holds                                                   |
+| -------------------------------- | ------------------------------------------------------- |
+| `src/lib/domain`                 | Zod schemas, types and all calculations (no UI imports) |
+| `src/lib/data`                   | Exercise library and the generated sample athletes      |
+| `src/lib/store`                  | The only place the training log is read or written      |
+| `src/lib/components`             | UI pieces, in folders by feature (`ui` holds generic)   |
+| `src/routes`                     | Pages                                                   |
+| `src/lib/state`, `src/lib/utils` | Shared view state and small browser helpers             |
+| `supabase/migrations`            | Postgres schema and row level security                  |
+| `supabase/functions`             | Edge function that removes a deleted athlete's videos   |
+| `scripts`                        | Exercise catalogue import                               |
+| [`spec`](spec/README.md)         | Project, design and motion rules                        |
 
 ## Supabase setup
 

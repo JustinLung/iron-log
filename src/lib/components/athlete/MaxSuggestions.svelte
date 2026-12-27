@@ -3,7 +3,7 @@
 	import { recentE1rm, suggestTrainingMax } from '$lib/domain/lifting';
 	import { LIFTS, LIFT_LABEL, type Lift } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
-	import { shown, weight } from '$lib/units';
+	import { shown, weight } from '$lib/utils/units';
 
 	/** For the coach: training maxes worked out from what was lifted lately. */
 	let { onuse }: { onuse: () => void } = $props();

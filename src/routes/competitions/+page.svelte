@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Chart from '$lib/components/Chart.svelte';
-	import CompetitionForm from '$lib/components/CompetitionForm.svelte';
-	import Empty from '$lib/components/Empty.svelte';
-	import Modal from '$lib/components/Modal.svelte';
+	import Chart from '$lib/components/charts/Chart.svelte';
+	import CompetitionForm from '$lib/components/competition/CompetitionForm.svelte';
+	import Empty from '$lib/components/ui/Empty.svelte';
+	import Modal from '$lib/components/ui/Modal.svelte';
 	import { dots, meetTotal, wilks } from '$lib/domain/calc';
 	import { formatDate } from '$lib/domain/date';
 	import { store } from '$lib/store/db.svelte';
-	import { shown, unit, weight } from '$lib/units';
+	import { shown, unit, weight } from '$lib/utils/units';
 
 	let creating = $state(false);
 	const list = $derived([...store.db.competitions].sort((a, b) => b.date.localeCompare(a.date)));

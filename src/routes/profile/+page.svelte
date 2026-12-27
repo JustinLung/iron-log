@@ -1,11 +1,11 @@
 <script lang="ts">
-	import MaxSuggestions from '$lib/components/MaxSuggestions.svelte';
-	import CategoryFields from '$lib/components/CategoryFields.svelte';
+	import MaxSuggestions from '$lib/components/athlete/MaxSuggestions.svelte';
+	import CategoryFields from '$lib/components/athlete/CategoryFields.svelte';
 	import { keep, unitMessage } from '$lib/domain/units';
-	import { shown, unit } from '$lib/units';
-	import CoachLinks from '$lib/components/CoachLinks.svelte';
+	import { shown, unit } from '$lib/utils/units';
+	import CoachLinks from '$lib/components/account/CoachLinks.svelte';
 	import { athleteSchema } from '$lib/domain/types';
-	import { linkErrors, parseForm } from '$lib/forms';
+	import { linkErrors, parseForm } from '$lib/utils/forms';
 	import { store } from '$lib/store/db.svelte';
 
 	let errors = $state<Record<string, string>>({});

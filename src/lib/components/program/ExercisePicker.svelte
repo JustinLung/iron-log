@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Plus from '@lucide/svelte/icons/plus';
-	import Modal from './Modal.svelte';
+	import Modal from '$lib/components/ui/Modal.svelte';
 	import { searchExercises } from '$lib/domain/search';
 	import { store } from '$lib/store/db.svelte';
 

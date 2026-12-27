@@ -5,11 +5,11 @@
 	import Dumbbell from '@lucide/svelte/icons/dumbbell';
 	import ListTree from '@lucide/svelte/icons/list-tree';
 	import Medal from '@lucide/svelte/icons/medal';
-	import { shown, unit, volume, weight } from '$lib/units';
-	import Empty from '$lib/components/Empty.svelte';
-	import Progression from '$lib/components/Progression.svelte';
-	import UpcomingList from '$lib/components/UpcomingList.svelte';
-	import Volume from '$lib/components/Volume.svelte';
+	import { shown, unit, volume, weight } from '$lib/utils/units';
+	import Empty from '$lib/components/ui/Empty.svelte';
+	import Progression from '$lib/components/charts/Progression.svelte';
+	import UpcomingList from '$lib/components/workout/UpcomingList.svelte';
+	import Volume from '$lib/components/charts/Volume.svelte';
 	import {
 		blockStatus,
 		bodyweightTrend,

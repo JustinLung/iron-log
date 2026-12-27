@@ -1,11 +1,11 @@
 <script lang="ts">
-	import BackLink from '$lib/components/BackLink.svelte';
-	import { shown, unit, weight } from '$lib/units';
-	import Chart from '$lib/components/Chart.svelte';
-	import Empty from '$lib/components/Empty.svelte';
-	import Progression from '$lib/components/Progression.svelte';
-	import Segmented from '$lib/components/Segmented.svelte';
-	import Volume from '$lib/components/Volume.svelte';
+	import BackLink from '$lib/components/ui/BackLink.svelte';
+	import { shown, unit, weight } from '$lib/utils/units';
+	import Chart from '$lib/components/charts/Chart.svelte';
+	import Empty from '$lib/components/ui/Empty.svelte';
+	import Progression from '$lib/components/charts/Progression.svelte';
+	import Segmented from '$lib/components/ui/Segmented.svelte';
+	import Volume from '$lib/components/charts/Volume.svelte';
 	import {
 		completedSessions,
 		consistency,
@@ -17,9 +17,9 @@
 	} from '$lib/domain/calc';
 	import { formatDate, today } from '$lib/domain/date';
 	import { LIFTS, LIFT_LABEL } from '$lib/domain/types';
-	import { RANGES, rangeStart } from '$lib/ranges';
+	import { RANGES, rangeStart } from '$lib/utils/ranges';
 	import { store } from '$lib/store/db.svelte';
-	import { param, setParam } from '$lib/url';
+	import { param, setParam } from '$lib/utils/url';
 
 	const range = $derived(param('range', RANGES, '6m'));
 	const from = $derived(rangeStart(range));

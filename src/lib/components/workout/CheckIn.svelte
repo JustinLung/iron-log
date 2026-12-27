@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { fromUnit, toUnit } from '$lib/domain/units';
-	import { shown, unit, weight } from '$lib/units';
+	import { shown, unit, weight } from '$lib/utils/units';
 	import BicepsFlexed from '@lucide/svelte/icons/biceps-flexed';
 	import Brain from '@lucide/svelte/icons/brain';
 	import Moon from '@lucide/svelte/icons/moon';
 	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
 	import Scale from '@lucide/svelte/icons/scale';
 	import Utensils from '@lucide/svelte/icons/utensils';
-	import NumberInput from './NumberInput.svelte';
-	import Segmented from './Segmented.svelte';
+	import NumberInput from '$lib/components/ui/NumberInput.svelte';
+	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import { FEELINGS, type Session } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 

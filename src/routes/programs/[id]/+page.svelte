@@ -3,20 +3,20 @@
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
-	import BlockPicker from '$lib/components/BlockPicker.svelte';
-	import Confirm from '$lib/components/Confirm.svelte';
-	import DayCard from '$lib/components/DayCard.svelte';
-	import DayEditor from '$lib/components/DayEditor.svelte';
-	import Empty from '$lib/components/Empty.svelte';
-	import NumberInput from '$lib/components/NumberInput.svelte';
-	import WeekRail from '$lib/components/WeekRail.svelte';
+	import BlockPicker from '$lib/components/program/BlockPicker.svelte';
+	import Confirm from '$lib/components/ui/Confirm.svelte';
+	import DayCard from '$lib/components/program/DayCard.svelte';
+	import DayEditor from '$lib/components/program/DayEditor.svelte';
+	import Empty from '$lib/components/ui/Empty.svelte';
+	import NumberInput from '$lib/components/ui/NumberInput.svelte';
+	import WeekRail from '$lib/components/program/WeekRail.svelte';
 	import { blockStatus, moveProgram } from '$lib/domain/calc';
 	import { addDays, today, weekStart } from '$lib/domain/date';
 	import { currentWeek, dayDone } from '$lib/domain/log';
 	import type { Block } from '$lib/domain/types';
-	import { swapIn } from '$lib/motion';
+	import { swapIn } from '$lib/utils/motion';
 	import { store, uid } from '$lib/store/db.svelte';
-	import { setParam, setParams } from '$lib/url';
+	import { setParam, setParams } from '$lib/utils/url';
 
 	const program = $derived(store.db.programs.find((p) => p.id === page.params.id));
 	// Without a block in the URL, the program opens on the running one, else the one that starts last.

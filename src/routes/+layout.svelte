@@ -7,25 +7,25 @@
 	import Menu from '@lucide/svelte/icons/menu';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Play from '@lucide/svelte/icons/play';
-	import CoachLinks from '$lib/components/CoachLinks.svelte';
-	import Confirm from '$lib/components/Confirm.svelte';
-	import Drawer from '$lib/components/Drawer.svelte';
-	import Empty from '$lib/components/Empty.svelte';
-	import ProfileSetup from '$lib/components/ProfileSetup.svelte';
-	import SignIn from '$lib/components/SignIn.svelte';
-	import Nav from '$lib/components/Nav.svelte';
-	import NewPassword from '$lib/components/NewPassword.svelte';
-	import ViewSwitcher from '$lib/components/ViewSwitcher.svelte';
+	import CoachLinks from '$lib/components/account/CoachLinks.svelte';
+	import Confirm from '$lib/components/ui/Confirm.svelte';
+	import Drawer from '$lib/components/ui/Drawer.svelte';
+	import Empty from '$lib/components/ui/Empty.svelte';
+	import ProfileSetup from '$lib/components/account/ProfileSetup.svelte';
+	import SignIn from '$lib/components/account/SignIn.svelte';
+	import Nav from '$lib/components/layout/Nav.svelte';
+	import NewPassword from '$lib/components/account/NewPassword.svelte';
+	import ViewSwitcher from '$lib/components/layout/ViewSwitcher.svelte';
 	import { consistency } from '$lib/domain/calc';
 	import { addDays, formatDate, today } from '$lib/domain/date';
 	import { athleteNews, coachNews } from '$lib/domain/news';
 	import type { Conflict } from '$lib/domain/send';
 	import { changeKey, describeHidden } from '$lib/domain/sync';
-	import { markSeen, seenSessions } from '$lib/seen.svelte';
-	import { pageItems, staggerIn } from '$lib/motion';
-	import { NAV, initials, isActive } from '$lib/nav';
+	import { markSeen, seenSessions } from '$lib/state/seen.svelte';
+	import { pageItems, staggerIn } from '$lib/utils/motion';
+	import { NAV, initials, isActive } from '$lib/utils/nav';
 	import { store } from '$lib/store/db.svelte';
-	import { offDay, openWorkout, startWorkout } from '$lib/workout.svelte';
+	import { offDay, openWorkout, startWorkout } from '$lib/state/workout.svelte';
 
 	let { children }: { children: Snippet } = $props();
 

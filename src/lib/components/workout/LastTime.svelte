@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { shown, unit } from '$lib/units';
+	import { shown, unit } from '$lib/utils/units';
 	import History from '@lucide/svelte/icons/history';
 	import { formatDate } from '$lib/domain/date';
 	import { lastTime, sameProtocol } from '$lib/domain/log';

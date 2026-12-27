@@ -1,17 +1,17 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Confirm from '$lib/components/Confirm.svelte';
-	import Empty from '$lib/components/Empty.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Segmented from '$lib/components/Segmented.svelte';
-	import VideoButton from '$lib/components/VideoButton.svelte';
+	import Confirm from '$lib/components/ui/Confirm.svelte';
+	import Empty from '$lib/components/ui/Empty.svelte';
+	import Modal from '$lib/components/ui/Modal.svelte';
+	import Segmented from '$lib/components/ui/Segmented.svelte';
+	import VideoButton from '$lib/components/video/VideoButton.svelte';
 	import { searchExercises } from '$lib/domain/search';
 	import { exerciseDefSchema, type ExerciseDef } from '$lib/domain/types';
-	import { linkErrors, parseForm } from '$lib/forms';
-	import { swapIn } from '$lib/motion';
+	import { linkErrors, parseForm } from '$lib/utils/forms';
+	import { swapIn } from '$lib/utils/motion';
 	import { store, uid } from '$lib/store/db.svelte';
-	import { param, setParam } from '$lib/url';
+	import { param, setParam } from '$lib/utils/url';
 
 	const CATEGORIES = [
 		['all', 'All'],

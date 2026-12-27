@@ -1,10 +1,10 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import Empty from './Empty.svelte';
+	import Empty from '$lib/components/ui/Empty.svelte';
 	import type { Planned } from '$lib/domain/calc';
 	import { formatDayDate } from '$lib/domain/date';
 	import { store } from '$lib/store/db.svelte';
-	import { startWorkout } from '$lib/workout.svelte';
+	import { startWorkout } from '$lib/state/workout.svelte';
 
 	let { plans, detail }: { plans: Planned[]; detail: Snippet<[Planned]> } = $props();
 

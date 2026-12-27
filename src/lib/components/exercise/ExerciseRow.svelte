@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { weight as formatted } from '$lib/units';
+	import { weight as formatted } from '$lib/utils/units';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { resolveWeight, rowLabel } from '$lib/domain/calc';

@@ -1,10 +1,10 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
 	import FastForward from '@lucide/svelte/icons/fast-forward';
-	import CheckIn from './CheckIn.svelte';
-	import CompletedBadge from './CompletedBadge.svelte';
-	import Confirm from './Confirm.svelte';
-	import Modal from './Modal.svelte';
+	import CheckIn from '$lib/components/workout/CheckIn.svelte';
+	import CompletedBadge from '$lib/components/ui/CompletedBadge.svelte';
+	import Confirm from '$lib/components/ui/Confirm.svelte';
+	import Modal from '$lib/components/ui/Modal.svelte';
 	import { finishSession } from '$lib/domain/log';
 	import type { Day } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';

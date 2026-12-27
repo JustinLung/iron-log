@@ -1,4 +1,4 @@
-import { addDays, today } from './domain/date.ts';
+import { addDays, today } from '../domain/date.ts';
 
 export const RANGES = [
 	['30d', '30 days', 30],

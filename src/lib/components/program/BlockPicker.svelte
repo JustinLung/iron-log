@@ -4,7 +4,7 @@
 	import { blockStatus } from '$lib/domain/calc';
 	import { formatDate, today } from '$lib/domain/date';
 	import type { Block } from '$lib/domain/types';
-	import { setParams } from '$lib/url';
+	import { setParams } from '$lib/utils/url';
 
 	let { blocks, block }: { blocks: Block[]; block: Block } = $props();
 

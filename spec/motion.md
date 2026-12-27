@@ -4,7 +4,7 @@ This is a log used between sets. Motion shows what arrived; it never makes the l
 
 ## Tools
 
-- GSAP for entrances and staggers, only through `src/lib/motion.ts`. Do not import `gsap` elsewhere.
+- GSAP for entrances and staggers, only through `src/lib/utils/motion.ts`. Do not import `gsap` elsewhere.
 - CSS transitions for hover, press and open/close states.
 - ECharts animates its own canvas; configure it in `Chart.svelte`.
 

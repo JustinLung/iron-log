@@ -3,15 +3,15 @@
 	import { today } from '$lib/domain/date';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import CompetitionForm from '$lib/components/CompetitionForm.svelte';
-	import Confirm from '$lib/components/Confirm.svelte';
-	import Empty from '$lib/components/Empty.svelte';
-	import NumberInput from '$lib/components/NumberInput.svelte';
+	import CompetitionForm from '$lib/components/competition/CompetitionForm.svelte';
+	import Confirm from '$lib/components/ui/Confirm.svelte';
+	import Empty from '$lib/components/ui/Empty.svelte';
+	import NumberInput from '$lib/components/ui/NumberInput.svelte';
 	import { bestAttempt, dots, meetTotal, wilks } from '$lib/domain/calc';
 	import { LIFTS, LIFT_LABEL, type Attempt, type Lift } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 	import { kgNote, keep, toUnit } from '$lib/domain/units';
-	import { shown, unit, weight } from '$lib/units';
+	import { shown, unit, weight } from '$lib/utils/units';
 
 	const meet = $derived(store.db.competitions.find((c) => c.id === page.params.id));
 	const total = $derived(meet ? meetTotal(meet) : 0);

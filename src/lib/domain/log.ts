@@ -1,14 +1,15 @@
-import { resolveWeight } from './calc.ts';
+import { blockStatus, resolveWeight } from './calc.ts';
+import { parseDate, weekStart } from './date.ts';
 import type { Rounding } from './units.ts';
 import type {
 	Athlete,
+	Block,
 	Day,
 	ExerciseDef,
 	LoggedSet,
 	PrescribedSet,
 	ProgramExercise,
-	Session,
-	Week
+	Session
 } from './types.ts';
 
 /** Turn a prescribed day into the sets a session logs. */
@@ -68,9 +69,14 @@ export function settle(set: LoggedSet, entered: number | null) {
 export const dayDone = (sessions: Session[], dayId: string) =>
 	sessions.some((s) => s.dayId === dayId && s.status === 'completed');
 
-/** The first week with a day still to train, or -1 when every planned day is done. */
-export const currentWeek = (weeks: Week[], sessions: Session[]) =>
-	weeks.findIndex((w) => w.days.some((d) => !dayDone(sessions, d.id)));
+/** The week of a block that a date falls in, or -1 outside the block. A missed day holds nothing back. */
+export function currentWeek(block: Pick<Block, 'startDate' | 'weeks'>, todayIso: string) {
+	if (blockStatus(block, todayIso) !== 'active') return -1;
+	const ms =
+		parseDate(weekStart(todayIso)).getTime() - parseDate(weekStart(block.startDate)).getTime();
+	// Rounded, because a week with a clock change in it is an hour short or long.
+	return Math.round(ms / 604_800_000);
+}
 
 /** The latest finished attempt at an exercise, up to a date and outside the day being looked at. */
 export function lastTime(sessions: Session[], exerciseId: string, date: string, dayId: string) {

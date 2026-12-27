@@ -25,15 +25,11 @@
 			program?.blocks.find((b) => blockStatus(b, today()) === 'active') ??
 			program?.blocks.toSorted((a, b) => a.startDate.localeCompare(b.startDate)).at(-1)
 	);
-	// Without a week in the URL, the active block opens on the week still being trained.
+	// Without a week in the URL, the active block opens on the week today falls in.
 	const weekIndex = $derived.by(() => {
 		if (!block) return 0;
 		const asked = page.url.searchParams.get('week');
-		const index = asked
-			? Number(asked) - 1 || 0
-			: blockStatus(block, today()) === 'active'
-				? currentWeek(block.weeks, store.db.sessions)
-				: 0;
+		const index = asked ? Number(asked) - 1 || 0 : currentWeek(block, today());
 		return Math.min(Math.max(index, 0), block.weeks.length - 1);
 	});
 	const week = $derived(block?.weeks[weekIndex]);

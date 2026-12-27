@@ -20,14 +20,8 @@
 		scoredMeets,
 		sessionVolume
 	} from '$lib/domain/calc';
-	import {
-		addDays,
-		formatDate,
-		formatDayDate,
-		parseDate,
-		today,
-		weekStart
-	} from '$lib/domain/date';
+	import { addDays, formatDate, formatDayDate, today } from '$lib/domain/date';
+	import { currentWeek } from '$lib/domain/log';
 	import { LIFTS, LIFT_LABEL, type Lift } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 
@@ -37,13 +31,10 @@
 			.flatMap((p) => p.blocks)
 			.find((b) => blockStatus(b, today()) === 'active')
 	);
-	const weekNumber = $derived.by(() => {
-		if (!block) return 0;
-		const ms = parseDate(weekStart(today())).getTime() - parseDate(block.startDate).getTime();
-		return Math.min(block.weeks.length, Math.max(1, Math.floor(ms / 604_800_000) + 1));
-	});
 	const blockTitle = $derived(
-		block ? `${block.name} block, week ${weekNumber} of ${block.weeks.length}` : ''
+		block
+			? `${block.name} block, week ${currentWeek(block, today()) + 1} of ${block.weeks.length}`
+			: ''
 	);
 
 	const meets = $derived(scoredMeets(store.db.competitions));

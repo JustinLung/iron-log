@@ -96,11 +96,16 @@ test('last time is the latest finished attempt before the day in view', () => {
 	assert.ok(sameProtocol(sessions[0].exercises[0].sets, sessions[1].exercises[0].sets));
 });
 
-test('the current week is the first with a day still to train', () => {
-	const week = (id: string) => ({ id, days: [{ ...day('comp-squat', 100, null), id }] });
-	const weeks = [week('a'), week('b')];
-	assert.equal(currentWeek(weeks, [logged('a', '2026-01-01')]), 1);
-	assert.equal(currentWeek(weeks, [logged('a', '2026-01-01'), logged('b', '2026-01-08')]), -1);
+test('the current week follows the date, not what has been trained', () => {
+	const week = (id: string) => ({ id, days: [] });
+	// Starts on a Monday and runs across the March clock change.
+	const block = { startDate: '2026-03-23', weeks: [week('a'), week('b'), week('c')] };
+	assert.equal(currentWeek(block, '2026-03-22'), -1);
+	assert.equal(currentWeek(block, '2026-03-23'), 0);
+	assert.equal(currentWeek(block, '2026-03-29'), 0);
+	assert.equal(currentWeek(block, '2026-03-30'), 1);
+	assert.equal(currentWeek(block, '2026-04-12'), 2);
+	assert.equal(currentWeek(block, '2026-04-13'), -1);
 });
 
 test('finishing skips what is left and records how long it took', () => {

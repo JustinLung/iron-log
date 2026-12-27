@@ -7,10 +7,15 @@
 	import { startWorkout } from '$lib/workout.svelte';
 
 	let { plans, detail }: { plans: Planned[]; detail: Snippet<[Planned]> } = $props();
+
+	const running = $derived(
+		new Set(store.db.sessions.filter((s) => s.status === 'in_progress').map((s) => s.dayId))
+	);
 </script>
 
 <ul class="divide-y divide-line">
 	{#each plans as plan (plan.dayId)}
+		{const verb = $derived(running.has(plan.dayId) ? 'Resume' : 'Start')}
 		<li class="flex items-center justify-between gap-3 py-3">
 			<div class="min-w-0">
 				<p class="truncate text-sm font-medium">{plan.name}</p>
@@ -20,7 +25,7 @@
 			</div>
 			{#if !store.isCoach}
 				<button type="button" class="btn shrink-0" onclick={() => startWorkout(plan.dayId)}>
-					Start<span class="sr-only">&nbsp;{plan.name}</span>
+					{verb}<span class="sr-only">&nbsp;{plan.name}</span>
 				</button>
 			{/if}
 		</li>

@@ -311,16 +311,9 @@
 						{initials(store.db.athlete.name)}
 					</span>
 				</a>
-				{#if !store.isCoach}
-					<!-- On a phone this would only reopen the workout already on screen. -->
-					<button
-						type="button"
-						class={[
-							'btn btn-primary',
-							page.url.pathname === `/sessions/${openSession?.id}` && 'max-sm:hidden'
-						]}
-						onclick={quickStart}
-					>
+				<!-- On the open workout's own page this would only reopen what is already on screen. -->
+				{#if !store.isCoach && page.url.pathname !== `/sessions/${openSession?.id}`}
+					<button type="button" class="btn btn-primary" onclick={quickStart}>
 						<Play size={16} aria-hidden="true" />
 						<span class="max-sm:sr-only">{openSession ? 'Resume workout' : 'Start workout'}</span>
 					</button>

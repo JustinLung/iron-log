@@ -114,6 +114,60 @@ test('a local log is imported', async ({ page, context }) => {
 	expect(fake.rows('records')).toHaveLength(1);
 });
 
+/** A program with one training day, planned for today. */
+function programForToday() {
+	const now = new Date();
+	const sinceMonday = (now.getDay() + 6) % 7;
+	const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - sinceMonday);
+	const startDate = monday.toLocaleDateString('sv');
+	const set = { id: 's1', type: 'working', sets: 1, reps: 5, weight: 80, percent: null, rpe: null };
+	const exercise = { id: 'e1', exerciseId: 'comp-squat', restSec: 180, sets: [set] };
+	const day = {
+		id: 'd1',
+		name: 'Squat day',
+		weekday: sinceMonday,
+		durationMin: 60,
+		exercises: [exercise]
+	};
+	const week = { id: 'w1', days: [day] };
+	const block = { id: 'b1', name: 'Base', startDate, status: 'active', weeks: [week] };
+	return { id: 'p1', name: 'Meet prep', startDate, archived: false, blocks: [block] };
+}
+
+test('a workout in progress is offered as Resume, not Start', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.add('programs', programForToday());
+	await fake.attach(context);
+	await signIn(page, '/sessions');
+	const header = page.getByRole('banner');
+	const nav = page.getByRole('complementary');
+	const resume = page.getByRole('button', { name: 'Resume Squat day' });
+	const start = page.getByRole('button', { name: 'Start Squat day' });
+
+	await expect(header.getByRole('button', { name: 'Start workout' })).toBeVisible();
+	await start.click();
+	await expect(page).toHaveURL(/\/sessions\/.+/);
+	const workout = page.url();
+	// Waits for the page before counting what is not on it.
+	await expect(header.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+	await expect(header.getByRole('button', { name: /workout$/ })).toHaveCount(0);
+
+	await nav.getByRole('link', { name: 'Sessions' }).click();
+	await expect(resume).toBeVisible();
+	await expect(start).toHaveCount(0);
+	await expect(header.getByRole('button', { name: 'Resume workout' })).toBeVisible();
+
+	await nav.getByRole('link', { name: 'Dashboard' }).click();
+	await expect(resume).toBeVisible();
+	await expect(start).toHaveCount(0);
+
+	await page.setViewportSize({ width: 375, height: 812 });
+	await expect(resume).toBeVisible();
+	await resume.click();
+	await expect(page).toHaveURL(workout);
+	await expect(header.getByRole('button', { name: /workout$/ })).toHaveCount(0);
+});
+
 async function pickLargeVideo(page: Page, frames = 45) {
 	// A second of real video, padded past the limit with a box that players skip.
 	await page.evaluate(async (frames) => {

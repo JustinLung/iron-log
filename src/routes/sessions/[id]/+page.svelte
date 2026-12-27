@@ -76,7 +76,13 @@
 		if (set.status === 'skipped') {
 			set.status = 'pending';
 			// Filled in before it was skipped, so it is done again.
-			return settle(set, set.rpe);
+			settle(set, set.rpe);
+			// That takes the pressed button away, so the focus stays on its row.
+			// The cast: the compiler does not see that settle changes the status.
+			if ((set.status as LoggedSet['status']) === 'done') {
+				document.querySelector<HTMLElement>(`[data-set="${set.id}"]`)?.focus();
+			}
+			return;
 		}
 		set.status = 'skipped';
 		finished = '';
@@ -407,9 +413,19 @@
 												</span>
 											{/if}
 										</span>
+										<VideoButton
+											holder={set}
+											target={{ kind: 'set', sessionId: session.id, setId: set.id }}
+											comments
+											label="set {i + 1} of {name}"
+										/>
+										<!--
+											Gone from a done set, where one press would wipe what was lifted. It keeps its
+											space, and comes after the video button so that Tab from RPE has a target that stays.
+										-->
 										<button
 											type="button"
-											class="btn btn-ghost"
+											class={['btn btn-ghost', set.status === 'done' && 'invisible']}
 											aria-pressed={set.status === 'skipped'}
 											onclick={() => skip(set, exercise)}
 										>
@@ -417,12 +433,6 @@
 												, set {i + 1} of {name}
 											</span>
 										</button>
-										<VideoButton
-											holder={set}
-											target={{ kind: 'set', sessionId: session.id, setId: set.id }}
-											comments
-											label="set {i + 1} of {name}"
-										/>
 									</div>
 								</li>
 							{/if}

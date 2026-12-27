@@ -64,14 +64,14 @@ row level security in `supabase/migrations` does. Full table in
 ## Your data
 
 Signed in, the log is saved to Supabase as you go and videos go to a private bucket. After one visit
-over HTTPS (or on localhost) the app also opens without a connection, showing what this device last
-loaded; signing out removes that copy. Changes and videos that have not reached Supabase are kept in
-this browser and sent the next time the app is open and can. If the same item was also changed
-elsewhere, the two edits are combined; only when both changed the same thing does the app ask which
-to keep. A write only lands on the version it was checked against. Another person's changes show when
-you return to the tab, change page or switch athlete, and only rows written since the last read are
-downloaded. Signed in, **Settings** can import a log from the app's local mode, with the videos whose
-files are in this browser.
+over HTTPS (or on localhost) the app also opens without a connection. It opens on what this device
+last loaded and then reads what has changed; signing out removes that copy. Changes and videos that
+have not reached Supabase are kept in this browser and sent the next time the app is open and can.
+If the same item was also changed elsewhere, the two edits are combined; only when both changed the
+same thing does the app ask which to keep. A write only lands on the version it was checked against.
+Another person's changes show when you return to the tab, change page or switch athlete, and only
+rows written since the last read are downloaded. Signed in, **Settings** can import a log from the
+app's local mode, with the videos whose files are in this browser.
 
 Without a project, everything is in this browser: the log in `localStorage`, videos in IndexedDB.
 **Settings** exports the selected athlete's log as JSON (always kg), without videos.

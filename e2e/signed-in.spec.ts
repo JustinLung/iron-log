@@ -316,3 +316,29 @@ test('mark all read clears every workout notice, on the account too', async ({ p
 	await page.reload();
 	await expect(bell).toHaveAccessibleName('Notifications, 0');
 });
+
+test('the kept copy opens the app while the database is slow', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.add('records', record);
+	await fake.attach(context);
+	await signIn(page);
+	await expect(page.getByRole('main')).toContainText('100');
+	// The copy is written after the app is shown.
+	await expect.poll(() => page.evaluate(() => caches.has('ironlog-log'))).toBe(true);
+
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await context.route('http://supabase.test/rest/**', async (route) => {
+		await held;
+		await route.fallback();
+	});
+	(fake.rows('records')[0].data as { weight: number }).weight = 110;
+	fake.rows('records')[0].revision = 1000;
+	await page.reload();
+	await expect(page.getByRole('main')).toContainText('100', { timeout: 2000 });
+	await expect(page.getByText('Not connected')).toBeVisible();
+
+	release();
+	await expect(page.getByRole('main')).toContainText('110');
+	await expect(page.getByText('Not connected')).toHaveCount(0);
+});

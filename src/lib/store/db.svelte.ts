@@ -61,8 +61,10 @@ const KEY = 'ironlog:db';
 const ACTIVE = 'ironlog:athlete';
 /** Followed by the account id, so that nobody is sent another account's changes. */
 const OUTBOX = 'ironlog:outbox:';
-/** How long a first load waits before showing the copy on this device. */
+/** How long the copy on this device is shown before saying that the database is not answering. */
 const SLOW_MS = 3000;
+/** How soon after a read another one is skipped, as changing pages asks for one each time. */
+const FRESH_MS = 30_000;
 
 // Ships with the app and is never written to storage; only your own exercises are.
 const catalog = catalogData as ExerciseDef[];
@@ -95,6 +97,11 @@ class Store {
 	});
 	/** True while showing the copy on this device because the database cannot be reached. */
 	offline = $state(false);
+	/** True while what is shown is the copy on this device, not yet read from the database. */
+	private stale = false;
+	private loading = false;
+	/** When the database was last read. */
+	private readAt = -Infinity;
 	/** False when the database has not had migration 0003, so there is nowhere to put comments. */
 	canComment = $state(true);
 	/** Athletes left out of the last read because their saved profile is invalid. */
@@ -162,20 +169,26 @@ class Store {
 
 	/** Reads everything again, after first sending what has not been sent. */
 	async loadRemote() {
-		// Known to be offline: waiting for the requests to give up would only delay the kept copy.
-		if (!this.ready && !navigator.onLine && (await this.loadCache())) return;
-		const slow = this.ready ? undefined : setTimeout(() => this.loadCache(), SLOW_MS);
+		this.loading = true;
+		let slow: ReturnType<typeof setTimeout> | undefined;
 		try {
+			// The copy on this device opens the app at once; the database catches it up below.
+			if (!this.ready && !new URLSearchParams(location.search).has('reset')) {
+				await this.loadCache();
+			}
+			if (this.stale) slow = setTimeout(() => (this.offline = this.stale), SLOW_MS);
 			await this.flush();
 			this.persist();
 			const account = await readAccount();
 			// Someone else signed in from another tab: nothing here may carry over to them.
 			if (account && this.account && account.id !== this.account.id) {
+				// Or the reload would open with their copy again.
+				await removeCopy();
 				return void location.assign('/');
 			}
 			this.account = account;
-			clearTimeout(slow);
 			if (!account) {
+				this.stale = this.offline = false;
 				void removeCopy();
 				return void (this.gate = 'sign-in');
 			}
@@ -186,11 +199,18 @@ class Store {
 			const { athletes, unreadable, hidden } = await readAthletes(account);
 			this.canComment = has.comments;
 			// The copy is already on screen: like `refresh`, this gives way to whatever is being done.
-			if (this.ready && this.offline && (sent !== this.sent || this.busy())) return;
+			// The next `refresh` reads again.
+			if (this.stale && (sent !== this.sent || this.busy())) {
+				this.offline = false;
+				return void this.syncSeen();
+			}
+			this.stale = this.offline = false;
 			this.unreadable = unreadable;
 			this.hidden = hidden;
 			this.error = '';
 			if (!athletes.length) {
+				// The copy may still hold them, and would open the app with them next time.
+				void removeCopy();
 				// An athlete has a row already, so setting up a profile again would fail.
 				if (unreadable.length && account.role === 'athlete') {
 					this.gate = 'loading';
@@ -201,7 +221,7 @@ class Store {
 				return;
 			}
 			const chosen = this.workspace?.activeId ?? localStorage.getItem(ACTIVE);
-			this.offline = false;
+			this.readAt = Date.now();
 			this.adopt(account.role, chosen, athletes);
 			this.gate = 'open';
 			void this.syncSeen();
@@ -209,11 +229,13 @@ class Store {
 		} catch (error) {
 			// A code means the database answered; without one it was not reached.
 			if (!(error as { code?: string }).code) {
+				if (this.stale) this.offline = true;
 				if (this.ready ? this.offline : await this.loadCache()) return;
 			}
 			this.error = 'Your training log could not be loaded. Check your connection.';
 		} finally {
 			clearTimeout(slow);
+			this.loading = false;
 		}
 	}
 
@@ -223,7 +245,8 @@ class Store {
 		// The database may have answered while the copy was being read.
 		if (this.gate !== 'loading') return this.ready;
 		this.account = cached.account;
-		this.offline = true;
+		this.stale = true;
+		this.offline = !navigator.onLine;
 		this.hidden = cached.hidden;
 		this.error = '';
 		const chosen = this.workspace?.activeId ?? localStorage.getItem(ACTIVE);
@@ -288,8 +311,9 @@ class Store {
 	 * Picks up what the other side has logged or written since the last read. It gives way to
 	 * anything being edited here, and the next call tries again.
 	 */
-	async refresh() {
-		if (!this.remote || !this.ready || !this.account || this.refreshing) return;
+	async refresh({ force = false } = {}) {
+		if (!this.remote || !this.ready || !this.account || this.refreshing || this.loading) return;
+		if (!force && !this.stale && !this.offline && Date.now() - this.readAt < FRESH_MS) return;
 		if (this.busy()) return;
 		this.refreshing = true;
 		try {
@@ -297,7 +321,8 @@ class Store {
 			const { athletes, unreadable, hidden } = await readAthletes(this.account);
 			if (sent !== this.sent || this.busy()) return;
 			void this.syncSeen();
-			this.offline = false;
+			this.stale = this.offline = false;
+			this.readAt = Date.now();
 			this.unreadable = unreadable;
 			const warningChanged = JSON.stringify(hidden) !== JSON.stringify(this.hidden);
 			this.hidden = hidden;

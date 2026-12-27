@@ -30,7 +30,7 @@ worker.addEventListener('activate', (event) => {
 });
 
 /** How long to wait for the server before opening from the kept copy. */
-const SLOW_MS = 3000;
+const SLOW_MS = 1000;
 
 /** The server's answer when it gives one in time, so that a new release shows. */
 const fresh = (request: Request, key: string) =>

@@ -8,11 +8,11 @@ export function staggerIn(elements: Element[]) {
 		if (!elements.length) return;
 		gsap.from(elements, {
 			opacity: 0,
-			y: 12,
-			duration: 0.6,
+			y: 8,
+			duration: 0.25,
 			ease: 'expo.out',
-			// 50 ms apart, squeezed so that long pages still finish quickly.
-			stagger: { amount: Math.min(0.4, 0.05 * (elements.length - 1)) },
+			// 25 ms apart, squeezed so that long pages still finish quickly.
+			stagger: { amount: Math.min(0.1, 0.025 * (elements.length - 1)) },
 			clearProps: 'opacity,transform'
 		});
 	});

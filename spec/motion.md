@@ -20,8 +20,8 @@ Expo only. No `linear`, `power*`, `back`, `bounce` or `elastic`.
 
 ## Timing
 
-- Entrance: 0.6 s, from 12 px below and transparent.
-- Stagger: 0.05 s between items, 0.4 s at most from the first to the last.
+- Entrance: 0.25 s, from 8 px below and transparent.
+- Stagger: 0.025 s between items, 0.1 s at most from the first to the last.
 - Hover and press: 140 ms. Drawer: 200 ms.
 
 ## When

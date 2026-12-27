@@ -56,11 +56,14 @@ function log(): Db {
 }
 
 let copies = 0;
+/** A store of its own, not loaded yet. */
+const fresh = async () =>
+	((await import(`./db.svelte.ts?${++copies}`)) as typeof import('./db.svelte.ts')).store;
 /** A store of its own, loaded from the fake database. */
 async function open() {
 	world.seed(ATHLETE, log());
 	localStorage.clear();
-	const { store } = (await import(`./db.svelte.ts?${++copies}`)) as typeof import('./db.svelte.ts');
+	const store = await fresh();
 	await store.loadRemote();
 	await store.uploads.run();
 	return store;
@@ -214,4 +217,54 @@ test('a file that cannot be deleted now is deleted later', async () => {
 	await settled();
 	assert.equal(world.stored.size, 0);
 	assert.equal(localStorage.getItem('ironlog:removals:me'), null);
+});
+
+test('the copy on this device is shown first, then caught up', async () => {
+	await open();
+	world.edit(RECORD, (r) => (r.weight = 110));
+	const store = await fresh();
+	const loaded = store.loadRemote();
+	await Promise.resolve();
+	await Promise.resolve();
+	assert.equal(store.ready, true);
+	assert.equal(store.db.records[0].weight, 100);
+	assert.equal(store.offline, false);
+
+	await loaded;
+	assert.equal(store.db.records[0].weight, 110);
+});
+
+test('the copy stays, saying so, while the database cannot be reached', async () => {
+	await open();
+	world.online = false;
+	const store = await fresh();
+	await store.loadRemote();
+	assert.equal(store.ready, true);
+	assert.equal(store.offline, true);
+
+	world.online = true;
+	await store.refresh();
+	assert.equal(store.offline, false);
+});
+
+test('a read soon after another is skipped', async () => {
+	mock.timers.reset();
+	mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+	const store = await open();
+	await store.refresh();
+	assert.equal(world.reads, 1);
+	await store.refresh({ force: true });
+	assert.equal(world.reads, 2);
+	mock.timers.tick(30_000);
+	await store.refresh();
+	assert.equal(world.reads, 3);
+});
+
+test('athletes that have gone are not brought back by the copy', async () => {
+	await open();
+	world.cells.clear();
+	const store = await fresh();
+	await store.loadRemote();
+	assert.equal(store.ready, false);
+	assert.equal(world.copy, null);
 });

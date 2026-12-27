@@ -166,7 +166,7 @@
 <!-- A modal drawer left open past the lg breakpoint would keep the desktop page inert. -->
 <svelte:window
 	onfocus={() => store.refresh()}
-	ononline={() => (store.refresh(), store.uploads.run())}
+	ononline={() => (store.refresh({ force: true }), store.uploads.run())}
 	onresize={() => matchMedia('(min-width: 64rem)').matches && (drawer = false)}
 	onpagehide={() => store.persist()}
 	onbeforeunload={(event) => {

@@ -24,12 +24,18 @@ export const world = {
 	/** True while files cannot be deleted. */
 	keepFiles: false,
 	stored: new Set<string>(),
+	/** The copy of the last read kept on this device. */
+	copy: null as string | null,
+	/** How often the database has been read. */
+	reads: 0,
 
 	/** Starts over with one athlete holding this log. */
 	seed(athleteId: string, log: Db) {
 		this.cells.clear();
 		this.queue.clear();
 		this.stored.clear();
+		this.copy = null;
+		this.reads = 0;
 		this.online = true;
 		this.refuse = '';
 		this.storage = undefined;
@@ -57,8 +63,10 @@ export const has = { revisions: true, comments: true, seen: true };
 export const readAccount = async () => (reach(), account);
 export async function readAthletes() {
 	reach();
+	world.reads++;
 	const copy = serializeCache(account, world.cells as Snapshot);
-	const { athletes } = parseCache(copy, exerciseLibrary)!;
+	// No copy parses out of an empty database.
+	const athletes = parseCache(copy, exerciseLibrary)?.athletes ?? [];
 	return { athletes, unreadable: [] as string[], hidden: [] };
 }
 export async function readCurrent(change: Change) {
@@ -85,9 +93,9 @@ export const supabase = {
 	}
 };
 
-export const readCopy = async () => null;
-export const writeCopy = async () => {};
-export const removeCopy = async () => {};
+export const readCopy = async () => world.copy;
+export const writeCopy = async (text: string) => void (world.copy = text);
+export const removeCopy = async () => void (world.copy = null);
 export const syncSeen = async () => {};
 
 export async function saveVideo(

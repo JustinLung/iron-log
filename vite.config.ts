@@ -16,7 +16,8 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			// Pinned, so that the build does not depend on the Node version of the machine making it.
-			adapter: adapter({ runtime: 'nodejs24.x' }),
+			// Frankfurt, near the people who use it; the default is in the US.
+			adapter: adapter({ runtime: 'nodejs24.x', regions: ['fra1'] }),
 			// One cached page serves every address offline, so its links cannot be relative.
 			paths: { relative: false }
 		}),

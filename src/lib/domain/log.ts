@@ -66,6 +66,21 @@ export function settle(set: LoggedSet, entered: number | null) {
 	}
 }
 
+/** Nothing is left to do and something was skipped, so the exercise can be unskipped. */
+export const isSkipped = (sets: LoggedSet[]) =>
+	sets.every((s) => s.status !== 'pending') && sets.some((s) => s.status === 'skipped');
+
+/** Skips the sets still to do, or takes the skipped ones back. A done set stays done. */
+export function toggleSkipped(sets: LoggedSet[]) {
+	const from = isSkipped(sets) ? 'skipped' : 'pending';
+	for (const set of sets) {
+		if (set.status !== from) continue;
+		set.status = from === 'skipped' ? 'pending' : 'skipped';
+		// Filled in before it was skipped, so it is done again.
+		if (set.status === 'pending') settle(set, set.rpe);
+	}
+}
+
 export const dayDone = (sessions: Session[], dayId: string) =>
 	sessions.some((s) => s.dayId === dayId && s.status === 'completed');
 

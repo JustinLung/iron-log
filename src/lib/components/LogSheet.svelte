@@ -11,7 +11,7 @@
 	import VideoButton from './VideoButton.svelte';
 	import VelocityInputs from './VelocityInputs.svelte';
 	import { rowLabel, suggestLoad, velocityLoss, velocityNotes } from '$lib/domain/calc';
-	import { lastTime, prescribe, settle } from '$lib/domain/log';
+	import { isSkipped, lastTime, prescribe, settle, toggleSkipped } from '$lib/domain/log';
 	import type { Day, LoggedSet, ProgramExercise } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 
@@ -36,7 +36,7 @@
 	const before = $derived(session?.date ?? date);
 	const previous = $derived(lastTime(store.db.sessions, exercise.exerciseId, before, day.id));
 	let open = $state(true);
-	const skipped = $derived(shown.sets.every((s) => s.status === 'skipped'));
+	const skipped = $derived(isSkipped(shown.sets));
 
 	/** Opening the sheet starts nothing: the workout begins with the first thing entered. */
 	function ensure() {
@@ -227,19 +227,11 @@
 			placeholder="Add a note"
 			value={shown.notes}
 			onchange={(e) => (ensure().notes = e.currentTarget.value)}></textarea>
-		<button
-			type="button"
-			class="btn btn-danger"
-			onclick={() => {
-				const status = skipped ? 'pending' : 'skipped';
-				for (const set of ensure().sets) {
-					set.status = status;
-					if (status === 'pending') settle(set, set.rpe);
-				}
-			}}
-		>
-			<X size={16} />{skipped ? 'Unskip exercise' : 'Skip exercise'}
-		</button>
+		{#if shown.sets.some((s) => s.status !== 'done')}
+			<button type="button" class="btn btn-danger" onclick={() => toggleSkipped(ensure().sets)}>
+				<X size={16} />{skipped ? 'Unskip exercise' : 'Skip exercise'}
+			</button>
+		{/if}
 		{#if session}
 			<a href="/sessions/{session.id}" class="btn btn-ghost">Open workout to finish it</a>
 		{/if}

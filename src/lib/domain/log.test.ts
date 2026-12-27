@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { currentWeek, finishSession, lastTime, prescribe, sameProtocol, settle } from './log.ts';
+import {
+	currentWeek,
+	finishSession,
+	isSkipped,
+	lastTime,
+	prescribe,
+	sameProtocol,
+	settle,
+	toggleSkipped
+} from './log.ts';
 import { exerciseLibrary } from '../data/exercises.ts';
 import { sessionSchema } from './types.ts';
 import type { Athlete, Day, Session } from './types.ts';
@@ -130,4 +139,16 @@ test('finishing keeps a set that was filled in', () => {
 	set.status = 'pending';
 	finishSession(session, 0);
 	assert.equal(set.status, 'done');
+});
+
+test('skipping an exercise leaves its done sets alone, and so does unskipping', () => {
+	const [done] = logged('a', '2026-01-01').exercises[0].sets;
+	const sets = [done, { ...done, id: 'next', rpe: null, status: 'pending' as const }];
+	const statuses = () => sets.map((s) => s.status);
+	toggleSkipped(sets);
+	assert.deepEqual(statuses(), ['done', 'skipped']);
+	assert.equal(isSkipped(sets), true);
+	toggleSkipped(sets);
+	assert.deepEqual(statuses(), ['done', 'pending']);
+	assert.equal(isSkipped(sets), false);
 });

@@ -10,7 +10,7 @@
 	import { WEEKDAYS, type Day, type Week } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 	import { setParam } from '$lib/url';
-	import { startWorkout } from '$lib/workout';
+	import { startWorkout } from '$lib/workout.svelte';
 
 	type Props = { week: Week; day: Day; date: string; full?: boolean };
 	let { week, day, date, full }: Props = $props();

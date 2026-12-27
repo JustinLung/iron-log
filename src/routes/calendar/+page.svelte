@@ -26,7 +26,7 @@
 	import { WEEKDAYS } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 	import { setParam } from '$lib/url';
-	import { startWorkout } from '$lib/workout';
+	import { openWorkout } from '$lib/workout.svelte';
 
 	const now = today();
 	const entries = $derived(calendarEntries({ ...store.db, exercises: store.exercises }, now));
@@ -158,7 +158,7 @@
 			{entry.status === 'in_progress' ? 'Resume workout' : 'Open the log'}
 		</a>
 	{:else if !store.isCoach}
-		<button type="button" class="btn" onclick={() => startWorkout(entry.dayId!)}>
+		<button type="button" class="btn" onclick={() => openWorkout(entry.dayId!)}>
 			{entry.status === 'today'
 				? 'Start workout'
 				: entry.status === 'missed'

@@ -4,7 +4,7 @@
 	import type { Planned } from '$lib/domain/calc';
 	import { formatDayDate } from '$lib/domain/date';
 	import { store } from '$lib/store/db.svelte';
-	import { startWorkout } from '$lib/workout';
+	import { startWorkout } from '$lib/workout.svelte';
 
 	let { plans, detail }: { plans: Planned[]; detail: Snippet<[Planned]> } = $props();
 </script>

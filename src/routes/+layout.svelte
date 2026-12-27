@@ -25,7 +25,7 @@
 	import { pageItems, staggerIn } from '$lib/motion';
 	import { NAV, initials, isActive } from '$lib/nav';
 	import { store } from '$lib/store/db.svelte';
-	import { startWorkout } from '$lib/workout';
+	import { offDay, openWorkout, startWorkout } from '$lib/workout.svelte';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -418,6 +418,14 @@
 		action="Discard"
 		danger
 		onconfirm={() => store.discardRefused()}
+	/>
+
+	<Confirm
+		bind:open={offDay.open}
+		title={offDay.title}
+		body={offDay.body}
+		action={offDay.action}
+		onconfirm={() => openWorkout(offDay.dayId)}
 	/>
 
 	<Drawer bind:open={drawer}>

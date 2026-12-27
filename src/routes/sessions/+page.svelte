@@ -16,6 +16,10 @@
 	const current = $derived(
 		Math.min(pages, Math.max(1, Number(page.url.searchParams.get('page')) || 1))
 	);
+	const shown = $derived(all.slice((current - 1) * SIZE, current * SIZE));
+	const STATUS = { in_progress: 'In progress', skipped: 'Skipped', completed: 'Completed' };
+	const tone = (status: keyof typeof STATUS) =>
+		status === 'in_progress' ? 'text-accent' : 'text-soft';
 </script>
 
 <BackLink />
@@ -29,38 +33,54 @@
 	</UpcomingList>
 </section>
 
-<section class="panel overflow-x-auto" aria-labelledby="log">
+<section class="panel @container" aria-labelledby="log">
 	<h2 id="log" class="mb-3">Log</h2>
 	{#if all.length}
-		<table class="table min-w-[36rem]">
-			<thead>
-				<tr><th>Date</th><th>Session</th><th>Status</th><th>Volume</th><th>Duration</th></tr>
-			</thead>
-			<tbody>
-				{#each all.slice((current - 1) * SIZE, current * SIZE) as session (session.id)}
-					<tr>
-						<td class="text-soft">
-							{formatFullDate(session.date)}
-						</td>
-						<td>
-							<a href="/sessions/{session.id}" class="hover:text-accent">{session.name}</a>
-							<span class="block text-[0.8125rem] text-soft">
-								{session.week}{videoSuffix(session)}
-							</span>
-						</td>
-						<td class={session.status === 'in_progress' ? 'text-accent' : 'text-soft'}>
-							{session.status === 'in_progress'
-								? 'In progress'
-								: session.status === 'skipped'
-									? 'Skipped'
-									: 'Completed'}
-						</td>
-						<td>{volume(sessionVolume(session))}</td>
-						<td>{session.durationMin} min</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
+		<!-- A panel too narrow for the table stacks each session instead. -->
+		<ul class="divide-y divide-line text-sm @xl:hidden">
+			{#each shown as session (session.id)}
+				<li class="py-3">
+					<div class="flex items-start justify-between gap-3">
+						<a href="/sessions/{session.id}" class="min-w-0 wrap-break-word hover:text-accent">
+							{session.name}
+						</a>
+						<span class="shrink-0 {tone(session.status)}">{STATUS[session.status]}</span>
+					</div>
+					<p class="text-[0.8125rem] text-soft">{session.week}{videoSuffix(session)}</p>
+					<p class="mt-1 flex flex-wrap gap-x-3 text-[0.8125rem]">
+						<span class="text-soft">{formatFullDate(session.date)}</span>
+						<span>{volume(sessionVolume(session))}</span>
+						<span>{session.durationMin} min</span>
+					</p>
+				</li>
+			{/each}
+		</ul>
+		<!-- `.table` is also a display utility that beats `hidden`, hence the wrapper. -->
+		<div class="hidden @xl:block">
+			<table class="table">
+				<thead>
+					<tr><th>Date</th><th>Session</th><th>Status</th><th>Volume</th><th>Duration</th></tr>
+				</thead>
+				<tbody>
+					{#each shown as session (session.id)}
+						<tr>
+							<td class="text-soft">
+								{formatFullDate(session.date)}
+							</td>
+							<td>
+								<a href="/sessions/{session.id}" class="hover:text-accent">{session.name}</a>
+								<span class="block text-[0.8125rem] text-soft">
+									{session.week}{videoSuffix(session)}
+								</span>
+							</td>
+							<td class={tone(session.status)}>{STATUS[session.status]}</td>
+							<td>{volume(sessionVolume(session))}</td>
+							<td>{session.durationMin} min</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
 		<div class="mt-3 flex items-center justify-end gap-3 text-sm">
 			<button
 				type="button"

@@ -244,3 +244,36 @@ test('a saved record that is invalid is warned about rather than silently missin
 	).toBeVisible();
 	expect(fake.rows('records')).toHaveLength(1);
 });
+
+// Narrow panels stack each session; wide ones keep the table. Both must show every value.
+test('the session log fits narrow and wide screens', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.add('sessions', {
+		id: 's1',
+		dayId: null,
+		name: 'Competition squat and paused bench',
+		week: 'Strength block, week 3',
+		date: '2026-09-30',
+		status: 'in_progress',
+		startedAt: null,
+		durationMin: 125,
+		notes: '',
+		exercises: []
+	});
+	await fake.attach(context);
+	await signIn(page, '/sessions');
+	const log = page.getByRole('region', { name: 'Log' });
+	for (const width of [320, 375, 640, 768, 1280]) {
+		await page.setViewportSize({ width, height: 812 });
+		for (const text of ['In progress', '125 min', '0 kg']) {
+			await expect(
+				log.getByText(text).filter({ visible: true }),
+				`${text} at ${width}px`
+			).toBeInViewport({ ratio: 1 });
+		}
+		expect(
+			await log.evaluate((el) => el.scrollWidth - el.clientWidth),
+			`overflow at ${width}px`
+		).toBe(0);
+	}
+});

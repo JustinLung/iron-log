@@ -345,14 +345,6 @@ test('refreshing asks about an invite that failed before', async () => {
 	assert.equal(store.invitation!.token, INVITE);
 });
 
-test('a missing migration is not reported as a connection problem', async () => {
-	const store = await arrive(() => {
-		world.inviteError = 'PGRST202';
-		location.search = `?invite=${INVITE}`;
-	});
-	assert.match(store.notice, /not set up/);
-});
-
 test('an invite from a coach already connected asks nothing', async () => {
 	const store = await arrive(() => {
 		world.connected = true;

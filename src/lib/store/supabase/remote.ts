@@ -23,12 +23,7 @@ const PAGE = 1000;
 /** How many ids go in one request, so that its address stays short enough. */
 const CHUNK = 100;
 
-/** What migration 0003 adds. Without it the app works as before it. */
-export const has = { revisions: true, comments: true, seen: true };
-
 const code = (error: unknown) => (error as { code?: string } | null)?.code;
-const noColumn = (error: unknown) => code(error) === '42703';
-const noTable = (error: unknown) => ['42P01', 'PGRST205'].includes(code(error) ?? '');
 /** A database function that is not there, so its migration has not been run. */
 export const noFunction = (error: unknown) => code(error) === 'PGRST202';
 
@@ -151,25 +146,6 @@ async function readChanged(table: Table, athleteIds: string[]) {
 	return rows;
 }
 
-async function readAll(table: Table, athleteIds: string[]): Promise<ItemRow[]> {
-	try {
-		if (has.revisions) return await readChanged(table, athleteIds);
-	} catch (error) {
-		if (noColumn(error)) has.revisions = false;
-		else if (noTable(error) && table === 'comments') {
-			has.comments = false;
-			return [];
-		} else throw error;
-	}
-	try {
-		return await pages(table, athleteIds, 'athlete_id, id, data');
-	} catch (error) {
-		if (!noTable(error) || table !== 'comments') throw error;
-		has.comments = false;
-		return [];
-	}
-}
-
 /** Every athlete row you may see. Separate, so that it can be asked for alongside the account. */
 export async function readAthleteRows() {
 	// Without a session the request would only be refused.
@@ -187,7 +163,7 @@ export async function readAthletes(account: Account, all = readAthleteRows()) {
 	if (!rows.length)
 		return { athletes: [] as Workspace['athletes'], unreadable: [] as string[], hidden: [] };
 	const ids = rows.map((a) => a.id);
-	const tables = await Promise.all(TABLES.map((table) => readAll(table, ids)));
+	const tables = await Promise.all(TABLES.map((table) => readChanged(table, ids)));
 	return buildAthletes(
 		rows,
 		(athleteId) =>
@@ -367,7 +343,7 @@ export async function removeLink(link: Pick<Link, 'coachId' | 'athleteId'>) {
 export async function readCurrent(change: Change): Promise<Current> {
 	const { athleteId, table, id } = change;
 	const column = table === 'athletes' ? id : 'data';
-	const columns: string = has.revisions ? `${column}, revision` : column;
+	const columns: string = `${column}, revision`;
 	const result =
 		table === 'athletes'
 			? await client().from('athletes').select(columns).eq('id', athleteId).maybeSingle()
@@ -377,32 +353,24 @@ export async function readCurrent(change: Change): Promise<Current> {
 					.eq('athlete_id', athleteId)
 					.eq('id', id)
 					.maybeSingle();
-	if (result.error) {
-		if (!has.revisions || !noColumn(result.error)) throw result.error;
-		has.revisions = false;
-		return readCurrent(change);
-	}
+	if (result.error) throw result.error;
 	const row = result.data as unknown as Record<string, unknown> | null;
 	return {
 		value: row ? JSON.stringify(row[column]) : null,
-		...(has.revisions && { revision: row ? (row.revision as number) : null })
+		revision: row ? (row.revision as number) : null
 	};
 }
 
-/** What this profile has opened on any device. Empty until migration 0003 has run. */
+/** What this profile has opened on any device. */
 export async function readSeen(): Promise<Record<string, string>> {
 	const seen: Record<string, string> = {};
-	for (let from = 0; has.seen; from += PAGE) {
+	for (let from = 0; ; from += PAGE) {
 		const { data, error } = await client()
 			.from('seen')
 			.select('key, signature')
 			.order('key')
 			.range(from, from + PAGE - 1);
-		if (error) {
-			if (noTable(error)) has.seen = false;
-			else throw error;
-			break;
-		}
+		if (error) throw error;
 		for (const row of data) seen[row.key] = row.signature;
 		if (data.length < PAGE) break;
 	}
@@ -411,7 +379,7 @@ export async function readSeen(): Promise<Record<string, string>> {
 
 export async function writeSeen(entries: Record<string, string>) {
 	const rows = Object.entries(entries).map(([key, signature]) => ({ key, signature }));
-	if (!rows.length || !has.seen) return;
+	if (!rows.length) return;
 	const { error } = await client().from('seen').upsert(rows);
-	if (error && !noTable(error)) throw error;
+	if (error) throw error;
 }

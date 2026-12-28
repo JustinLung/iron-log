@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { same } from './merge.ts';
 
-export type ItemRow = { athlete_id: string; id: string; data?: unknown; revision?: number };
+export type ItemRow = { athlete_id: string; id: string; data?: unknown; revision: number };
 
 export const rowKey = (row: ItemRow) => `${row.athlete_id}/${row.id}`;
 

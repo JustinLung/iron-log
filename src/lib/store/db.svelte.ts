@@ -4,7 +4,6 @@ import { Uploads } from './video/uploads.svelte';
 import {
 	createOwnAthlete,
 	deleteOwnAccount,
-	has,
 	ownAthleteId,
 	readAccount,
 	readAthleteRows,
@@ -105,8 +104,6 @@ class Store {
 	/** When the database was last read. */
 	private readAt = -Infinity;
 	private refreshing = false;
-	/** False when the database has not had migration 0003, so there is nowhere to put comments. */
-	canComment = $state(true);
 	/** Athletes left out of the last read because their saved profile is invalid. */
 	unreadable = $state.raw<string[]>([]);
 	/** Saved rows left out of the logs because they are invalid. */
@@ -213,7 +210,6 @@ class Store {
 				(await athleteRows).some((row) => row.profile_id === account.id)
 			);
 			const { athletes, unreadable, hidden } = await readAthletes(account, athleteRows);
-			this.canComment = has.comments;
 			// The copy is already on screen: like `refresh`, this gives way to whatever is being done.
 			// The next `refresh` reads again.
 			if (this.stale && (sent !== this.sync.sent || this.busy())) {

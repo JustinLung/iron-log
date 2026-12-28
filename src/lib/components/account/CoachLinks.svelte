@@ -5,7 +5,6 @@
 	import { store } from '$lib/store/db.svelte';
 	import {
 		acceptLink,
-		noFunction,
 		readInvite,
 		readLinks,
 		removeLink,
@@ -48,10 +47,8 @@
 		try {
 			invite = inviteLink(location.origin, await readInvite(reset));
 			if (reset) message = 'New link made. The old one no longer works.';
-		} catch (error) {
-			failure = noFunction(error)
-				? 'Invite links need database migration 0006.'
-				: 'Your invite link could not be loaded. Check your connection and try again.';
+		} catch {
+			failure = 'Your invite link could not be loaded. Check your connection and try again.';
 		}
 	}
 

@@ -80,12 +80,10 @@ function reach() {
 	if (!world.online) throw new Error('unreachable');
 }
 
-export const has = { revisions: true, comments: true, seen: true };
 export const readAccount = async () => (reach(), account);
 export const readAthleteRows = async () => (world.hasProfile ? [{ profile_id: account.id }] : []);
 export const signupInvite = async () => world.signupInvite;
 export const forgetSignupInvite = async () => void (world.signupInvite = null);
-export const noFunction = (error: unknown) => (error as { code?: string }).code === 'PGRST202';
 function reachInvites() {
 	reach();
 	if (world.inviteError) throw Object.assign(new Error('Refused'), { code: world.inviteError });

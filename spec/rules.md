@@ -16,7 +16,7 @@
 - Signed in, every row has a `revision`. A write names the one it was checked against, and a read
   downloads only rows whose revision moved, also after a reload: the rows are kept on the device and
   removed with the log's copy on signing out. Edits to different parts of one item are merged
-  (`domain/sync/merge.ts`). The app must keep working on a database that has not had migration 0003.
+  (`domain/sync/merge.ts`).
 - Weights are stored in kg. Pounds are a display and input unit (`domain/units.ts`, `$lib/utils/units`);
   meet attempts typed in pounds also show their kg.
 - View state that should survive a reload (tabs, ranges, pages) goes in the URL through `$lib/utils/url`.

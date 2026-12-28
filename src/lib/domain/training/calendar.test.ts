@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blockWeek, calendarEntries, splitName, summariseSets, tally } from './calendar.ts';
+import {
+	blockWeek,
+	calendarEntries,
+	splitName,
+	summariseSets,
+	tally,
+	tallyParts,
+	type CalendarEntry
+} from './calendar.ts';
 import { createSeed } from '../../data/seed.ts';
 import { weekStart } from '../date.ts';
 
@@ -63,4 +71,16 @@ test('a planned variation shows the weight its percentage works out to', () => {
 	const entry = [...calendarEntries(db, NOW).values()].flat().find((e) => e.dayId === day.id)!;
 	const weight = Math.round((db.athlete.trainingMax.squat * 0.7) / 2.5) * 2.5;
 	assert.match(entry.exercises[0].sets, new RegExp(`@ ${weight} kg`));
+});
+
+test('the tally in words leaves out what there is none of', () => {
+	const entries = (['done', 'skipped', 'missed', 'planned'] as const).map(
+		(status) => ({ status }) as CalendarEntry
+	);
+	assert.deepEqual(tallyParts(entries, 'to do'), [
+		'1\u00a0done',
+		'2\u00a0missed',
+		'1\u00a0to\u00a0do'
+	]);
+	assert.deepEqual(tallyParts(entries.slice(0, 1), 'to do'), ['1\u00a0done']);
 });

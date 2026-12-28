@@ -427,7 +427,11 @@
 				</div>
 			{/if}
 
-			<main bind:this={main} id="main" class="grid w-full content-start gap-4 p-4 sm:p-6">
+			<main
+				bind:this={main}
+				id="main"
+				class="grid w-full grid-cols-[minmax(0,1fr)] content-start gap-4 p-4 sm:p-6"
+			>
 				<!-- Pages start over for another athlete, so no form or dialog carries across. -->
 				{#key `${store.workspace.role}:${store.workspace.activeId}`}
 					{#if current?.coachOnly && !store.isCoach}

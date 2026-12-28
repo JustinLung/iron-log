@@ -26,9 +26,19 @@
 	$effect(() => {
 		void value;
 		measure();
+		reveal();
 	});
 
-	// Buttons move when the group wraps or the web font arrives.
+	// Scrolls the row itself, so the page stays where it is.
+	function reveal() {
+		const button = group.querySelector<HTMLElement>('[aria-pressed="true"]');
+		if (!button) return;
+		const end = button.offsetLeft + button.offsetWidth;
+		if (button.offsetLeft < group.scrollLeft) group.scrollLeft = button.offsetLeft;
+		else if (end > group.scrollLeft + group.clientWidth) group.scrollLeft = end - group.clientWidth;
+	}
+
+	// Buttons move when the web font arrives.
 	$effect(() => {
 		const observer = new ResizeObserver(measure);
 		for (const element of [group, ...group.querySelectorAll('button')]) observer.observe(element);
@@ -40,14 +50,14 @@
 	bind:this={group}
 	role="group"
 	aria-label={label}
-	class="relative flex flex-wrap gap-0.5 rounded-control border border-line bg-paper p-0.5"
+	class="relative flex max-w-full gap-0.5 overflow-x-auto [scrollbar-width:none] rounded-control border border-line bg-paper p-0.5"
 >
 	{#each options as [key, text] (key)}
 		<button
 			type="button"
 			aria-pressed={value === key}
 			onclick={() => onchange(key)}
-			class="min-h-8 cursor-pointer rounded-[0.25rem] px-2.5 text-[0.8125rem] text-soft transition-colors hover:text-ink aria-pressed:bg-raised aria-pressed:text-ink"
+			class="min-h-8 shrink-0 cursor-pointer rounded-[0.25rem] px-2.5 text-[0.8125rem] whitespace-nowrap text-soft transition-colors hover:text-ink focus-visible:-outline-offset-2 aria-pressed:bg-raised aria-pressed:text-ink"
 		>
 			{text}
 		</button>

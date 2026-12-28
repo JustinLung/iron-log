@@ -3,6 +3,8 @@ import type { BrowserContext, Route } from '@playwright/test';
 
 type Row = Record<string, unknown>;
 
+const ITEMS = ['programs', 'sessions', 'records', 'competitions', 'custom_exercises', 'comments'];
+
 export const USER = { id: '11111111-1111-1111-1111-111111111111', email: 'anna@example.com' };
 export const ATHLETE = '22222222-2222-2222-2222-222222222222';
 
@@ -33,12 +35,36 @@ export function fakeSupabase() {
 		replies: {} as Record<string, unknown>,
 		/** The bodies posted to those paths, in order. */
 		posted: [] as unknown[],
+		/** False for a database that has not had migration 0008. */
+		versions: true,
+		/** The address of every row read, in order. */
+		reads: [] as string[],
 		rows: (table: string) => (tables[table] ??= []),
+		/** A row written on another device, new or over the one with its id. */
 		add(table: string, data: Row) {
-			fake.rows(table).push({ athlete_id: ATHLETE, id: data.id, data, revision: ++revision });
+			const rows = fake.rows(table);
+			const at = rows.findIndex((r) => r.athlete_id === ATHLETE && r.id === data.id);
+			const row = { athlete_id: ATHLETE, id: data.id, data, revision: ++revision };
+			if (at < 0) rows.push(row);
+			else rows[at] = row;
+			moved(table, ATHLETE, 'revision', revision);
+		},
+		/** A row removed on another device. */
+		remove(table: string, id: string) {
+			tables[table] = fake.rows(table).filter((r) => r.id !== id);
+			moved(table, ATHLETE, 'removal', ++revision);
 		},
 		attach: (context: BrowserContext) => context.route('http://supabase.test/**', answer)
 	};
+
+	/** What the triggers of migration 0008 keep. */
+	function moved(table: string, athlete_id: unknown, what: 'revision' | 'removal', to: number) {
+		if (!ITEMS.includes(table)) return;
+		const rows = fake.rows('log_versions');
+		let row = rows.find((r) => r.athlete_id === athlete_id && r.table_name === table);
+		if (!row) rows.push((row = { athlete_id, table_name: table, revision: 0, removal: 0 }));
+		row[what] = to;
+	}
 
 	const cors = {
 		'access-control-allow-origin': '*',
@@ -49,13 +75,14 @@ export function fakeSupabase() {
 	const json = (route: Route, body: unknown, status = 200) =>
 		route.fulfill({ status, headers: cors, contentType: 'application/json', json: body });
 
-	/** The filters the app uses: eq and in. */
+	/** The filters the app uses: eq, gt and in. */
 	function matching(table: string, params: URLSearchParams) {
 		return fake.rows(table).filter((row) =>
 			[...params].every(([column, filter]) => {
 				const [op, ...rest] = filter.split('.');
 				const value = rest.join('.');
 				if (op === 'eq') return String(row[column]) === value;
+				if (op === 'gt') return Number(row[column]) > Number(value);
 				if (op !== 'in') return true;
 				return value.slice(1, -1).replaceAll('"', '').split(',').includes(String(row[column]));
 			})
@@ -110,17 +137,29 @@ export function fakeSupabase() {
 		const table = /^\/rest\/v1\/([a-z_]+)$/.exec(url.pathname)?.[1];
 		if (!table) return json(route, []);
 		const params = new URLSearchParams(url.search);
+		// The app reads in pages, so a fake that ignored them would be read forever.
+		const from = Number(params.get('offset') ?? 0);
+		const to = params.has('limit') ? from + Number(params.get('limit')) : undefined;
+		const columns = params.get('select')?.split(',');
+		const pick = (row: Row) =>
+			!columns || columns[0] === '*'
+				? row
+				: Object.fromEntries(columns.map((c) => [c.trim(), row[c.trim()]]));
 		for (const key of ['select', 'order', 'offset', 'limit', 'on_conflict', 'columns']) {
 			params.delete(key);
 		}
 		const single = request.headers()['accept']?.includes('vnd.pgrst.object');
+		if (table === 'log_versions' && !fake.versions) {
+			return json(route, { code: 'PGRST205', message: 'No table' }, 404);
+		}
 		if (method === 'GET') {
+			fake.reads.push(table + url.search);
 			const found = matching(table, params);
 			// As PostgREST answers when exactly one row was asked for and there is none.
 			if (single && !found.length) {
 				return json(route, { code: 'PGRST116', message: 'No rows' }, 406);
 			}
-			return json(route, single ? found[0] : found);
+			return json(route, single ? pick(found[0]) : found.slice(from, to).map(pick));
 		}
 		if (method === 'POST') {
 			const body = request.postDataJSON();
@@ -130,14 +169,21 @@ export function fakeSupabase() {
 				const next = { ...row, revision: ++revision };
 				if (at < 0 || table === 'seen') rows.push(next);
 				else rows[at] = next;
+				moved(table, next.athlete_id, 'revision', revision);
 			}
 			return json(route, [], 201);
 		}
 		const found = matching(table, params);
 		if (method === 'PATCH') {
-			for (const row of found) Object.assign(row, request.postDataJSON(), { revision: ++revision });
+			for (const row of found) {
+				Object.assign(row, request.postDataJSON(), { revision: ++revision });
+				moved(table, row.athlete_id, 'revision', revision);
+			}
 		}
-		if (method === 'DELETE') tables[table] = fake.rows(table).filter((r) => !found.includes(r));
+		if (method === 'DELETE') {
+			tables[table] = fake.rows(table).filter((r) => !found.includes(r));
+			for (const row of found) moved(table, row.athlete_id, 'removal', ++revision);
+		}
 		return json(
 			route,
 			found.map((r) => ({ id: r.id }))

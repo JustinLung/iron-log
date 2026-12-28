@@ -16,6 +16,12 @@
   downloads only rows whose revision moved, also after a reload: the rows are kept on the device and
   removed with the log's copy on signing out. Edits to different parts of one item are merged
   (`domain/merge.ts`). The app must keep working on a database that has not had migration 0003.
+- A refresh first reads `log_versions` (migration 0008), one row per athlete and table, and then
+  only the tables that moved: rows newer than those held, or the list of revisions when a row has
+  gone. Without 0008 it lists every row.
+- A log can be large (a coach's 20 athletes over two years is some 15 MB), so work follows what
+  changed: a snapshot is made again only for the athlete whose log changed, and an athlete with
+  nothing new in the database keeps the same objects through a read.
 - Weights are stored in kg. Pounds are a display and input unit (`domain/units.ts`, `$lib/utils/units`);
   meet attempts typed in pounds also show their kg.
 - View state that should survive a reload (tabs, ranges, pages) goes in the URL through `$lib/utils/url`.

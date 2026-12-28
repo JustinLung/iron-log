@@ -30,6 +30,54 @@ test('an edit is saved to the account', async ({ page, context }) => {
 	await expect.poll(() => fake.rows('records').length).toBe(1);
 });
 
+for (const versions of [true, false]) {
+	const database = versions ? 'with versions' : 'before migration 0008';
+	test(`what another device wrote and removed shows up, ${database}`, async ({ page, context }) => {
+		const fake = fakeSupabase();
+		fake.versions = versions;
+		fake.add('records', record);
+		await fake.attach(context);
+		await signIn(page);
+		const main = page.getByRole('main');
+		await expect(main).toContainText('100 kg');
+		// As after coming back online, which reads without waiting.
+		const refresh = async () => {
+			fake.reads.length = 0;
+			await page.evaluate(() => window.dispatchEvent(new Event('online')));
+		};
+		const logReads = () => fake.reads.filter((r) => /^(records|sessions|programs)\?/.test(r));
+
+		fake.add('records', { ...record, id: 'r2', weight: 137.5 });
+		await refresh();
+		await expect(main).toContainText('137.5 kg');
+		if (versions) {
+			// Only the table that moved, and only what is newer than what was held.
+			expect(logReads()).toHaveLength(1);
+			expect(logReads()[0]).toMatch(/^records\?.*revision=gt\./);
+
+			await refresh();
+			await expect.poll(() => fake.reads.some((r) => r.startsWith('log_versions'))).toBe(true);
+			expect(logReads()).toEqual([]);
+		}
+
+		fake.remove('records', 'r1');
+		await refresh();
+		await expect(main).not.toContainText('100 kg');
+
+		// Kept on the device: a reload reads no rows again.
+		fake.reads.length = 0;
+		await page.reload();
+		await expect(main).toContainText('137.5 kg');
+		await expect.poll(() => fake.reads.some((r) => r.startsWith('records'))).toBe(!versions);
+
+		// What was read in is still followed, so an edit to it is saved.
+		await page.getByRole('button', { name: 'Add record' }).click();
+		await page.getByLabel(/^Weight/).fill('142.5');
+		await page.getByRole('button', { name: 'Save record' }).click();
+		await expect.poll(() => fake.rows('records').length).toBe(2);
+	});
+}
+
 test('a deleted account is signed out, not stuck loading', async ({ page, context }) => {
 	const fake = fakeSupabase();
 	await fake.attach(context);
@@ -332,8 +380,7 @@ test('the kept copy opens the app while the database is slow', async ({ page, co
 		await held;
 		await route.fallback();
 	});
-	(fake.rows('records')[0].data as { weight: number }).weight = 110;
-	fake.rows('records')[0].revision = 1000;
+	fake.add('records', { ...record, weight: 110 });
 	await page.reload();
 	await expect(page.getByRole('main')).toContainText('100', { timeout: 2000 });
 	await expect(page.getByText('Not connected')).toBeVisible();
@@ -360,14 +407,13 @@ test('a reload downloads only the rows that changed', async ({ page, context }) 
 	await expect(page.getByText('101 kg').first()).toBeVisible();
 	expect(downloads).toHaveLength(1);
 
-	const listed = () => page.waitForResponse((r) => r.url().includes('/rest/v1/records'));
-	const response = listed();
+	// What has been opened is read once the log has been, so nothing more is coming for it.
+	const response = page.waitForResponse((r) => r.url().includes('/rest/v1/seen'));
 	await page.reload();
 	await response;
 	expect(downloads).toHaveLength(1);
 
-	const row = fake.rows('records')[0];
-	Object.assign(row, { data: { ...kept, weight: 111 }, revision: 1000 });
+	fake.add('records', { ...kept, weight: 111 });
 	await page.reload();
 	await expect(page.getByText('111 kg').first()).toBeVisible();
 	expect(downloads).toHaveLength(2);

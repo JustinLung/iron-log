@@ -271,4 +271,56 @@ test('row level security keeps the coach and athlete rules', async () => {
 	await assert.rejects(db.query('select * from comments'), /permission/);
 	await assert.rejects(db.query('select * from sessions'), /permission/);
 	await assert.rejects(db.query('select coach_invite()'), /permission/);
+
+	// Versions: what a refresh asks about instead of listing every row.
+	await db.exec(`reset role; set test.uid = ''`);
+	await db.exec(read('0008_log_versions.sql'));
+	const version = async (table: string) =>
+		(
+			await rows(
+				`select revision, removal from log_versions where athlete_id = '${anna.id}' and table_name = '${table}'`
+			)
+		)[0];
+	const newest = async (table: string) =>
+		(await rows(`select max(revision) as n from ${table} where athlete_id = '${anna.id}'`))[0].n;
+	// What was there before has one too.
+	assert.equal((await version('sessions')).revision, await newest('sessions'));
+
+	await as(ANNA);
+	const write = async (sql: string) => {
+		const before = Number((await version('sessions')).revision);
+		await db.query(sql);
+		const { revision } = await version('sessions');
+		assert.ok(Number(revision) > before);
+		assert.equal(revision, await newest('sessions'));
+	};
+	await write(item('sessions', 's4'));
+	await write(`update sessions set data = data || '{"notes": "v"}' where id = 's4'`);
+	await write(
+		item('sessions', 's4') + ` on conflict (athlete_id, id) do update set data = excluded.data`
+	);
+	// A row that goes is not among the newer ones, so it is counted apart.
+	const counted = await version('sessions');
+	await db.query(`delete from sessions where id = 's4'`);
+	const after = await version('sessions');
+	assert.ok(Number(after.removal) > Number(counted.removal));
+	assert.equal(after.revision, counted.revision);
+
+	// Read by whoever may read the athlete, and written by the database alone.
+	await refused(`update log_versions set revision = 0`);
+	await refused(`delete from log_versions`);
+	await as(COACH);
+	assert.ok((await version('sessions')).revision);
+	await as(BO);
+	assert.equal((await rows('select * from log_versions')).length, 0);
+	await db.exec(`reset role; set test.uid = ''; set role anon`);
+	await assert.rejects(db.query('select * from log_versions'), /permission/);
+
+	// Deleting an athlete takes their versions along.
+	await db.exec(`reset role`);
+	await db.query(`delete from athletes where id = '${anna.id}'`);
+	assert.equal(
+		(await rows(`select * from log_versions where athlete_id = '${anna.id}'`)).length,
+		0
+	);
 });

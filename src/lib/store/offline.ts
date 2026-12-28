@@ -31,9 +31,20 @@ const get = (key: string) =>
 export const writeCopy = (text: string) => put(KEY, text);
 export const readCopy = () => get(KEY);
 
-/** A table's rows as the database sent them, so that the next visit downloads only what changed. */
-export const writeRows = (table: string, text: string) => put(`/rows/${table}`, text);
-export const readRows = (table: string) => get(`/rows/${table}`);
+/** An athlete's rows as the database sent them, so that the next visit reads only what changed. */
+export const writeRows = (athleteId: string, text: string) => put(`/rows/${athleteId}`, text);
+export const readRows = (athleteId: string) => get(`/rows/${athleteId}`);
+
+/** Drops the rows of athletes who are no longer read, such as one who has disconnected. */
+export const keepRows = (athleteIds: string[]) =>
+	inTurn(async () => {
+		const cache = await caches.open(NAME);
+		const wanted = new Set(athleteIds.map((id) => `/rows/${id}`));
+		for (const request of await cache.keys()) {
+			const { pathname } = new URL(request.url);
+			if (pathname.startsWith('/rows/') && !wanted.has(pathname)) await cache.delete(request);
+		}
+	}).catch(() => {});
 
 /** Removes the log and the rows. */
 export const removeCopy = () => inTurn(() => caches.delete(NAME)).catch(() => {});

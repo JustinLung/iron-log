@@ -260,6 +260,38 @@ test('a read soon after another is skipped', async () => {
 	assert.equal(world.reads, 3);
 });
 
+test('a read with nothing new leaves the log as it is', async () => {
+	const store = await open();
+	const record = store.db.records[0];
+	await store.refresh({ force: true });
+	assert.equal(store.db.records[0], record);
+});
+
+test('a read with something new replaces the log, and the next edit is still seen', async () => {
+	const store = await open();
+	world.edit(RECORD, (r) => (r.weight = 110));
+	await store.refresh({ force: true });
+	assert.equal(store.db.records[0].weight, 110);
+	store.db.records[0].weight = 115;
+	assert.equal(store.unsaved, true);
+	await store.save();
+	assert.equal(world.data(RECORD).weight, 115);
+});
+
+test('a change queued by another tab goes on a log that is kept', async () => {
+	const store = await open();
+	const session = store.db.sessions[0];
+	const was = world.cells.get(RECORD)!;
+	const value = JSON.stringify({ ...JSON.parse(was.value), weight: 120 });
+	const change = { ...was, value, removed: false, base: was.value };
+	localStorage.setItem('ironlog:outbox:me', JSON.stringify([change]));
+	await store.loadRemote();
+	assert.equal(store.db.records[0].weight, 120);
+	assert.equal(store.db.sessions[0], session);
+	await store.save();
+	assert.equal(world.data(RECORD).weight, 120);
+});
+
 test('athletes that have gone are not brought back by the copy', async () => {
 	await open();
 	world.cells.clear();

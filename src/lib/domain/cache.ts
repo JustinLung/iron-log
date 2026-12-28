@@ -34,11 +34,22 @@ const cacheSchema = z.object({
 	hidden: z.array(hiddenSchema).default([])
 });
 
-export const serializeCache = (
+/** A cell never changes once made, and there are thousands, so each is written out only once. */
+const written = new WeakMap<object, string>();
+function cellText(cell: object) {
+	let text = written.get(cell);
+	if (text === undefined) written.set(cell, (text = JSON.stringify(cell)));
+	return text;
+}
+
+export function serializeCache(
 	account: z.infer<typeof accountSchema>,
 	saved: Snapshot,
 	hidden: Hidden[] = []
-) => JSON.stringify({ account, cells: [...saved.values()], hidden });
+) {
+	const cells = Array.from(saved.values(), cellText).join();
+	return `{"account":${JSON.stringify(account)},"cells":[${cells}],"hidden":${JSON.stringify(hidden)}}`;
+}
 
 /** Null when there is nothing usable, so a damaged copy is the same as none. */
 export function parseCache(raw: string | null, builtIn: ExerciseDef[]) {

@@ -181,6 +181,9 @@ export function describeHidden(counts: Hidden['counts']) {
 	return parts.length ? `${parts.join(', ')} and ${last}` : (last ?? '');
 }
 
+export const byName = (a: { log: Db }, b: { log: Db }) =>
+	a.log.athlete.name.localeCompare(b.log.athlete.name);
+
 /**
  * One log per athlete row. An athlete whose own row does not parse is left out and named, so
  * that it does not stop the others from loading.
@@ -209,6 +212,6 @@ export function buildAthletes(
 			unreadable.push(typeof name === 'string' && name ? name : 'An athlete');
 		}
 	}
-	read.sort((a, b) => a.log.athlete.name.localeCompare(b.log.athlete.name));
+	read.sort(byName);
 	return { athletes: read, unreadable, hidden };
 }

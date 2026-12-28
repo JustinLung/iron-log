@@ -86,6 +86,18 @@ export type Gate = 'loading' | 'sign-in' | 'new-password' | 'set-up' | 'no-athle
 /** An invite link waiting for the athlete to say yes or no. */
 export type Invitation = { token: string; coach: string; signup: boolean };
 
+type Entry = Workspace['athletes'][number];
+
+/** An athlete's rows, worked out again only after something in their log has changed. */
+class Tracked {
+	#entry: Entry;
+	cells: Snapshot = $derived.by(() => snapshot([this.#entry]));
+
+	constructor(entry: Entry) {
+		this.#entry = entry;
+	}
+}
+
 /**
  * Components only talk to this class. With a Supabase project configured the log lives there;
  * without one it is the local prototype in this browser.
@@ -150,6 +162,14 @@ class Store {
 	/** Counts changes sent, so a read that overlapped a write can be thrown away. */
 	private sent = 0;
 	private refreshing = false;
+	/**
+	 * One per athlete, keyed by the object so that it goes when the object does. Signed in, every
+	 * athlete in the workspace gets theirs in `adopt`, outside any effect: an effect does not follow
+	 * a derived that it made itself.
+	 */
+	private tracked = new WeakMap<Entry, Tracked>();
+	/** How often a read has been taken over, after which what is queued is tried again. */
+	private adopted = $state(0);
 	/** What this tab has put in the queue on this device. */
 	private kept: Outbox = new Map();
 	/** False when the device would not store the queue. */
@@ -377,6 +397,42 @@ class Store {
 		if (this.account) void writeCopy(serializeCache(this.account, this.saved, this.hidden));
 	}
 
+	private track(entry: Entry) {
+		let tracked = this.tracked.get(entry);
+		if (!tracked) this.tracked.set(entry, (tracked = new Tracked(entry)));
+		return tracked;
+	}
+
+	private cellsOf(entry: Entry) {
+		return this.track(entry).cells;
+	}
+
+	/** The rows of these logs, as `snapshot` gives them. */
+	private cells(athletes: Workspace['athletes'] = this.workspace.athletes): Snapshot {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a value, never changed once returned
+		const all: Snapshot = new Map();
+		for (const athlete of athletes) {
+			for (const [key, cell] of this.cellsOf(athlete)) all.set(key, cell);
+		}
+		return all;
+	}
+
+	/** One row as it is here now. */
+	private cell(athleteId: string, key: string) {
+		const athlete = this.workspace.athletes.find((a) => a.id === athleteId);
+		return athlete && this.cellsOf(athlete).get(key);
+	}
+
+	/**
+	 * What has to be saved when it changes. In an effect this follows every log. Signed in, only
+	 * the athlete that was edited is gone through again, not all of them.
+	 */
+	watch(): string | undefined {
+		if (!this.remote) return JSON.stringify(this.workspace);
+		void this.adopted;
+		for (const athlete of this.workspace.athletes) void this.cellsOf(athlete);
+	}
+
 	/**
 	 * Takes over a read, staying on the chosen athlete while they are still in it. What has not been
 	 * sent yet, from this tab or from the queue on this device, goes on top.
@@ -385,33 +441,88 @@ class Store {
 		role: Workspace['role'],
 		chosen: string | null,
 		athletes: Workspace['athletes'],
-		saved = snapshot(athletes)
+		saved = this.cells(athletes)
 	) {
 		this.persist();
 		const stored = this.readOutbox();
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read once, never rendered
 		const queued = new Map(stored);
 		for (const change of this.pending()) queued.set(changeKey(change), change);
-		const applied = applyChanges(
-			athletes,
-			[...queued.values()].filter((c) => writable(role, c, this.account?.id))
+		const mine = [...queued.values()].filter((c) => writable(role, c, this.account?.id));
+		const entries = this.merged(role, athletes, mine);
+		// What an athlete's log already holds is left alone, so that its objects stay as they are.
+		const held: Change[] = [];
+		const missing: Change[] = [];
+		for (const change of mine) {
+			const entry = entries.find((a) => a.id === change.athleteId);
+			const value = entry && this.cellsOf(entry).get(changeKey(change))?.value;
+			const there = entry && (change.removed ? value === undefined : value === change.value);
+			(there ? held : missing).push(change);
+		}
+		// Changes are applied to a copy of a log as read, as the read may hand it out again.
+		const changing = new Set(missing.map((c) => c.athleteId));
+		const current = new Set<Entry>(this.workspace?.athletes);
+		const ready = entries.map((entry) =>
+			changing.has(entry.id) && !current.has(entry) ? structuredClone(entry) : entry
 		);
+		const applied = [...held, ...applyChanges(ready, missing)];
 		// Only what is now in the logs may be taken out of the queue once it matches the database.
 		this.kept = new Map(
 			applied.flatMap((c) => (sameChange(stored.get(changeKey(c)), c) ? [[changeKey(c), c]] : []))
 		);
-		const activeId = athletes.some((a) => a.id === chosen) ? chosen! : athletes[0].id;
-		this.workspace = { version: 2, role, activeId, athletes };
+		const activeId = ready.some((a) => a.id === chosen) ? chosen! : ready[0].id;
+		const now = this.workspace;
+		if (
+			now?.role !== role ||
+			now.athletes.length !== ready.length ||
+			ready.some((a, i) => a !== now.athletes[i])
+		) {
+			this.workspace = { version: 2, role, activeId, athletes: ready };
+		} else if (now.activeId !== activeId) now.activeId = activeId;
+		for (const athlete of this.workspace.athletes) this.track(athlete);
 		this.saved = saved;
-		// Serialising every log is only worth it when something may still be waiting to go.
+		// Going through every log is only worth it when something may still be waiting to go.
 		const unsent = new Set(
-			queued.size || this.conflicts.length ? changes(saved, snapshot(athletes)).map(changeKey) : []
+			queued.size || this.conflicts.length ? changes(saved, this.cells()).map(changeKey) : []
 		);
 		this.bases = new Map(
 			[...queued].flatMap(([key, change]) => (unsent.has(key) ? [[key, change.base]] : []))
 		);
 		this.conflicts = this.conflicts.filter((c) => unsent.has(changeKey(c.change)));
+		this.adopted++;
 		this.keepCache();
+	}
+
+	/**
+	 * The logs to show after a read. An athlete for whom the database holds what it did before
+	 * keeps the log that is here, so that nothing about them is worked out or drawn again.
+	 */
+	private merged(
+		role: Workspace['role'],
+		athletes: Workspace['athletes'],
+		queued: Change[]
+	): Workspace['athletes'] {
+		const current = new Map(this.workspace?.athletes.map((a) => [a.id, a]));
+		if (!current.size) return athletes;
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read once, never rendered
+		const before = new Map<string, Snapshot>();
+		for (const [key, cell] of this.saved) {
+			let rows = before.get(cell.athleteId);
+			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- as above
+			if (!rows) before.set(cell.athleteId, (rows = new Map()));
+			rows.set(key, cell);
+		}
+		const waiting = new Set(queued.map(changeKey));
+		return athletes.map((next) => {
+			const here = current.get(next.id);
+			const was = before.get(next.id);
+			if (!here || !was || changes(was, this.cellsOf(next)).length) return next;
+			// Anything else that differs here is not ours to send, so the read puts it right.
+			const own = changes(was, this.cellsOf(here)).every(
+				(c) => waiting.has(changeKey(c)) && writable(role, c, this.account?.id)
+			);
+			return own ? here : next;
+		});
 	}
 
 	/** A form or dialog holds on to the objects a new read would replace. */
@@ -447,7 +558,7 @@ class Store {
 			this.hidden = hidden;
 			// Losing the last athlete changes which screen is shown.
 			if (!athletes.length) return void (await this.loadRemote());
-			const fresh = snapshot(athletes);
+			const fresh = this.cells(athletes);
 			void this.sendVideos();
 			if (!this.pending().length) this.error = '';
 			// A new invalid row changes nothing shown, but the copy has to carry its warning.
@@ -541,7 +652,7 @@ class Store {
 	private pending() {
 		if (!this.remote || !this.ready) return [];
 		const role = this.workspace.role;
-		return changes(this.saved, snapshot(this.workspace.athletes))
+		return changes(this.saved, this.cells())
 			.filter((c) => writable(role, c, this.account?.id))
 			.map((change) => {
 				const key = changeKey(change);
@@ -627,7 +738,7 @@ class Store {
 		if (written.value === change.value) return;
 		// The other side's edit came in with ours, so show it. Anything typed here while the
 		// request was away is folded in on top and goes in the next round.
-		const now = snapshot(this.workspace.athletes).get(key);
+		const now = this.cell(written.athleteId, key);
 		if (!now) return;
 		const value =
 			now.value === change.value
@@ -637,7 +748,7 @@ class Store {
 		applyChanges(this.workspace.athletes, [{ ...written, value }]);
 		// Read back, so that a difference in key order does not look like another edit.
 		if (now.value === change.value) {
-			const applied = snapshot(this.workspace.athletes).get(key);
+			const applied = this.cell(written.athleteId, key);
 			if (applied) this.saved.set(key, applied);
 		}
 	}
@@ -683,7 +794,7 @@ class Store {
 	 */
 	private resolve({ change, theirs }: Conflict, prefer: 'mine' | 'theirs') {
 		const key = changeKey(change);
-		const mine = snapshot(this.workspace.athletes).get(key);
+		const mine = this.cell(change.athleteId, key);
 		const combined = combine(
 			{ ...change, value: mine?.value ?? change.value, removed: !mine },
 			theirs,
@@ -692,7 +803,7 @@ class Store {
 		// What the database holds, as this tab would write it, becomes the version built on.
 		const version = { ...change, value: theirs ?? change.value, removed: theirs === null };
 		if (theirs !== null || prefer === 'theirs') applyChanges(this.workspace.athletes, [version]);
-		const now = snapshot(this.workspace.athletes).get(key);
+		const now = this.cell(change.athleteId, key);
 		if (theirs !== null && now) this.saved.set(key, now);
 		else this.saved.delete(key);
 		this.bases.delete(key);
@@ -723,7 +834,7 @@ class Store {
 	}
 
 	/** Signed in, the promise settles once an attempt to send has finished. */
-	save(data = JSON.stringify(this.workspace)): Promise<void> | void {
+	save(data?: string): Promise<void> | void {
 		if (!this.ready) return;
 		if (this.remote) {
 			this.persist();
@@ -731,7 +842,7 @@ class Store {
 			return (this.sending ?? Promise.resolve()).then(() => this.flush());
 		}
 		try {
-			localStorage.setItem(KEY, data);
+			localStorage.setItem(KEY, data ?? JSON.stringify(this.workspace));
 			this.error = '';
 		} catch {
 			this.error = 'Changes are not being saved: browser storage is full or blocked.';

@@ -64,10 +64,10 @@
 		}
 	});
 
-	// Deep-reads the whole log, so any change anywhere is written back.
+	// Follows every log, so any change anywhere is written back.
 	$effect(() => {
 		if (!store.ready) return;
-		const data = JSON.stringify(store.workspace);
+		const data = store.watch();
 		const timer = setTimeout(() => store.save(data), 250);
 		return () => clearTimeout(timer);
 	});

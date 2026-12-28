@@ -2,7 +2,6 @@
  * Video files. With Supabase they go to the training-videos bucket under the athlete's id;
  * locally into IndexedDB, because localStorage holds only a few megabytes of text.
  */
-import { Upload } from 'tus-js-client';
 import { supabase, supabaseKey, supabaseUrl } from './supabase';
 
 const STORE = 'videos';
@@ -33,12 +32,14 @@ async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) =>
 }
 
 /** Resumable, so a dropped gym connection does not start the file again. */
-function upload(
+async function upload(
 	path: string,
 	file: Blob,
 	onprogress: (fraction: number) => void,
 	signal?: AbortSignal
 ) {
+	// Loaded only when there is a video to send, to keep it out of every page load.
+	const { Upload } = await import('tus-js-client');
 	const project = new URL(supabaseUrl);
 	// Supabase serves large uploads from a separate host.
 	project.hostname = project.hostname.replace(/\.supabase\.co$/, '.storage.supabase.co');

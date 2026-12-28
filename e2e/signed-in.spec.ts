@@ -345,7 +345,8 @@ test('the kept copy opens the app while the database is slow', async ({ page, co
 
 test('a reload downloads only the rows that changed', async ({ page, context }) => {
 	const fake = fakeSupabase();
-	fake.add('records', record);
+	const kept = { ...record, weight: 101 };
+	fake.add('records', kept);
 	await fake.attach(context);
 	const downloads: string[] = [];
 	page.on('request', (request) => {
@@ -356,7 +357,7 @@ test('a reload downloads only the rows that changed', async ({ page, context }) 
 		}
 	});
 	await signIn(page);
-	await expect(page.getByText('100').first()).toBeVisible();
+	await expect(page.getByText('101 kg').first()).toBeVisible();
 	expect(downloads).toHaveLength(1);
 
 	const listed = () => page.waitForResponse((r) => r.url().includes('/rest/v1/records'));
@@ -366,9 +367,8 @@ test('a reload downloads only the rows that changed', async ({ page, context }) 
 	expect(downloads).toHaveLength(1);
 
 	const row = fake.rows('records')[0];
-	Object.assign(row, { data: { ...record, weight: 111 }, revision: 1000 });
-	response = listed();
+	Object.assign(row, { data: { ...kept, weight: 111 }, revision: 1000 });
 	await page.reload();
-	await expect(page.getByText('111').first()).toBeVisible();
+	await expect(page.getByText('111 kg').first()).toBeVisible();
 	expect(downloads).toHaveLength(2);
 });

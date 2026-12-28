@@ -191,8 +191,11 @@ The function only empties the folder of an athlete who no longer exists.
 ## 🚀 Hosting
 
 The app builds for Vercel. The project is connected to the GitHub repository, so **pushing to `main`
-deploys to production automatically**. The deployment does not wait for CI, so run the checks under
-"Before finishing a change" in [`spec/rules.md`](spec/rules.md) before pushing.
+deploys to production automatically**. Vercel builds straight away, but moves the production domains
+to the new deployment only after the `check` job in [CI](.github/workflows/ci.yml) passes. This is a
+Deployment Check in the Vercel project (**Settings → Build and Deployment → Deployment Checks**), and
+it finds the job by name, so renaming the job means updating the check. **Force Promote** on a
+deployment skips it.
 
 <details>
 <summary><b>Set up a new Vercel project</b></summary>
@@ -215,6 +218,7 @@ wanted.
 
 For the new project to deploy on push as well, connect it to the repository with
 `vercel git connect`.
+Then add the `check` job under **Deployment Checks**, or a push goes live without waiting for CI.
 
 </details>
 

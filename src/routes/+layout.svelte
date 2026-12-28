@@ -9,6 +9,8 @@
 	import Play from '@lucide/svelte/icons/play';
 	import CoachLinks from '$lib/components/account/CoachLinks.svelte';
 	import CoachName from '$lib/components/account/CoachName.svelte';
+	import DeleteAccount from '$lib/components/account/DeleteAccount.svelte';
+	import LoginSettings from '$lib/components/account/LoginSettings.svelte';
 	import Confirm from '$lib/components/ui/Confirm.svelte';
 	import Drawer from '$lib/components/ui/Drawer.svelte';
 	import Empty from '$lib/components/ui/Empty.svelte';
@@ -40,6 +42,8 @@
 	let noticeArea = $state<HTMLElement>();
 	// Derived, so that query changes (tabs, ranges) do not replay the entrance.
 	const path = $derived(page.url.pathname);
+	// Readable by anyone, signed in or not.
+	const privacy = $derived(path === '/privacy');
 
 	$effect(() => {
 		if (main && path) return staggerIn(pageItems(main));
@@ -205,7 +209,9 @@
 />
 
 <svelte:head>
-	<title>{detail ? `${titled} | ` : ''}{current?.label ?? 'Not found'} | IRONLOG</title>
+	<title
+		>{detail ? `${titled} | ` : ''}{current?.label ?? (privacy ? 'Privacy' : 'Not found')} | IRONLOG</title
+	>
 </svelte:head>
 
 {#snippet unreadable()}
@@ -238,7 +244,11 @@
 	{/if}
 {/snippet}
 
-{#if !store.ready}
+{#if !store.ready && privacy}
+	<main class="grid justify-items-center p-4 sm:p-6">
+		{@render children()}
+	</main>
+{:else if !store.ready}
 	<div class="grid min-h-dvh content-center justify-items-center gap-3 p-6 text-center">
 		{@render unreadable()}
 		{@render invited()}
@@ -265,6 +275,13 @@
 		{/if}
 		{#if store.account && (store.gate === 'set-up' || store.gate === 'no-athletes' || store.error)}
 			<button type="button" class="btn" onclick={() => store.signOut()}>Sign out</button>
+		{/if}
+		<!-- There is no Settings page yet, so what it holds for the account is here. -->
+		{#if store.gate === 'no-athletes'}
+			<LoginSettings />
+		{/if}
+		{#if store.gate === 'set-up' || store.gate === 'no-athletes'}
+			<DeleteAccount />
 		{/if}
 	</div>
 {:else}

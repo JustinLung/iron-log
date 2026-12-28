@@ -76,6 +76,23 @@ export async function renameAccount(id: string, name: string) {
 	if (error) throw error;
 }
 
+/** The id of your own athlete, whose folder holds your videos. */
+export async function ownAthleteId(account: string) {
+	const { data, error } = await client()
+		.from('athletes')
+		.select('id')
+		.eq('profile_id', account)
+		.maybeSingle();
+	if (error) throw error;
+	return data?.id as string | undefined;
+}
+
+/** Needs migration 0010. Refused with code 55000 while your videos are still stored. */
+export async function deleteOwnAccount() {
+	const { error } = await client().rpc('delete_account');
+	if (error) throw error;
+}
+
 /** What was last read of each table, held here and on the device. */
 const read = new Map<Table, ItemRow[]>();
 

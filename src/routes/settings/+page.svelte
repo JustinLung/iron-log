@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { DEFAULT_STEP } from '$lib/domain/units';
 	import Confirm from '$lib/components/ui/Confirm.svelte';
+	import DeleteAccount from '$lib/components/account/DeleteAccount.svelte';
 	import ImportLog from '$lib/components/account/ImportLog.svelte';
+	import LoginSettings from '$lib/components/account/LoginSettings.svelte';
 	import { sessionsCsv } from '$lib/domain/csv';
 	import { today } from '$lib/domain/date';
 	import { dbSchema, type Db, type Unit } from '$lib/domain/types';
@@ -147,7 +149,11 @@
 
 {#if store.remote}
 	<ImportLog />
+	<LoginSettings />
+	<DeleteAccount />
 {/if}
+
+<p class="text-sm"><a href="/privacy" class="text-soft underline">Privacy notice</a></p>
 
 <Confirm
 	bind:open={resetting}

@@ -243,3 +243,60 @@ test('everyone can change their own name and nothing else of a profile', async (
 	await db.exec('reset role; set role anon');
 	await assert.rejects(rename(COACH), /permission/);
 });
+
+test('deleting your account takes your rows, once your videos are gone', async () => {
+	const db = new PGlite();
+	await db.exec(SUPABASE);
+	for (const file of [
+		'0001_init.sql',
+		'0002_velocity_tracking.sql',
+		'0003_revisions_comments_seen.sql',
+		'0006_coach_invite_links.sql',
+		'0010_delete_account.sql'
+	]) {
+		await db.exec(read(file));
+	}
+	for (const [id, email] of [
+		[COACH, 'coach@x.test'],
+		[ANNA, 'anna@x.test']
+	]) {
+		await db.query(`insert into auth.users values ($1, $2, '{}')`, [id, email]);
+	}
+	await db.query('update profiles set is_coach = true where id = $1', [COACH]);
+	const as = (id: string) => db.exec(`reset role; set test.uid = '${id}'; set role authenticated`);
+	const count = async (table: string) => {
+		await db.exec(`reset role; set test.uid = ''`);
+		return (await db.query(`select * from ${table}`)).rows.length;
+	};
+
+	await as(ANNA);
+	const athlete = (
+		await db.query<{ id: string }>(`insert into athletes (profile) values ('{}') returning id`)
+	).rows[0].id;
+	await db.query(`insert into records (athlete_id, id, data) values ($1, 'r1', '{"id": "r1"}')`, [
+		athlete
+	]);
+	await db.query(`insert into seen (key, signature) values ('k', 's')`);
+	await db.exec('reset role');
+	await db.query('insert into coach_athletes values ($1, $2, now())', [COACH, athlete]);
+	await db.query(`insert into storage.objects values ('training-videos', $1)`, [`${athlete}/clip`]);
+
+	// A coach can go while an athlete's videos are stored: the log is the athlete's.
+	await as(COACH);
+	await db.query('select delete_account()');
+	assert.equal(await count('profiles'), 1);
+	assert.equal(await count('coach_athletes'), 0);
+	assert.equal(await count('records'), 1);
+
+	await as(ANNA);
+	await assert.rejects(db.query('select delete_account()'), /remove your videos first/);
+	assert.equal(await count('athletes'), 1);
+	await db.exec('delete from storage.objects');
+	await as(ANNA);
+	await db.query('select delete_account()');
+	for (const table of ['auth.users', 'profiles', 'athletes', 'records', 'seen']) {
+		assert.equal(await count(table), 0, table);
+	}
+	await db.exec('set role anon');
+	await assert.rejects(db.query('select delete_account()'), /permission/);
+});

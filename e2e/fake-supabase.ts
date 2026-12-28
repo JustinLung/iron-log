@@ -86,6 +86,12 @@ export function fakeSupabase() {
 			});
 		}
 
+		if (url.pathname === '/auth/v1/user' && method === 'PUT') {
+			const body = request.postDataJSON();
+			fake.posted.push(body);
+			return json(route, { ...USER, ...(body.email && { new_email: body.email }) });
+		}
+
 		// Asked about an account that has been deleted.
 		if (url.pathname === '/auth/v1/user' && !fake.rows('profiles').length) {
 			return json(route, { code: 403, error_code: 'user_not_found', msg: 'User not found' }, 403);
@@ -105,6 +111,28 @@ export function fakeSupabase() {
 					'tus-resumable': '1.0.0'
 				}
 			});
+		}
+
+		if (url.pathname === '/rest/v1/rpc/delete_account') {
+			if (fake.files.size) return json(route, { code: '55000', message: 'videos left' }, 400);
+			for (const name of Object.keys(tables)) tables[name] = [];
+			return json(route, null);
+		}
+		if (url.pathname === '/storage/v1/object/list/training-videos') {
+			const folder = `${request.postDataJSON().prefix}/`;
+			const inside = [...fake.files].filter((f) => f.startsWith(folder));
+			return json(
+				route,
+				inside.map((f) => ({ name: f.slice(folder.length) }))
+			);
+		}
+		if (url.pathname === '/storage/v1/object/training-videos' && method === 'DELETE') {
+			const paths = request.postDataJSON().prefixes as string[];
+			for (const path of paths) fake.files.delete(path);
+			return json(
+				route,
+				paths.map((name) => ({ name }))
+			);
 		}
 
 		const table = /^\/rest\/v1\/([a-z_]+)$/.exec(url.pathname)?.[1];

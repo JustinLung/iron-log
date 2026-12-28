@@ -96,6 +96,8 @@ with three generated sample athletes, and a **Preview as** bar switches between 
 
 ### Everywhere
 
+- **Your account:** change your email or password, or delete the account with its log and videos,
+  under **Settings**. The privacy notice is at `/privacy` and linked from sign-up.
 - **Kilograms or pounds:** per athlete, chosen at set-up or under **Settings**. The log is stored in
   kg; meet attempts typed in pounds also show their kg.
 - **Home screen:** the app can be installed on a phone.
@@ -163,6 +165,10 @@ Only needed for sign-in and sharing between devices.
    **Profile**. The link is reusable; **New link** replaces it, and athletes already connected stay
    connected.
 
+8. Under the Auth settings, set the minimum password length to 8 (the app's own check is only in
+   the browser), turn on leaked password protection where the plan has it, and decide whether
+   sign-ups stay open. Set `PUBLIC_PRIVACY_CONTACT` to who answers for the data.
+
 Videos over 50 MB need a paid plan. On one, raise the global file size limit in Storage settings.
 
 <details>
@@ -170,7 +176,8 @@ Videos over 50 MB need a paid plan. On one, raise the global file size limit in 
 
 <br>
 
-Deleting a user removes their rows but not their files. To remove those automatically:
+Deleting an account from the app removes its files first. Deleting a user in the dashboard removes
+their rows but not their files. To remove those automatically:
 
 1. Deploy the function: `supabase functions deploy remove-videos`.
 2. In the dashboard under **Database → Webhooks**, add a webhook on the `athletes` table for

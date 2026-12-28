@@ -15,6 +15,7 @@
 	let message = $state('');
 	// A reset link that works signs in and never gets here.
 	const expired = new URLSearchParams(location.search).has('reset');
+	const deleted = new URLSearchParams(location.search).has('deleted');
 
 	async function reset(button: HTMLButtonElement) {
 		const email = z.email().safeParse(new FormData(button.form!).get('email'));
@@ -68,6 +69,9 @@
 	novalidate
 >
 	<h1 class="text-2xl">{creating ? 'Create your account' : 'Sign in'}</h1>
+	{#if deleted}
+		<p role="status" class="text-sm text-success">Your account and its data were deleted.</p>
+	{/if}
 	{#if invite}
 		<p class="text-sm text-soft">
 			Your coach invited you. {creating ? 'Create an account' : 'Sign in'} to connect. Your coach will
@@ -98,6 +102,13 @@
 	</label>
 	{#if expired}
 		<p class="text-sm text-warning">That reset link no longer works. Ask for a new one.</p>
+	{/if}
+	{#if creating}
+		<p class="text-sm text-soft">
+			<!-- A new tab, so that what is filled in stays. -->
+			Read how your data is used in the
+			<a href="/privacy" target="_blank" class="underline">privacy notice</a>.
+		</p>
 	{/if}
 	<button type="submit" class="btn btn-primary justify-center" disabled={busy}>
 		{creating ? 'Create account' : 'Sign in'}

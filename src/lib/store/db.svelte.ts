@@ -1,13 +1,15 @@
-import { clearVideos, deleteVideos, saveVideo } from './videos';
-import { removeFiles, retryRemovals } from './removals';
+import { clearVideos, deleteAllVideos, deleteVideos, saveVideo } from './videos';
+import { forgetRemovals, removeFiles, retryRemovals } from './removals';
 import { Uploads } from './uploads.svelte';
 import {
 	checkInvite,
 	createOwnAthlete,
+	deleteOwnAccount,
 	forgetSignupInvite,
 	has,
 	joinCoach,
 	noFunction,
+	ownAthleteId,
 	readAccount,
 	readAthleteRows,
 	readAthletes,
@@ -544,6 +546,39 @@ class Store {
 		if (result?.error) await supabase?.auth.signOut({ scope: 'local' });
 		// Starting over is the surest way to leave nothing of this account in memory.
 		location.assign('/');
+	}
+
+	/**
+	 * Removes your account with its rows and video files. Throws when it cannot, and then the
+	 * account is still there.
+	 */
+	async deleteAccount() {
+		const id = this.account!.id;
+		const athleteId = await ownAthleteId(id);
+		await this.uploads.load();
+		const dropUploads = () => this.uploads.discardWhere(() => true);
+		try {
+			await deleteOwnAccount();
+		} catch (error) {
+			// Refused while there are videos. Any other failure leaves them alone.
+			if ((error as { code?: string }).code !== '55000' || !athleteId) throw error;
+			// Stopped first, so that nothing arrives after the folder is emptied.
+			await dropUploads();
+			await deleteAllVideos(athleteId);
+			await deleteOwnAccount();
+		}
+		// It is gone, so from here on nothing may be written back.
+		this.gate = 'loading';
+		clearTimeout(this.retry);
+		await this.sending?.catch(() => {});
+		await dropUploads().catch(() => {});
+		forgetRemovals(id);
+		for (const key of [OUTBOX + id, ACTIVE, INVITE, 'ironlog:seen', 'ironlog:rest']) {
+			localStorage.removeItem(key);
+		}
+		await removeCopy();
+		await supabase?.auth.signOut({ scope: 'local' });
+		location.assign('/?deleted');
 	}
 
 	private pending() {

@@ -380,3 +380,23 @@ test('a damaged link is reported without asking the database', async () => {
 	});
 	assert.match(store.notice, /does not work/);
 });
+
+test('deleting the account removes its videos and what this device kept', async () => {
+	const store = await open();
+	world.stored.add(`${ATHLETE}/clip`);
+	localStorage.setItem('ironlog:outbox:me', '[]');
+	await store.deleteAccount();
+	assert.equal(world.deleted, true);
+	assert.equal(world.stored.size, 0);
+	assert.equal(world.copy, null);
+	assert.equal(localStorage.getItem('ironlog:outbox:me'), null);
+});
+
+test('an account that cannot be deleted keeps its videos', async () => {
+	const store = await open();
+	world.stored.add(`${ATHLETE}/clip`);
+	world.deleteError = 'PGRST202';
+	await assert.rejects(store.deleteAccount());
+	assert.equal(world.stored.size, 1);
+	assert.equal(store.ready, true);
+});

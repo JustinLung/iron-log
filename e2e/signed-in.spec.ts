@@ -504,3 +504,44 @@ test('a new training day opens, not an earlier empty one', async ({ page, contex
 	await page.getByRole('button', { name: 'Add training day' }).click();
 	await expect(page).toHaveURL(/[?&]day=[0-9a-f-]{36}/);
 });
+
+test('email and password are changed from Settings', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	await fake.attach(context);
+	await signIn(page, '/settings');
+	await page.getByLabel('New password').fill('another-password');
+	await page.getByLabel('Current password, to change password').fill('test-password');
+	await page.getByRole('button', { name: 'Change password' }).click();
+	await expect(page.getByText('Password changed.')).toBeVisible();
+	await page.getByLabel('New email').fill('anna@new.example.com');
+	await page.getByLabel('Current password, to change email').fill('test-password');
+	await page.getByRole('button', { name: 'Change email' }).click();
+	await expect(page.getByText('Open the link sent to anna@new.example.com')).toBeVisible();
+	expect(fake.posted).toMatchObject([
+		{ password: 'another-password' },
+		{ email: 'anna@new.example.com' }
+	]);
+});
+
+test('an account is deleted with its videos', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.files.add(`${ATHLETE}/clip`);
+	await fake.attach(context);
+	await signIn(page, '/settings');
+	await page.getByRole('button', { name: 'Delete account' }).click();
+	await page.getByLabel('Your password').fill('test-password');
+	await page.getByRole('button', { name: 'Delete for good' }).click();
+	await expect(page.getByText('Your account and its data were deleted.')).toBeVisible();
+	expect(fake.files.size).toBe(0);
+	expect(fake.rows('profiles')).toHaveLength(0);
+});
+
+test('the privacy notice is readable before signing up', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	await fake.attach(context);
+	await page.goto('/');
+	await page.getByRole('button', { name: 'Create an account' }).click();
+	const opened = context.waitForEvent('page');
+	await page.getByRole('link', { name: 'privacy notice' }).click();
+	await expect((await opened).getByRole('heading', { name: 'Privacy notice' })).toBeVisible();
+});

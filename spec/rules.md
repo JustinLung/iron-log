@@ -36,6 +36,10 @@
 | Own account name (athletes see) | writes               | -                                     |
 | Custom exercises                | adds, edits, deletes | adds, deletes; edits until programmed |
 
+- Everyone can change their own email and password and delete their own account, after typing
+  their password. Deleting removes the video files first: the database refuses while any are left.
+  A coach's athletes keep what the coach added to their logs.
+- The privacy notice (`/privacy`) says what is stored and who sees it. A change to either updates it.
 - Neither role can delete a custom exercise that a program, session or record uses.
 - A change to these permissions updates both the UI (`store.isCoach`) and the policies in
   `supabase/migrations`. The UI checks only shape the screen; the policies enforce.

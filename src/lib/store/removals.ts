@@ -23,6 +23,9 @@ function write(account: string, list: Removal[]) {
 	}
 }
 
+/** Drops the list, for an account that is gone. */
+export const forgetRemovals = (account: string) => write(account, []);
+
 /** Deletes what is waiting, keeping whatever still cannot go. */
 export async function retryRemovals(account: string) {
 	for (const { athleteId, id } of read(account)) {

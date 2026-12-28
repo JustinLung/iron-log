@@ -121,4 +121,18 @@ export async function deleteVideos(athleteId: string, ids: string[]) {
 	} else for (const id of ids) await run('readwrite', (s) => s.delete(id));
 }
 
+/** Empties an athlete's folder, including files the log no longer names. Signed in only. */
+export async function deleteAllVideos(athleteId: string) {
+	const bucket = supabase!.storage.from(BUCKET);
+	for (;;) {
+		const { data, error } = await bucket.list(athleteId, { limit: 100 });
+		if (error) throw error;
+		if (!data.length) return;
+		const removed = await bucket.remove(data.map((f) => `${athleteId}/${f.name}`));
+		if (removed.error) throw removed.error;
+		// Nothing gone would mean listing the same files for ever.
+		if (!removed.data.length) throw new Error('The files could not be removed');
+	}
+}
+
 export const clearVideos = () => run('readwrite', (s) => s.clear());

@@ -4,6 +4,7 @@
 	import { keep, unitMessage } from '$lib/domain/units';
 	import { shown, unit } from '$lib/utils/units';
 	import CoachLinks from '$lib/components/account/CoachLinks.svelte';
+	import CoachName from '$lib/components/account/CoachName.svelte';
 	import { athleteSchema } from '$lib/domain/types';
 	import { linkErrors, parseForm } from '$lib/utils/forms';
 	import { store } from '$lib/store/db.svelte';
@@ -41,6 +42,9 @@
 </script>
 
 <h1 class="text-2xl">Profile</h1>
+{#if store.remote && store.isCoach}
+	<CoachName />
+{/if}
 <form
 	class="panel grid max-w-2xl gap-3 sm:grid-cols-2"
 	onsubmit={submit}

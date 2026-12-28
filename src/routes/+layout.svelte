@@ -8,6 +8,7 @@
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Play from '@lucide/svelte/icons/play';
 	import CoachLinks from '$lib/components/account/CoachLinks.svelte';
+	import CoachName from '$lib/components/account/CoachName.svelte';
 	import Confirm from '$lib/components/ui/Confirm.svelte';
 	import Drawer from '$lib/components/ui/Drawer.svelte';
 	import Empty from '$lib/components/ui/Empty.svelte';
@@ -248,6 +249,8 @@
 		{:else if store.gate === 'set-up'}
 			<ProfileSetup />
 		{:else if store.gate === 'no-athletes'}
+			<!-- There is no Profile page yet, and the invite link shows this name. -->
+			<CoachName />
 			<CoachLinks />
 		{:else if store.error}
 			<p role="alert">{store.error}</p>

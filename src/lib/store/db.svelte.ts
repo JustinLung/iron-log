@@ -12,6 +12,7 @@ import {
 	readAthleteRows,
 	readAthletes,
 	readCurrent,
+	renameAccount,
 	send,
 	signupInvite,
 	type Account
@@ -353,6 +354,13 @@ class Store {
 		this.settleInvite(this.invitation.token, this.invitation.signup);
 		this.invitation = null;
 		this.notice = '';
+	}
+
+	/** Saves your own name. Throws when the database will not or cannot take it. */
+	async rename(name: string) {
+		await renameAccount(this.account!.id, name);
+		this.account = { ...this.account!, name };
+		this.keepCache();
 	}
 
 	private async loadCache() {

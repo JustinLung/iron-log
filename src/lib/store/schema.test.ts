@@ -219,3 +219,27 @@ test('row level security keeps the coach and athlete rules', async () => {
 	await assert.rejects(db.query('select * from sessions'), /permission/);
 	await assert.rejects(db.query('select coach_invite()'), /permission/);
 });
+
+test('everyone can change their own name and nothing else of a profile', async () => {
+	const db = new PGlite();
+	await db.exec(SUPABASE);
+	await db.exec(read('0001_init.sql'));
+	await db.exec(read('0009_own_display_name.sql'));
+	for (const [id, email] of [
+		[COACH, 'coach@x.test'],
+		[ANNA, 'anna@x.test']
+	]) {
+		await db.query(`insert into auth.users values ($1, $2, '{}')`, [id, email]);
+	}
+	await db.query('update profiles set is_coach = true where id = $1', [COACH]);
+
+	await db.exec(`set test.uid = '${COACH}'; set role authenticated`);
+	const changed = async (sql: string) => (await db.query(sql)).affectedRows ?? 0;
+	const rename = (id: string) =>
+		changed(`update profiles set display_name = 'Kim' where id = '${id}'`);
+	assert.equal(await rename(COACH), 1);
+	assert.equal(await rename(ANNA), 0);
+	await assert.rejects(db.query('update profiles set is_coach = false'), /permission/);
+	await db.exec('reset role; set role anon');
+	await assert.rejects(rename(COACH), /permission/);
+});

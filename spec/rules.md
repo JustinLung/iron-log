@@ -33,6 +33,7 @@
 | Exercise videos                 | adds, removes        | adds, watches, removes                |
 | Video comments                  | adds; removes own    | adds; removes any                     |
 | Name, sex, weight, weight class | reads                | writes                                |
+| Own account name (athletes see) | writes               | -                                     |
 | Custom exercises                | adds, edits, deletes | adds, deletes; edits until programmed |
 
 - Neither role can delete a custom exercise that a program, session or record uses.

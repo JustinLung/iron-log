@@ -118,6 +118,7 @@ export async function send(change: Change, revision?: number | null) {
 	return true;
 }
 export const createOwnAthlete = async () => {};
+export const renameAccount = async () => {};
 
 export const supabase = {
 	auth: {

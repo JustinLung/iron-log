@@ -64,6 +64,18 @@ export async function readAccount(): Promise<Account | null> {
 	};
 }
 
+/** Changes your own name, as the other side of a coach link sees it. Needs migration 0009. */
+export async function renameAccount(id: string, name: string) {
+	// `single` turns a write that matched no row into an error.
+	const { error } = await client()
+		.from('profiles')
+		.update({ display_name: name })
+		.eq('id', id)
+		.select('id')
+		.single();
+	if (error) throw error;
+}
+
 /** What was last read of each table, held here and on the device. */
 const read = new Map<Table, ItemRow[]>();
 

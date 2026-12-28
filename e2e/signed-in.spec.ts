@@ -476,6 +476,21 @@ test('a connected athlete can disconnect from their coach', async ({ page, conte
 	await expect(coach.getByText('Not connected to a coach.')).toBeVisible();
 });
 
+test('a coach can change the name their athletes see', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.rows('profiles')[0].is_coach = true;
+	fake.rows('athletes')[0].profile_id = '33333333-3333-3333-3333-333333333333';
+	await fake.attach(context);
+	await signIn(page, '/profile');
+	const name = page.getByLabel('Your name, as your athletes see it');
+	await name.fill('Coach Kim');
+	await page.getByRole('button', { name: 'Save name' }).click();
+	await expect(page.getByText('Name saved.')).toBeVisible();
+	expect(fake.rows('profiles')[0].display_name).toBe('Coach Kim');
+	await page.reload();
+	await expect(name).toHaveValue('Coach Kim');
+});
+
 test('a new training day opens, not an earlier empty one', async ({ page, context }) => {
 	const fake = fakeSupabase();
 	fake.rows('profiles')[0].is_coach = true;

@@ -59,10 +59,11 @@
 		if (!week) return;
 		const taken = new Set(week.days.map((d) => d.weekday));
 		const weekday = [0, 1, 3, 5, 2, 4, 6].find((d) => !taken.has(d)) ?? 6;
-		week.days.push({ id: uid(), name: 'New session', weekday, durationMin: 75, exercises: [] });
+		const id = uid();
+		week.days.push({ id, name: 'New session', weekday, durationMin: 75, exercises: [] });
 		week.days.sort((a, b) => a.weekday - b.weekday);
 		// A new session opens on its own, ready to be named and filled.
-		setParam('day', week.days.find((d) => d.name === 'New session' && !d.exercises.length)!.id);
+		setParam('day', id);
 	}
 
 	function copyPreviousWeek() {

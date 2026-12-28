@@ -475,3 +475,17 @@ test('a connected athlete can disconnect from their coach', async ({ page, conte
 	await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
 	await expect(coach.getByText('Not connected to a coach.')).toBeVisible();
 });
+
+test('a new training day opens, not an earlier empty one', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.rows('profiles')[0].is_coach = true;
+	fake.rows('athletes')[0].profile_id = '33333333-3333-3333-3333-333333333333';
+	const program = programForToday();
+	const week = program.blocks[0].weeks[0];
+	week.days = [{ id: 'old', name: 'New session', weekday: 0, durationMin: 75, exercises: [] }];
+	fake.add('programs', program);
+	await fake.attach(context);
+	await signIn(page, '/programs/p1');
+	await page.getByRole('button', { name: 'Add training day' }).click();
+	await expect(page).toHaveURL(/[?&]day=[0-9a-f-]{36}/);
+});

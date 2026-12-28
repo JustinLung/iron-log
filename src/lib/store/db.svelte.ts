@@ -2,13 +2,18 @@ import { clearVideos, deleteVideos, saveVideo } from './videos';
 import { removeFiles, retryRemovals } from './removals';
 import { Uploads } from './uploads.svelte';
 import {
+	checkInvite,
 	createOwnAthlete,
+	forgetSignupInvite,
 	has,
+	joinCoach,
+	noFunction,
 	readAccount,
 	readAthleteRows,
 	readAthletes,
 	readCurrent,
 	send,
+	signupInvite,
 	type Account
 } from './remote';
 import { supabase } from './supabase';
@@ -26,6 +31,7 @@ import {
 	type Outbox
 } from '$lib/domain/outbox';
 import { parseCache, serializeCache } from '$lib/domain/cache';
+import { inviteIn, isInvite } from '$lib/domain/invite';
 import { combine, sendAll, type Conflict, type Sent } from '$lib/domain/send';
 import { syncSeen } from '$lib/state/seen.svelte';
 import { readCopy, removeCopy, writeCopy } from './offline';
@@ -60,6 +66,8 @@ import {
 
 const KEY = 'ironlog:db';
 const ACTIVE = 'ironlog:athlete';
+/** An invite link not yet answered, so that a reload or a bad connection does not lose it. */
+const INVITE = 'ironlog:invite';
 /** Followed by the account id, so that nobody is sent another account's changes. */
 const OUTBOX = 'ironlog:outbox:';
 /** How long the copy on this device is shown before saying that the database is not answering. */
@@ -74,6 +82,9 @@ export const uid = () => crypto.randomUUID();
 
 /** What stands between a visitor and the app. `open` means the app is shown. */
 export type Gate = 'loading' | 'sign-in' | 'new-password' | 'set-up' | 'no-athletes' | 'open';
+
+/** An invite link waiting for the athlete to say yes or no. */
+export type Invitation = { token: string; coach: string; signup: boolean };
 
 /**
  * Components only talk to this class. With a Supabase project configured the log lives there;
@@ -109,6 +120,18 @@ class Store {
 	unreadable = $state.raw<string[]>([]);
 	/** Saved rows left out of the logs because they are invalid. */
 	hidden = $state.raw<Hidden[]>([]);
+	/** The invite to ask the athlete about. */
+	invitation = $state.raw<Invitation | null>(null);
+	/** What came of an invite link, until dismissed. */
+	notice = $state('');
+	/** How often an invite has connected a coach, for what shows the connection to read again. */
+	joined = $state(0);
+	/** The invite link the app was opened with. Kept here, as changing pages drops it. */
+	private invite: string | null = null;
+	/** Invites dealt with, so that they are not asked about again. */
+	private used = new Set<string>();
+	/** True when the database has not had migration 0006. */
+	private noInvites = false;
 	/** Changes the database will not take. They stay queued until discarded. */
 	refused = $state.raw<Change[]>([]);
 
@@ -171,6 +194,7 @@ class Store {
 	/** Reads everything again, after first sending what has not been sent. */
 	async loadRemote() {
 		this.loading = true;
+		this.takeInvite();
 		let slow: ReturnType<typeof setTimeout> | undefined;
 		try {
 			// The copy on this device opens the app at once; the database catches it up below.
@@ -201,6 +225,9 @@ class Store {
 			if (new URLSearchParams(location.search).has('reset')) {
 				return void (this.gate = 'new-password');
 			}
+			await this.offerInvite(account, async () =>
+				(await athleteRows).some((row) => row.profile_id === account.id)
+			);
 			const { athletes, unreadable, hidden } = await readAthletes(account, athleteRows);
 			this.canComment = has.comments;
 			// The copy is already on screen: like `refresh`, this gives way to whatever is being done.
@@ -242,6 +269,90 @@ class Store {
 			clearTimeout(slow);
 			this.loading = false;
 		}
+	}
+
+	private takeInvite() {
+		const opened = inviteIn(location.search);
+		if (opened && !this.used.has(opened)) localStorage.setItem(INVITE, opened);
+		this.invite = localStorage.getItem(INVITE);
+	}
+
+	/**
+	 * Asks an athlete about the coach whose invite link they opened. It waits until they have set
+	 * up their profile, a failure never keeps them out of their log, and `refresh` tries again.
+	 */
+	private async offerInvite(account: Account, hasProfile: () => Promise<boolean>) {
+		if (account.role === 'coach') {
+			if (!this.invite) return;
+			this.settleInvite(this.invite, false);
+			this.notice = 'Invite links are for athletes. Send yours from the Athletes page.';
+			return;
+		}
+		if (this.invitation || this.noInvites || !(await hasProfile())) return;
+		try {
+			const signup = await signupInvite();
+			// The link opened last is asked about first.
+			for (const token of [this.invite, signup]) {
+				if (!token || this.used.has(token)) continue;
+				const found = isInvite(token) ? await checkInvite(token) : null;
+				if (found && !found.connected) {
+					this.notice = '';
+					this.invitation = { token, coach: found.coach, signup: token === signup };
+					return;
+				}
+				this.settleInvite(token, token === signup);
+				this.notice = found
+					? `You are already connected to ${found.coach}.`
+					: 'That invite link does not work. Ask your coach for a new one.';
+			}
+		} catch (error) {
+			this.reportInvite(error);
+		}
+	}
+
+	private settleInvite(token: string, signup: boolean) {
+		this.used.add(token);
+		if (token === this.invite) {
+			this.invite = null;
+			localStorage.removeItem(INVITE);
+		}
+		// Not forgetting it only means being asked again.
+		if (signup) void forgetSignupInvite().catch(() => {});
+	}
+
+	private reportInvite(error: unknown) {
+		if (noFunction(error)) {
+			this.noInvites = true;
+			this.notice = 'Invite links are not set up here yet. Tell your coach.';
+		} else if ((error as { code?: string }).code) {
+			this.notice = 'You could not be connected to your coach. Try again later.';
+		} else {
+			this.notice = 'Could not connect to your coach. Check your connection; it is tried again.';
+		}
+	}
+
+	async acceptInvite() {
+		const invitation = this.invitation;
+		if (!invitation) return;
+		try {
+			const coach = await joinCoach(invitation.token);
+			this.settleInvite(invitation.token, invitation.signup);
+			this.invitation = null;
+			if (coach) this.joined++;
+			this.notice = coach
+				? `You are connected to ${coach}, who can now see your training log and videos. You can disconnect on your profile.`
+				: 'That invite link does not work. Ask your coach for a new one.';
+		} catch (error) {
+			// The question stays, to be answered again.
+			this.reportInvite(error);
+		}
+	}
+
+	declineInvite() {
+		if (!this.invitation) return;
+		this.settleInvite(this.invitation.token, this.invitation.signup);
+		this.invitation = null;
+		this.notice = '';
 	}
 
 	private async loadCache() {
@@ -328,6 +439,9 @@ class Store {
 			void this.syncSeen();
 			this.stale = this.offline = false;
 			this.readAt = Date.now();
+			// Only someone with a profile has a log to be reading.
+			await this.offerInvite(this.account, async () => athletes.length > 0);
+			if (sent !== this.sent || this.busy()) return;
 			this.unreadable = unreadable;
 			const warningChanged = JSON.stringify(hidden) !== JSON.stringify(this.hidden);
 			this.hidden = hidden;
@@ -415,6 +529,8 @@ class Store {
 			return;
 		}
 		await removeCopy();
+		// Not for whoever signs in here next.
+		localStorage.removeItem(INVITE);
 		const result = await supabase?.auth.signOut();
 		// Without a connection the server cannot be told, but this device still has to be signed out.
 		if (result?.error) await supabase?.auth.signOut({ scope: 'local' });
@@ -648,7 +764,7 @@ class Store {
 	}
 
 	addAthlete(athlete: Athlete, unit: Unit) {
-		// Athletes with an account add themselves, by inviting their coach.
+		// Athletes with an account add themselves, through their coach's invite link.
 		if (!this.isCoach || this.remote) return;
 		const id = uid();
 		const log = emptyLog(athlete, exerciseLibrary);

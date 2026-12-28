@@ -24,6 +24,9 @@ const SUPABASE = `
 
 const [COACH, ANNA, BO] = ['c', 'a', 'b'].map((c) => `${c.repeat(8)}-0000-0000-0000-000000000000`);
 
+const read = (file: string) =>
+	readFileSync(new URL(`../../../supabase/migrations/${file}`, import.meta.url), 'utf8');
+
 test('row level security keeps the coach and athlete rules', async () => {
 	const db = new PGlite();
 	await db.exec(SUPABASE);
@@ -34,8 +37,7 @@ test('row level security keeps the coach and athlete rules', async () => {
 		'0004_coach_exercise_videos.sql',
 		'0005_video_cleanup_access.sql'
 	]) {
-		const migration = new URL(`../../../supabase/migrations/${file}`, import.meta.url);
-		await db.exec(readFileSync(migration, 'utf8'));
+		await db.exec(read(file));
 	}
 	for (const [id, email] of [
 		[COACH, 'coach@x.test'],
@@ -137,6 +139,76 @@ test('row level security keeps the coach and athlete rules', async () => {
 	assert.equal((await rows('select * from seen')).length, 0);
 	await refused(`insert into seen (profile_id, key, signature) values ('${ANNA}', 'x', 's')`);
 
+	// Invite links: what was connected before them stays, and a waiting request can still be taken.
+	await as(BO);
+	await db.query(`insert into athletes (profile) values ('{"name": "Bo"}')`);
+	await db.query(`select invite_coach('coach@x.test')`);
+	await db.exec(`reset role; set test.uid = ''`);
+	const links = () => rows('select * from coach_athletes order by athlete_id');
+	const beforeInvites = await links();
+	await db.exec(read('0006_coach_invite_links.sql'));
+	assert.deepEqual(await links(), beforeInvites);
+	await as(COACH);
+	assert.equal((await rows('select * from sessions')).length, 1);
+	await assert.rejects(db.query(`select invite_coach('coach@x.test')`), /does not exist/);
+
+	const own = async () => (await rows('select coach_invite() as token'))[0].token;
+	const token = await own();
+	assert.equal(await own(), token);
+	// Only through the functions, and only the coach's own.
+	await refused('select * from coach_invites');
+	const join = async (invite: string) =>
+		(await rows(`select join_coach('${invite}') as name`))[0].name;
+	assert.equal(await join(token), null);
+	const check = async (invite: string) =>
+		(await rows(`select check_invite('${invite}') as found`))[0].found;
+	// Your own link is not one to connect through.
+	assert.equal(await check(token), null);
+	await as(ANNA);
+	await refused('select coach_invite()');
+	await refused('select * from coach_invites');
+
+	// Bo's waiting request is accepted through the link, and Anna's link is left as it was. An
+	// account created from the link has then used it.
+	await db.exec(`reset role; set test.uid = ''`);
+	const metadata = `update auth.users set raw_user_meta_data = raw_user_meta_data || '{"invite": "${token}"}' where id = '${BO}'`;
+	await db.exec(metadata);
+	await as(BO);
+	assert.deepEqual(await check(token), { coach: 'N', connected: false });
+	assert.equal(await join(token), 'N');
+	assert.deepEqual(await check(token), { coach: 'N', connected: true });
+	await db.exec(`reset role`);
+	const [bo] = await rows(`select raw_user_meta_data as data from auth.users where id = '${BO}'`);
+	assert.deepEqual(bo.data, { name: 'N' });
+	await as(COACH);
+	assert.equal((await rows('select * from athletes')).length, 2);
+	await db.exec(`reset role`);
+	const accepted = await links();
+	assert.equal(accepted.length, 2);
+	assert.ok(accepted.every((l) => l.accepted_at));
+	await as(BO);
+	await join(token);
+	await db.exec(`reset role`);
+	assert.deepEqual(await links(), accepted);
+
+	// An athlete can disconnect, and only from their own coach.
+	await as(BO);
+	assert.equal(await changed('delete from coach_athletes'), 1);
+	assert.equal(await join(token), 'N');
+
+	// After removing an athlete, a new link keeps the old one from connecting them again.
+	await as(COACH);
+	assert.equal(await changed(`delete from coach_athletes where athlete_id <> '${anna.id}'`), 1);
+	const renewed = (await rows('select reset_coach_invite() as token'))[0].token;
+	assert.notEqual(renewed, token);
+	await as(BO);
+	assert.equal(await join(token), null);
+	assert.equal((await rows('select * from coach_athletes')).length, 0);
+	assert.equal(await join(renewed), 'N');
+	await db.exec(`reset role; set test.uid = ''; set role anon`);
+	await assert.rejects(db.query(`select join_coach('${renewed}')`), /permission/);
+	await assert.rejects(db.query(`select check_invite('${renewed}')`), /permission/);
+
 	// The function that removes a deleted athlete's videos first checks that the athlete is gone.
 	await db.exec(`reset role; set role service_role`);
 	await db.query('select id from athletes');
@@ -145,5 +217,5 @@ test('row level security keeps the coach and athlete rules', async () => {
 	await assert.rejects(db.query('select * from seen'), /permission/);
 	await assert.rejects(db.query('select * from comments'), /permission/);
 	await assert.rejects(db.query('select * from sessions'), /permission/);
-	await assert.rejects(db.query(`select invite_coach('coach@x.test')`), /permission/);
+	await assert.rejects(db.query('select coach_invite()'), /permission/);
 });

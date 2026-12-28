@@ -28,6 +28,16 @@ export const world = {
 	copy: null as string | null,
 	/** How often the database has been read. */
 	reads: 0,
+	/** True once the athlete has set up their profile. */
+	hasProfile: true,
+	/** The invite the account was created from. */
+	signupInvite: null as string | null,
+	/** Set to have the invite functions fail with this code. */
+	inviteError: '',
+	/** True once the athlete is connected to the coach. */
+	connected: false,
+	/** Invites used, in order. */
+	joins: [] as string[],
 
 	/** Starts over with one athlete holding this log. */
 	seed(athleteId: string, log: Db) {
@@ -36,6 +46,12 @@ export const world = {
 		this.stored.clear();
 		this.copy = null;
 		this.reads = 0;
+		this.hasProfile = true;
+		this.signupInvite = null;
+		this.joins = [];
+		this.inviteError = '';
+		this.connected = false;
+		location.search = '';
 		this.online = true;
 		this.refuse = '';
 		this.storage = undefined;
@@ -61,7 +77,23 @@ function reach() {
 
 export const has = { revisions: true, comments: true, seen: true };
 export const readAccount = async () => (reach(), account);
-export const readAthleteRows = async () => [];
+export const readAthleteRows = async () => (world.hasProfile ? [{ profile_id: account.id }] : []);
+export const signupInvite = async () => world.signupInvite;
+export const forgetSignupInvite = async () => void (world.signupInvite = null);
+export const noFunction = (error: unknown) => (error as { code?: string }).code === 'PGRST202';
+function reachInvites() {
+	reach();
+	if (world.inviteError) throw Object.assign(new Error('Refused'), { code: world.inviteError });
+}
+export async function checkInvite() {
+	reachInvites();
+	return { coach: 'Coach', connected: world.connected };
+}
+export async function joinCoach(invite: string) {
+	reachInvites();
+	world.joins.push(invite);
+	return 'Coach';
+}
 export async function readAthletes() {
 	reach();
 	world.reads++;

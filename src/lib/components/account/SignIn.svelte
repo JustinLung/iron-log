@@ -1,10 +1,14 @@
 <script lang="ts">
 	import { z } from 'zod';
+	import { inviteIn, isInvite } from '$lib/domain/invite';
 	import { linkErrors, parseForm } from '$lib/utils/forms';
 	import { store } from '$lib/store/db.svelte';
 	import { supabase } from '$lib/store/supabase';
 
-	let creating = $state(false);
+	const token = inviteIn(location.search);
+	const invite = token && isInvite(token) ? token : null;
+	// Someone arriving through an invite most likely has no account yet.
+	let creating = $state(!!invite);
 	let busy = $state(false);
 	let errors = $state<Record<string, string>>({});
 	let failure = $state('');
@@ -44,7 +48,11 @@
 		const { name, email, password } = result.data;
 		busy = true;
 		const { data, error } = creating
-			? await supabase!.auth.signUp({ email, password, options: { data: { name } } })
+			? await supabase!.auth.signUp({
+					email,
+					password,
+					options: { data: { name, ...(invite && { invite }) } }
+				})
 			: await supabase!.auth.signInWithPassword({ email, password });
 		busy = false;
 		if (error) failure = error.message;
@@ -60,6 +68,12 @@
 	novalidate
 >
 	<h1 class="text-2xl">{creating ? 'Create your account' : 'Sign in'}</h1>
+	{#if invite}
+		<p class="text-sm text-soft">
+			Your coach invited you. {creating ? 'Create an account' : 'Sign in'} to connect. Your coach will
+			then see your training log and videos.
+		</p>
+	{/if}
 	{#if creating}
 		<label class="field">
 			Name<input class="input" name="name" autocomplete="name" /><span class="text-error">

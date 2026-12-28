@@ -25,6 +25,7 @@
 | Data                            | Coach                | Athlete                               |
 | ------------------------------- | -------------------- | ------------------------------------- |
 | Programs and training maxes     | writes               | reads                                 |
+| Coach connection                | invites, removes     | joins by invite link, disconnects     |
 | Velocity tracking on or off     | writes               | reads                                 |
 | Sessions, records, competitions | reads                | writes                                |
 | Set videos                      | watches              | adds, watches, removes                |

@@ -29,6 +29,10 @@ export function fakeSupabase() {
 		uploadsFail: false,
 		/** True while uploads are never answered. */
 		uploadsHang: false,
+		/** What to answer on a path, such as a database function's. */
+		replies: {} as Record<string, unknown>,
+		/** The bodies posted to those paths, in order. */
+		posted: [] as unknown[],
 		rows: (table: string) => (tables[table] ??= []),
 		add(table: string, data: Row) {
 			fake.rows(table).push({ athlete_id: ATHLETE, id: data.id, data, revision: ++revision });
@@ -63,6 +67,11 @@ export function fakeSupabase() {
 		const url = new URL(request.url());
 		const method = request.method();
 		if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+
+		if (url.pathname in fake.replies) {
+			if (method === 'POST') fake.posted.push(request.postDataJSON());
+			return json(route, fake.replies[url.pathname]);
+		}
 
 		if (url.pathname === '/auth/v1/token') {
 			const exp = Math.floor(Date.now() / 1000) + 3600;

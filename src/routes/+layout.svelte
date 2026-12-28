@@ -22,6 +22,7 @@
 	import type { Conflict } from '$lib/domain/send';
 	import { changeKey, describeHidden } from '$lib/domain/sync';
 	import { markSeen, seenSessions } from '$lib/state/seen.svelte';
+	import { setParam } from '$lib/utils/url';
 	import { pageItems, staggerIn } from '$lib/utils/motion';
 	import { NAV, initials, isActive } from '$lib/utils/nav';
 	import { store } from '$lib/store/db.svelte';
@@ -54,6 +55,13 @@
 		// The first load ('enter') has no page to come from: `from.url` is null despite its type.
 		// Reading it would throw, which stops SvelteKit from starting its router.
 		if (type !== 'enter' && from?.url.pathname !== to?.url.pathname) void store.refresh();
+	});
+
+	// Once signed in the store has the invite, so it leaves the address and is not bookmarked.
+	$effect(() => {
+		if (store.account && page.url.searchParams.has('invite')) {
+			setParam('invite', '');
+		}
 	});
 
 	// Deep-reads the whole log, so any change anywhere is written back.
@@ -208,9 +216,35 @@
 	{/if}
 {/snippet}
 
+{#snippet invited()}
+	{#if store.invitation}
+		<div class="flex flex-wrap items-center gap-3 bg-raised px-6 py-2 text-sm">
+			<p>
+				Connect to <strong>{store.invitation.coach}</strong>? They will see your training log and
+				videos, and can write your programs.
+			</p>
+			<button type="button" class="btn btn-primary" onclick={() => store.acceptInvite()}>
+				Connect
+			</button>
+			<button type="button" class="btn btn-ghost" onclick={() => store.declineInvite()}>
+				No thanks
+			</button>
+		</div>
+	{/if}
+	{#if store.notice}
+		<div class="flex flex-wrap items-center gap-3 bg-raised px-6 py-2 text-sm">
+			<p role="status">{store.notice}</p>
+			<button type="button" class="btn btn-ghost" onclick={() => (store.notice = '')}>
+				Dismiss
+			</button>
+		</div>
+	{/if}
+{/snippet}
+
 {#if !store.ready}
 	<div class="grid min-h-dvh content-center justify-items-center gap-3 p-6 text-center">
 		{@render unreadable()}
+		{@render invited()}
 		{#if store.gate === 'sign-in'}
 			<SignIn />
 		{:else if store.gate === 'new-password'}
@@ -361,6 +395,7 @@
 			<ViewSwitcher />
 
 			{@render unreadable()}
+			{@render invited()}
 
 			{#if store.hidden.length}
 				<div role="alert" class="bg-raised px-6 py-2 text-sm text-warning">

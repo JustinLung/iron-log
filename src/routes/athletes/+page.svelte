@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { Unit } from '$lib/domain/types';
 	import { fromUnit, unitMessage } from '$lib/domain/units';
 	import { goto } from '$app/navigation';
@@ -12,7 +13,7 @@
 	import { athleteSchema } from '$lib/domain/types';
 	import { linkErrors, parseForm } from '$lib/utils/forms';
 	import { store } from '$lib/store/db.svelte';
-	import { removeLink } from '$lib/store/remote';
+	import { countWaiting, removeLink } from '$lib/store/remote';
 
 	const rows = $derived(
 		store.workspace.athletes.map(({ id, log }) => ({
@@ -24,6 +25,28 @@
 			recent: consistency(log, addDays(today(), -28), today())
 		}))
 	);
+
+	/** A list this long is quicker to search than to scroll. */
+	const SEARCHABLE = 6;
+	let search = $state('');
+	// Without the box there would be no way to clear what was typed in it.
+	const query = $derived(rows.length >= SEARCHABLE ? search.trim().toLowerCase() : '');
+	const found = $derived(rows.filter((r) => r.athlete.name.toLowerCase().includes(query)));
+
+	let inviting = $state(false);
+	/** Requests from before invite links, which are answered in the invite dialog. */
+	let waiting = $state(0);
+	const count = $derived(rows.length);
+	$effect(() => {
+		// Read again when an athlete comes or goes, and after the dialog has been used.
+		void count;
+		if (!store.remote || inviting) return;
+		countWaiting(untrack(() => store.account!)).then(
+			(n) => (waiting = n),
+			// The dialog says what went wrong when it is opened.
+			() => {}
+		);
+	});
 
 	let adding = $state(false);
 	let errors = $state<Record<string, string>>({});
@@ -81,25 +104,41 @@
 
 <div class="flex flex-wrap items-center justify-between gap-3">
 	<h1 class="text-2xl">Athletes</h1>
-	{#if !store.remote}
+	{#if store.remote}
+		<button type="button" class="btn btn-primary" onclick={() => (inviting = true)}>
+			<Plus size={16} />Invite athletes{waiting ? ` (${waiting} waiting)` : ''}
+		</button>
+	{:else}
 		<button type="button" class="btn" onclick={() => ((errors = {}), (adding = true))}>
 			<Plus size={16} />Add athlete
 		</button>
 	{/if}
 </div>
 
-{#each rows as row (row.id)}
-	<article class="panel grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-		<div class="min-w-0">
-			<h2 class="text-lg">{row.athlete.name}</h2>
-			<p class="text-soft">
-				{row.athlete.weightClass}, {row.program ?? 'no program yet'}
-			</p>
-			<p class="text-[0.8125rem] text-soft">
-				Last workout {row.last ? formatDate(row.last) : 'never'}. Last 4 weeks:
-				{row.recent.done} done, {row.recent.missed} missed
-			</p>
-			<label class="mt-2 flex min-h-8 w-fit cursor-pointer items-center gap-2 text-sm">
+{#if rows.length >= SEARCHABLE}
+	<input
+		class="input max-w-sm"
+		type="search"
+		placeholder="Search by name"
+		aria-label="Search athletes"
+		bind:value={search}
+	/>
+{/if}
+
+<ul class="panel grid divide-y divide-line" aria-label="Athletes">
+	{#each found as row (row.id)}
+		<li class="flex flex-wrap items-center gap-x-6 gap-y-2 py-3 first:pt-0 last:pb-0">
+			<div class="min-w-0 grow basis-72">
+				<h2>{row.athlete.name}</h2>
+				<p class="text-[0.8125rem] text-soft">
+					{row.athlete.weightClass}, {row.program ?? 'no program yet'}
+				</p>
+				<p class="text-[0.8125rem] text-soft">
+					Last workout {row.last ? formatDate(row.last) : 'never'}. Last 4 weeks:
+					{row.recent.done} done, {row.recent.missed} missed
+				</p>
+			</div>
+			<label class="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
 				<input
 					type="checkbox"
 					class="size-4 accent-accent"
@@ -108,40 +147,39 @@
 				/>
 				Velocity tracking<span class="sr-only">&nbsp;for {row.athlete.name}</span>
 			</label>
-		</div>
-		<div class="flex flex-wrap gap-2">
-			<button type="button" class="btn" onclick={() => open(row.id, '/')}>
-				Progress<span class="sr-only">&nbsp;of {row.athlete.name}</span>
-			</button>
-			<button type="button" class="btn" onclick={() => open(row.id, '/programs')}>
-				Programs<span class="sr-only">&nbsp;of {row.athlete.name}</span>
-			</button>
-			{#if store.remote}
-				<button
-					type="button"
-					class="btn btn-ghost"
-					onclick={() => ((ending = { id: row.id, name: row.athlete.name }), (confirming = true))}
-				>
-					Remove<span class="sr-only">&nbsp;{row.athlete.name}</span>
+			<div class="flex flex-wrap gap-2">
+				<button type="button" class="btn" onclick={() => open(row.id, '/')}>
+					Progress<span class="sr-only">&nbsp;of {row.athlete.name}</span>
 				</button>
-			{/if}
-		</div>
-	</article>
-{/each}
+				<button type="button" class="btn" onclick={() => open(row.id, '/programs')}>
+					Programs<span class="sr-only">&nbsp;of {row.athlete.name}</span>
+				</button>
+				{#if store.remote}
+					<button
+						type="button"
+						class="btn btn-ghost"
+						onclick={() => ((ending = { id: row.id, name: row.athlete.name }), (confirming = true))}
+					>
+						Remove<span class="sr-only">&nbsp;{row.athlete.name}</span>
+					</button>
+				{/if}
+			</div>
+		</li>
+	{:else}
+		<li class="text-soft">No athlete matches “{search}”.</li>
+	{/each}
+</ul>
 
 <p role="alert" class="text-sm text-error">{failure}</p>
 
-{#if store.remote}
-	<!-- It reads the links when it mounts, so a removed athlete needs a fresh one. -->
-	{#key rows.length}
-		<CoachLinks />
-	{/key}
-{/if}
+<Modal bind:open={inviting} title="Invite athletes">
+	<CoachLinks bare />
+</Modal>
 
 <Confirm
 	bind:open={confirming}
 	title="Remove {ending?.name}?"
-	body="You stop seeing this athlete's log and videos. Nothing logged is deleted."
+	body="You stop seeing this athlete's log and videos. Nothing logged is deleted. They can connect again with your invite link; make a new link to prevent that."
 	action="Remove"
 	danger
 	onconfirm={remove}

@@ -268,3 +268,115 @@ test('athletes that have gone are not brought back by the copy', async () => {
 	assert.equal(store.ready, false);
 	assert.equal(world.copy, null);
 });
+
+const INVITE = '3f2b8c1e-9d4a-4e6f-8a2b-1c5d7e9f0a3b';
+const OTHER = '7a1c9e2d-4b6f-4c8a-9e0d-2f4a6c8e0b1d';
+
+/** A store opened through an invite link. */
+async function arrive(before: () => void) {
+	world.seed(ATHLETE, log());
+	localStorage.clear();
+	before();
+	const store = await fresh();
+	await store.loadRemote();
+	return store;
+}
+
+test('an invite link asks before connecting, once', async () => {
+	const store = await arrive(() => (location.search = `?invite=${INVITE}`));
+	assert.equal(store.invitation!.coach, 'Coach');
+	assert.deepEqual(world.joins, []);
+	await store.acceptInvite();
+	assert.match(store.notice, /connected to Coach/);
+	// Reading again must not ask about a coach who has been removed in the meantime.
+	await store.loadRemote();
+	assert.equal(store.invitation, null);
+	assert.deepEqual(world.joins, [INVITE]);
+});
+
+test('a declined invite is not asked about again', async () => {
+	const store = await arrive(() => (world.signupInvite = INVITE));
+	store.declineInvite();
+	await store.loadRemote();
+	assert.equal(store.invitation, null);
+	assert.equal(world.signupInvite, null);
+	assert.deepEqual(world.joins, []);
+});
+
+test('an invite kept with a new account is asked about after the email is confirmed', async () => {
+	const store = await arrive(() => (world.signupInvite = INVITE));
+	await store.acceptInvite();
+	assert.deepEqual(world.joins, [INVITE]);
+	assert.equal(world.signupInvite, null);
+});
+
+test('a newer link is asked about before the one the account was created from', async () => {
+	const store = await arrive(() => {
+		world.signupInvite = INVITE;
+		location.search = `?invite=${OTHER}`;
+	});
+	assert.equal(store.invitation!.token, OTHER);
+	await store.acceptInvite();
+	await store.loadRemote();
+	assert.equal(store.invitation!.token, INVITE);
+});
+
+test('an invite that could not be looked up survives a reload and is tried again', async () => {
+	const store = await arrive(() => {
+		world.inviteError = '57014';
+		location.search = `?invite=${INVITE}`;
+	});
+	assert.equal(store.invitation, null);
+	assert.match(store.notice, /Try again later/);
+	world.inviteError = '';
+	location.search = '';
+	const reloaded = await fresh();
+	await reloaded.loadRemote();
+	assert.equal(reloaded.invitation!.token, INVITE);
+});
+
+test('refreshing asks about an invite that failed before', async () => {
+	const store = await arrive(() => {
+		world.inviteError = '57014';
+		location.search = `?invite=${INVITE}`;
+	});
+	world.inviteError = '';
+	await store.refresh({ force: true });
+	assert.equal(store.invitation!.token, INVITE);
+});
+
+test('a missing migration is not reported as a connection problem', async () => {
+	const store = await arrive(() => {
+		world.inviteError = 'PGRST202';
+		location.search = `?invite=${INVITE}`;
+	});
+	assert.match(store.notice, /not set up/);
+});
+
+test('an invite from a coach already connected asks nothing', async () => {
+	const store = await arrive(() => {
+		world.connected = true;
+		location.search = `?invite=${INVITE}`;
+	});
+	assert.equal(store.invitation, null);
+	assert.match(store.notice, /already connected/);
+});
+
+test('an invite waits for the athlete to set up their profile', async () => {
+	const store = await arrive(() => {
+		world.hasProfile = false;
+		location.search = `?invite=${INVITE}`;
+	});
+	assert.equal(store.invitation, null);
+	world.hasProfile = true;
+	await store.loadRemote();
+	assert.equal(store.invitation!.token, INVITE);
+});
+
+test('a damaged link is reported without asking the database', async () => {
+	const store = await arrive(() => {
+		world.inviteError = 'asked';
+		location.search = '?invite=3f2b8c1e';
+	});
+	assert.match(store.notice, /does not work/);
+});

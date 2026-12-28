@@ -105,6 +105,7 @@ with three generated sample athletes, and a **Preview as** bar switches between 
 |                                 | Coach   | Athlete                |
 | ------------------------------- | ------- | ---------------------- |
 | Programs and training maxes     | writes  | reads                  |
+| Coach connection                | removes | joins, disconnects     |
 | Sessions, records, competitions | reads   | writes                 |
 | Set and record videos           | watches | adds, watches, removes |
 | Athlete profile and body weight | reads   | writes                 |
@@ -157,8 +158,10 @@ Only needed for sign-in and sharing between devices.
    where id = (select id from auth.users where email = 'coach@example.com');
    ```
 
-7. Athletes create their own accounts, then send a request from **Profile** to the coach's email.
-   The coach accepts it under **Athletes**.
+7. The coach copies their invite link under **Athletes** and sends it to each athlete. An athlete
+   who opens it and creates an account or signs in is asked to connect, and can disconnect later under
+   **Profile**. The link is reusable; **New link** replaces it, and athletes already connected stay
+   connected.
 
 Videos over 50 MB need a paid plan. On one, raise the global file size limit in Storage settings.
 

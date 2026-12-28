@@ -29,6 +29,8 @@ export const has = { revisions: true, comments: true, seen: true };
 const code = (error: unknown) => (error as { code?: string } | null)?.code;
 const noColumn = (error: unknown) => code(error) === '42703';
 const noTable = (error: unknown) => ['42P01', 'PGRST205'].includes(code(error) ?? '');
+/** A database function that is not there, so its migration has not been run. */
+export const noFunction = (error: unknown) => code(error) === 'PGRST202';
 
 export type Account = { id: string; name: string; role: Role };
 
@@ -257,12 +259,60 @@ export async function readLinks(account: Account): Promise<Link[]> {
 		accepted: !!l.accepted_at,
 		name:
 			(account.role === 'coach' ? owners.get(l.athlete_id) : names.get(l.coach_id)) ||
-			(account.role === 'coach' ? 'An athlete' : 'Your coach')
+			(account.role === 'coach' ? 'An athlete' : 'a coach who has not set a name')
 	}));
 }
 
-export async function inviteCoach(email: string) {
-	const { error } = await client().rpc('invite_coach', { email });
+/** How many athletes' requests the coach has not answered. */
+export async function countWaiting(account: Account): Promise<number> {
+	const { data, error } = await client()
+		.from('coach_athletes')
+		.select('athlete_id')
+		.eq('coach_id', account.id)
+		.is('accepted_at', null);
+	if (error) throw error;
+	return data.length;
+}
+
+/** The token in the coach's own invite link. With `reset` the old link stops working. */
+export async function readInvite(reset = false): Promise<string> {
+	const { data, error } = await client().rpc(reset ? 'reset_coach_invite' : 'coach_invite');
+	if (error) throw error;
+	return data as string;
+}
+
+export type Invited = { coach: string; connected: boolean };
+
+/** Who an invite link is from. Null when the link does not work. */
+export async function checkInvite(invite: string): Promise<Invited | null> {
+	const { data, error } = await client().rpc('check_invite', { invite });
+	if (error) throw error;
+	return data as Invited | null;
+}
+
+/** Connects the athlete to the coach of an invite link. Null when the link does not work. */
+export async function joinCoach(invite: string): Promise<string | null> {
+	const { data, error } = await client().rpc('join_coach', { invite });
+	if (error) throw error;
+	return data as string | null;
+}
+
+/**
+ * The invite an account was created from. It is kept with the account, so that confirming the
+ * email address in another tab or on another device still connects.
+ */
+export async function signupInvite(): Promise<string | null> {
+	const { data } = await client().auth.getSession();
+	if (!data.session?.user.user_metadata?.invite) return null;
+	// The session is a copy: it may have been used since, here or on another device.
+	const { data: fresh, error } = await client().auth.getUser();
+	if (error) throw error;
+	const invite: unknown = fresh.user.user_metadata?.invite;
+	return typeof invite === 'string' && invite ? invite : null;
+}
+
+export async function forgetSignupInvite() {
+	const { error } = await client().auth.updateUser({ data: { invite: null } });
 	if (error) throw error;
 }
 

@@ -372,3 +372,106 @@ test('a reload downloads only the rows that changed', async ({ page, context }) 
 	await expect(page.getByText('111 kg').first()).toBeVisible();
 	expect(downloads).toHaveLength(2);
 });
+
+const INVITE = '3f2b8c1e-9d4a-4e6f-8a2b-1c5d7e9f0a3b';
+
+test('opening an invite link and signing in asks to connect to the coach', async ({
+	page,
+	context
+}) => {
+	const fake = fakeSupabase();
+	await fake.attach(context);
+	fake.replies['/rest/v1/rpc/check_invite'] = { coach: 'Coach Kim', connected: false };
+	fake.replies['/rest/v1/rpc/join_coach'] = 'Coach Kim';
+	await page.goto(`/?invite=${INVITE}`);
+	await expect(page.getByText('Your coach invited you.')).toBeVisible();
+	await page.getByRole('button', { name: 'I already have an account' }).click();
+	await page.getByLabel('Email').fill(USER.email);
+	await page.getByLabel('Password').fill('test-password');
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+
+	await expect(page.getByText('Connect to Coach Kim?')).toBeVisible();
+	await expect(page).not.toHaveURL(/invite/);
+	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	await expect(page.getByText('You are connected to Coach Kim')).toBeVisible();
+	await page.reload();
+	await expect(page.getByRole('main')).toBeVisible();
+	// Asked once, joined once.
+	expect(fake.posted).toEqual([{ invite: INVITE }, { invite: INVITE }]);
+});
+
+test('the coach has an invite link to send', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.rows('profiles')[0].is_coach = true;
+	fake.rows('athletes')[0].profile_id = '33333333-3333-3333-3333-333333333333';
+	await fake.attach(context);
+	fake.replies['/rest/v1/rpc/coach_invite'] = INVITE;
+	await signIn(page, '/athletes');
+	await page.getByRole('button', { name: 'Invite athletes' }).click();
+	await expect(page.getByLabel('Your invite link')).toHaveValue(
+		`http://localhost:5190/?invite=${INVITE}`
+	);
+	await expect(page.getByLabel("Coach's email")).toHaveCount(0);
+
+	// The question about a new link stacks on the dialog, which stays when it is turned down.
+	await page.getByRole('button', { name: 'New link' }).click();
+	await page.getByRole('button', { name: 'Cancel' }).click();
+	await expect(page.getByLabel('Your invite link')).toBeVisible();
+});
+
+test('a long list of athletes can be searched', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.rows('profiles')[0].is_coach = true;
+	const [first] = fake.rows('athletes');
+	fake.tables.athletes = Array.from({ length: 30 }, (_, i) => ({
+		...first,
+		id: `athlete-${i}`,
+		profile_id: `profile-${i}`,
+		profile: { ...(first.profile as object), name: `Lifter ${i + 1}` }
+	}));
+	await fake.attach(context);
+	await signIn(page, '/athletes');
+	const list = page.getByRole('list', { name: 'Athletes' });
+	await expect(list.getByRole('listitem')).toHaveCount(30);
+	// Inviting does not need scrolling past them.
+	await expect(page.getByRole('button', { name: 'Invite athletes' })).toBeInViewport();
+
+	await page.getByRole('searchbox', { name: 'Search athletes' }).fill('lifter 17');
+	await expect(list.getByRole('listitem')).toHaveCount(1);
+	await page.getByRole('searchbox', { name: 'Search athletes' }).fill('nobody');
+	await expect(list).toContainText('No athlete matches');
+});
+
+test('a new athlete’s account keeps the invite for after the email check', async ({
+	page,
+	context
+}) => {
+	const fake = fakeSupabase();
+	await fake.attach(context);
+	// No session: the address has to be confirmed first.
+	fake.replies['/auth/v1/signup'] = { id: USER.id, email: USER.email };
+	await page.goto(`/?invite=${INVITE}`);
+	await page.getByLabel('Name').fill('Anna');
+	await page.getByLabel('Email').fill(USER.email);
+	await page.getByLabel('Password').fill('test-password');
+	await page.getByRole('button', { name: 'Create account', exact: true }).click();
+	await expect(page.getByText('Check your email')).toBeVisible();
+	expect(fake.posted).toMatchObject([{ data: { name: 'Anna', invite: INVITE } }]);
+});
+
+test('a connected athlete can disconnect from their coach', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.rows('profiles').push({ id: 'kim', display_name: 'Coach Kim', is_coach: true });
+	fake.rows('coach_athletes').push({
+		coach_id: 'kim',
+		athlete_id: ATHLETE,
+		accepted_at: '2026-01-01T00:00:00Z'
+	});
+	await fake.attach(context);
+	await signIn(page, '/profile');
+	const coach = page.getByRole('region', { name: 'Your coach' });
+	await expect(coach.getByText('You are connected to Coach Kim.')).toBeVisible();
+	await coach.getByRole('button', { name: 'Disconnect Coach Kim' }).click();
+	await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+	await expect(coach.getByText('Not connected to a coach.')).toBeVisible();
+});

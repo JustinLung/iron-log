@@ -1,10 +1,18 @@
 <script lang="ts">
 	import Plus from '@lucide/svelte/icons/plus';
+	import type { Component } from 'svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import { searchExercises } from '$lib/domain/search';
 	import { store } from '$lib/store/db.svelte';
 
-	let { label, onpick }: { label: string; onpick: (id: string) => void } = $props();
+	type Props = {
+		/** Names the dialog and, for screen readers, the button. */
+		label: string;
+		text?: string;
+		icon?: Component<{ size?: number }>;
+		onpick: (id: string) => void;
+	};
+	let { label, text = 'Add an exercise', icon: Icon = Plus, onpick }: Props = $props();
 
 	const LIMIT = 40;
 	let open = $state(false);
@@ -23,7 +31,7 @@
 	aria-label={label}
 	onclick={() => ((query = ''), (open = true))}
 >
-	<Plus size={16} />Add an exercise
+	<Icon size={16} />{text}
 </button>
 
 <Modal bind:open title={label}>

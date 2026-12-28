@@ -5,7 +5,7 @@
 	import CompletedBadge from '$lib/components/ui/CompletedBadge.svelte';
 	import DaySheet from './DaySheet.svelte';
 	import ExerciseList from '$lib/components/exercise/ExerciseList.svelte';
-	import { dayDone } from '$lib/domain/log';
+	import { countedSets, dayDone } from '$lib/domain/log';
 	import { videoSuffix } from '$lib/domain/video';
 	import { WEEKDAYS, type Day, type Week } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
@@ -19,7 +19,7 @@
 	const completed = $derived(dayDone(store.db.sessions, day.id));
 	const total = $derived(
 		session
-			? session.exercises.reduce((n, e) => n + e.sets.length, 0)
+			? session.exercises.reduce((n, e) => n + countedSets(e).length, 0)
 			: day.exercises.reduce((n, e) => n + e.sets.reduce((m, s) => m + s.sets, 0), 0)
 	);
 	const done = $derived(

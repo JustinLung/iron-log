@@ -26,7 +26,22 @@
 		velocityLoss,
 		velocityNotes
 	} from '$lib/domain/calc';
-	import { fillPlanned, finishSession, settle } from '$lib/domain/log';
+	import {
+		addExercise,
+		byAthlete,
+		countedSets,
+		fillPlanned,
+		finishSession,
+		hasEntry,
+		originalOf,
+		removeExercise,
+		replacementOf,
+		settle,
+		swapExercise,
+		swappedOut
+	} from '$lib/domain/log';
+	import ExercisePicker from '$lib/components/program/ExercisePicker.svelte';
+	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import { formatClock, formatDate } from '$lib/domain/date';
 	import { newsKey, replyKey, replySignature, signature } from '$lib/domain/news';
 	import { markSeen } from '$lib/state/seen.svelte';
@@ -34,11 +49,11 @@
 	import { primeSound } from '$lib/utils/sound';
 	import { keepAwake } from '$lib/utils/wake';
 	import { SET_TYPE_LABEL, type LoggedExercise, type LoggedSet } from '$lib/domain/types';
-	import { sessionVideoIds } from '$lib/domain/video';
+	import { sessionVideoIds, setVideoIds } from '$lib/domain/video';
 	import { store, uid } from '$lib/store/db.svelte';
 
 	const session = $derived(store.db.sessions.find((s) => s.id === page.params.id));
-	const sets = $derived(session?.exercises.flatMap((e) => e.sets) ?? []);
+	const sets = $derived(session?.exercises.flatMap(countedSets) ?? []);
 	const done = $derived(sets.filter((s) => s.status === 'done').length);
 	const open = $derived(sets.filter((s) => s.status === 'pending').length);
 	const current = $derived(sets.find((s) => s.status === 'pending')?.id);
@@ -186,24 +201,69 @@
 	/** An untouched set goes at once; one with anything in it asks first. */
 	function askRemove(set: LoggedSet, exercise: LoggedExercise) {
 		removing = { set, exercise };
-		const filled = set.weight !== null || set.reps !== null || set.rpe !== null;
-		const filming = store.uploads.list.some(
-			(u) => u.target.kind === 'set' && u.target.setId === set.id
-		);
-		if (filled || set.video || filming) confirmingRemove = true;
+		if (hasContent(set)) confirmingRemove = true;
 		else void removeSet();
 	}
 
 	async function removeSet() {
 		if (!removing) return;
 		const { set, exercise } = removing;
-		const videos = set.video ? [set.video.id] : [];
 		exercise.sets = exercise.sets.filter((s) => s.id !== set.id);
+		// An added exercise with no sets left is gone.
+		if (
+			session &&
+			byAthlete(exercise) &&
+			!exercise.sets.length &&
+			!replacementOf(session, exercise)
+		) {
+			removeExercise(session, exercise);
+		}
 		await tick();
 		document.getElementById(`add-${exercise.id}`)?.focus();
+		await discardFiles([set]);
+	}
+
+	/** Clears away the videos, uploads and comments of sets that are gone. */
+	async function discardFiles(gone: LoggedSet[]) {
+		const ids = new Set(gone.map((s) => s.id));
+		const videos = setVideoIds(gone);
 		store.forgetComments(videos);
-		await store.uploads.discardWhere((t) => t.kind === 'set' && t.setId === set.id);
+		await store.uploads.discardWhere((t) => t.kind === 'set' && ids.has(t.setId));
 		await store.removeVideos(store.workspace.activeId, videos);
+	}
+
+	/** Opens the first set of an exercise that was just added or swapped in. */
+	async function goTo(exerciseId: string) {
+		const next = session?.exercises
+			.find((e) => e.id === exerciseId)
+			?.sets.find((s) => s.status === 'pending');
+		await show(next?.id);
+	}
+
+	const isFilming = (set: LoggedSet) =>
+		store.uploads.list.some((u) => u.target.kind === 'set' && u.target.setId === set.id);
+	const hasContent = (set: LoggedSet) => hasEntry(set) || isFilming(set);
+	/** A swapped-out set with something in it stays, so that what was entered is not hidden. */
+	const visible = (set: LoggedSet) => !swappedOut(set) || hasContent(set);
+
+	let dropping = $state<LoggedExercise>();
+	let confirmingDrop = $state(false);
+
+	function askDrop(exercise: LoggedExercise) {
+		dropping = exercise;
+		if (exercise.notes || exercise.sets.some(hasContent)) confirmingDrop = true;
+		else void drop();
+	}
+
+	async function drop() {
+		if (!session || !dropping) return;
+		const gone = dropping.sets;
+		removeExercise(session, dropping);
+		picked = '';
+		finished = '';
+		await tick();
+		document.getElementById('add-exercise')?.querySelector('button')?.focus();
+		await discardFiles(gone);
 	}
 
 	function finish() {
@@ -281,20 +341,39 @@
 		<SessionReadout {session} />
 	{:else}
 		{#each session.exercises as exercise (exercise.id)}
-			{const name = $derived(store.exercise(exercise.exerciseId)?.name ?? 'Unknown exercise')}
-			{const complete_ = $derived(exercise.sets.every((s) => s.status !== 'pending'))}
-			{#if phone.current && !exercise.sets.some((s) => isOpen(s.id))}
+			{const name = $derived(store.exerciseName(exercise.exerciseId))}
+			{const shownSets = $derived(exercise.sets.filter(visible))}
+			{const counted = $derived(countedSets(exercise))}
+			{const complete_ = $derived(
+				counted.length > 0 && counted.every((s) => s.status !== 'pending')
+			)}
+			{const replacement = $derived(replacementOf(session, exercise))}
+			{const original = $derived(originalOf(session, exercise))}
+			{const departures = $derived(
+				[
+					original
+						? `Swapped in for ${store.exerciseName(original.exerciseId)}`
+						: exercise.added && 'Added during this workout',
+					replacement && `Swapped for ${store.exerciseName(replacement.exerciseId)}`
+				]
+					.filter(Boolean)
+					.join('. ')
+			)}
+			{#if !shownSets.length && replacement}
+				<p class="panel border border-line p-3 text-sm text-soft">
+					{name}: swapped for {store.exerciseName(replacement.exerciseId)}
+				</p>
+			{:else if phone.current && !shownSets.some((s) => isOpen(s.id))}
 				<button
 					type="button"
 					class="panel flex min-h-14 cursor-pointer items-center justify-between gap-3 border border-line p-3 text-left"
 					aria-expanded="false"
-					onclick={() =>
-						show((exercise.sets.find((s) => s.status === 'pending') ?? exercise.sets[0])?.id)}
+					onclick={() => show((shownSets.find((s) => s.status === 'pending') ?? shownSets[0])?.id)}
 				>
 					<span class="min-w-0 text-sm font-medium">{name}</span>
 					<span class="flex shrink-0 items-center gap-2 text-[0.8125rem] text-soft">
 						{#if complete_}<Check size={16} class="text-success" />{/if}
-						{exercise.sets.filter((s) => s.status === 'done').length} of {exercise.sets.length}
+						{counted.filter((s) => s.status === 'done').length} of {counted.length}
 						<ChevronDown size={16} aria-hidden="true" />
 					</span>
 				</button>
@@ -313,6 +392,7 @@
 								: ''}
 						</p>
 					</div>
+					{#if departures}<p class="text-sm text-soft">{departures}</p>{/if}
 					{#if store.exercise(exercise.exerciseId)?.equipment === 'Barbell'}
 						{const next = $derived(exercise.sets.find((s) => s.status === 'pending'))}
 						<PlateCalculator {name} target={next?.weight ?? next?.targetWeight ?? null} />
@@ -338,7 +418,7 @@
 					</div>
 
 					<ol class="grid gap-1">
-						{#each exercise.sets as set, i (set.id)}
+						{#each shownSets as set, i (set.id)}
 							{#if phone.current && !isOpen(set.id)}
 								<li>
 									<button
@@ -399,6 +479,9 @@
 											: null
 									)}
 									{const usable = $derived(set.weight ?? set.targetWeight ?? load)}
+									{const useReps = $derived(
+										set.type === 'amrap' ? 0 : (set.reps ?? set.targetReps)
+									)}
 									<div class="max-md:col-span-full">
 										<p class="text-sm md:pt-2.5">
 											<span class="font-medium">{i + 1}. {SET_TYPE_LABEL[set.type]}</span>
@@ -419,15 +502,15 @@
 												</span>
 											{/if}
 										</p>
-										{#if set.status === 'pending' && usable !== null && (set.weight === null || (set.reps === null && set.type !== 'amrap'))}
+										{#if set.status === 'pending' && usable !== null && (set.weight === null || (set.reps === null && set.type !== 'amrap' && set.targetReps))}
 											<button
 												type="button"
 												class="btn mt-1"
 												onclick={() => useTarget(set, exercise, load)}
 											>
-												Use {formatted(usable)}{set.type === 'amrap'
-													? ''
-													: ` × ${set.reps ?? set.targetReps}`}<span class="sr-only">
+												Use {formatted(usable)}{useReps ? ` × ${useReps}` : ''}<span
+													class="sr-only"
+												>
 													, set {i + 1} of {name}
 												</span>
 											</button>
@@ -518,6 +601,24 @@
 						{/each}
 					</ol>
 
+					<div class="flex flex-wrap gap-2">
+						{#if exercise.sets.some((s) => s.status === 'pending')}
+							<ExercisePicker
+								label="Swap {name} for another exercise"
+								text="Swap exercise"
+								icon={ArrowLeftRight}
+								onpick={(id) => goTo(swapExercise(session, exercise, id, uid))}
+							/>
+						{/if}
+						{#if byAthlete(exercise) && !replacement}
+							<button type="button" class="btn btn-ghost" onclick={() => askDrop(exercise)}>
+								{exercise.replaces ? 'Undo swap' : 'Remove exercise'}<span class="sr-only">
+									, {name}
+								</span>
+							</button>
+						{/if}
+					</div>
+
 					<div class="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
 						<button
 							id="add-{exercise.id}"
@@ -537,6 +638,13 @@
 				</fieldset>
 			{/if}
 		{/each}
+
+		<div id="add-exercise" class="grid">
+			<ExercisePicker
+				label="Add an exercise to this workout"
+				onpick={(id) => goTo(addExercise(session, id, uid))}
+			/>
+		</div>
 
 		<section class="panel" aria-label="Check-in">
 			<CheckIn {session} ensure={() => session} />
@@ -572,6 +680,14 @@
 		action="Remove set"
 		danger
 		onconfirm={removeSet}
+	/>
+	<Confirm
+		bind:open={confirmingDrop}
+		title={dropping?.replaces ? 'Undo this swap?' : 'Remove this exercise?'}
+		body="What was entered for it and its videos are deleted. This cannot be undone."
+		action={dropping?.replaces ? 'Undo swap' : 'Remove exercise'}
+		danger
+		onconfirm={drop}
 	/>
 	<Confirm
 		bind:open={finishing}

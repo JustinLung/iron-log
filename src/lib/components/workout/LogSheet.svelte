@@ -16,7 +16,9 @@
 		isSkipped,
 		lastTime,
 		prescribe,
+		replacementOf,
 		settle,
+		swappedOut,
 		toggleSkipped
 	} from '$lib/domain/log';
 	import type { Day, LoggedSet, ProgramExercise } from '$lib/domain/types';
@@ -42,6 +44,7 @@
 	const velocity = $derived(store.db.velocityTracking);
 	const before = $derived(session?.date ?? date);
 	const previous = $derived(lastTime(store.db.sessions, exercise.exerciseId, before, day.id));
+	const replacement = $derived(session && logged && replacementOf(session, logged));
 	let open = $state(true);
 	const skipped = $derived(isSkipped(shown.sets));
 
@@ -94,6 +97,11 @@
 		<p class="text-soft">
 			{exercise.sets.map((s) => rowLabel(s, velocity)).join(', ')}
 		</p>
+		{#if replacement}
+			<p class="text-sm text-warning">
+				Swapped for {store.exerciseName(replacement.exerciseId)} in this workout.
+			</p>
+		{/if}
 		{#if planned.coachNotes}
 			<p class="text-sm whitespace-pre-line">{planned.coachNotes}</p>
 		{/if}
@@ -148,7 +156,7 @@
 					/>
 					<NumberInput
 						label="{name} set {i + 1} reps"
-						placeholder={`${set.targetReps}`}
+						placeholder={set.targetReps ? `${set.targetReps}` : '–'}
 						value={set.reps}
 						min={0}
 						max={100}
@@ -245,7 +253,7 @@
 			placeholder="Add a note"
 			value={shown.notes}
 			onchange={(e) => (ensure().notes = e.currentTarget.value)}></textarea>
-		{#if shown.sets.some((s) => s.status !== 'done')}
+		{#if shown.sets.some((s) => s.status !== 'done' && !swappedOut(s))}
 			<button type="button" class="btn btn-danger" onclick={() => toggleSkipped(ensure().sets)}>
 				<X size={16} />{skipped ? 'Unskip exercise' : 'Skip exercise'}
 			</button>

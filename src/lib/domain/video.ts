@@ -1,4 +1,4 @@
-import type { Db, Session } from './types.ts';
+import type { Db, LoggedSet, Session } from './types.ts';
 
 /** The same limits as the training-videos bucket in supabase/migrations. */
 export const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'];
@@ -27,8 +27,11 @@ export function videoProblem(file: { type: string; size: number }): string {
 	return '';
 }
 
+export const setVideoIds = (sets: LoggedSet[]): string[] =>
+	sets.flatMap((s) => (s.video ? [s.video.id] : []));
+
 export const sessionVideoIds = (session: Session): string[] =>
-	session.exercises.flatMap((e) => e.sets.flatMap((s) => (s.video ? [s.video.id] : [])));
+	session.exercises.flatMap((e) => setVideoIds(e.sets));
 
 export const logVideoIds = (log: Db): string[] => [
 	...log.sessions.flatMap(sessionVideoIds),

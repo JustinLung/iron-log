@@ -1,9 +1,15 @@
 <script lang="ts">
 	import { shown, unit } from '$lib/utils/units';
 	import { targetLabel, velocityLoss, velocityNotes } from '$lib/domain/calc';
+	import { originalOf, replacementOf, swappedOut } from '$lib/domain/log';
 	import CheckIn from './CheckIn.svelte';
 	import VideoButton from '$lib/components/video/VideoButton.svelte';
-	import { SET_TYPE_LABEL, type LoggedSet, type Session } from '$lib/domain/types';
+	import {
+		SET_TYPE_LABEL,
+		type LoggedExercise,
+		type LoggedSet,
+		type Session
+	} from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 
 	/** A logged workout for someone who may read it but not change it. */
@@ -21,12 +27,25 @@
 				e.sets.some((s) => s.velocity != null || s.lastVelocity != null)
 			)
 	);
+	/** How the athlete departed from the plan, for this exercise. */
+	const changes = (exercise: LoggedExercise) => {
+		const original = originalOf(session, exercise);
+		const replacement = replacementOf(session, exercise);
+		return [
+			original && `Swapped in by the athlete for ${store.exerciseName(original.exerciseId)}`,
+			exercise.added && 'Added by the athlete',
+			replacement && `Swapped by the athlete for ${store.exerciseName(replacement.exerciseId)}`
+		]
+			.filter(Boolean)
+			.join('. ');
+	};
 	const gap = (set: LoggedSet) =>
 		set.rpe !== null && set.targetRpe !== null ? set.rpe - set.targetRpe : 0;
 </script>
 
 {#each session.exercises as exercise (exercise.id)}
-	{const name = $derived(store.exercise(exercise.exerciseId)?.name ?? 'Unknown exercise')}
+	{const name = $derived(store.exerciseName(exercise.exerciseId))}
+	{const change = $derived(changes(exercise))}
 	<!-- A column of dashes only squeezes the set targets on a phone. -->
 	{const filmed = $derived(exercise.sets.some((s) => s.video))}
 	<section class="panel grid gap-3 overflow-x-auto" aria-label={name}>
@@ -38,6 +57,7 @@
 					: ''}
 			</p>
 		</div>
+		{#if change}<p class="text-sm text-warning">{change}</p>{/if}
 		{#if exercise.coachNotes}<p class="text-sm text-soft">Coach: {exercise.coachNotes}</p>{/if}
 
 		<table class="table">
@@ -77,7 +97,9 @@
 								{#if loss !== null}<span class="block text-soft">{loss}% loss</span>{/if}
 							</td>
 						{/if}
-						<td class={set.status === 'done' ? '' : 'text-soft'}>{STATUS[set.status]}</td>
+						<td class={set.status === 'done' ? '' : 'text-soft'}>
+							{swappedOut(set) ? 'Swapped' : STATUS[set.status]}
+						</td>
 						{#if filmed}
 							<td>
 								{#if set.video}

@@ -347,7 +347,7 @@ export const rowLabel = (row: PrescribedSet, showVelocity: boolean) =>
 
 /** What a logged set was meant to be. */
 export const targetLabel = (set: LoggedSet, showVelocity: boolean, unit?: Unit) =>
-	`${set.targetReps} reps` +
+	(set.targetReps ? `${set.targetReps} reps` : 'No rep target') +
 	(set.targetWeight === null ? '' : ` at ${formatWeight(set.targetWeight, unit)}`) +
 	(set.targetRpe === null ? '' : `, RPE ${set.targetRpe}`) +
 	velocityTarget(set.targetVelocity, showVelocity);

@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	addExercise,
+	removeExercise,
+	swapExercise,
+	swappedOut,
 	currentWeek,
 	fillPlanned,
 	finishSession,
@@ -182,3 +186,104 @@ function toSet(change: Partial<LoggedSet>): LoggedSet {
 		...change
 	};
 }
+
+const workout = (): Session =>
+	sessionSchema.parse({
+		id: 's',
+		dayId: 'day',
+		name: 'Day',
+		week: 'Week 1',
+		date: '2026-12-28',
+		status: 'in_progress',
+		startedAt: 0,
+		durationMin: 0,
+		notes: '',
+		exercises: prescribe(
+			{
+				...day('comp-squat', 100, null),
+				exercises: [
+					{
+						...day('comp-squat', 100, null).exercises[0],
+						sets: [
+							{ id: 'set', type: 'working', sets: 3, reps: 3, weight: 100, percent: null, rpe: 8 }
+						]
+					}
+				]
+			},
+			exerciseLibrary,
+			athlete,
+			{ roundTo: 2.5, unit: 'kg' }
+		)
+	});
+
+const ids = () => {
+	let n = 0;
+	return () => `new-${n++}`;
+};
+
+test('a swap keeps what was done and moves only the sets still to do', () => {
+	const session = workout();
+	const [squat] = session.exercises;
+	Object.assign(squat.sets[0], { weight: 100, reps: 3, rpe: 8, status: 'done' });
+	const id = swapExercise(session, squat, 'comp-bench', ids());
+
+	const bench = session.exercises[1];
+	assert.equal(bench.id, id);
+	assert.equal(bench.replaces, squat.id);
+	assert.equal(bench.sets.length, 2);
+	assert.equal(bench.sets[0].targetReps, 3);
+	assert.equal(bench.sets[0].targetRpe, 8);
+	// The squat's weight says nothing about a bench press.
+	assert.equal(bench.sets[0].targetWeight, null);
+	assert.deepEqual(
+		squat.sets.map((s) => [s.status, swappedOut(s)]),
+		[
+			['done', false],
+			['skipped', true],
+			['skipped', true]
+		]
+	);
+	assert.doesNotThrow(() => sessionSchema.parse(session));
+});
+
+test('taking a swap back restores the sets still to do', () => {
+	const session = workout();
+	const newId = ids();
+	swapExercise(session, session.exercises[0], 'comp-bench', newId);
+	removeExercise(session, session.exercises[1]);
+	assert.equal(session.exercises.length, 1);
+	assert.ok(session.exercises[0].sets.every((s) => s.status === 'pending' && !s.swapped));
+});
+
+test('in a finished workout, removing a replacement leaves the sets skipped', () => {
+	const session = workout();
+	swapExercise(session, session.exercises[0], 'comp-bench', ids());
+	finishSession(session, 1000);
+	removeExercise(session, session.exercises[1]);
+	assert.ok(session.exercises[0].sets.every((s) => s.status === 'skipped' && !s.swapped));
+});
+
+test('swapping an untouched replacement changes it, and swapping back undoes it', () => {
+	const session = workout();
+	const newId = ids();
+	swapExercise(session, session.exercises[0], 'comp-bench', newId);
+	swapExercise(session, session.exercises[1], 'comp-deadlift', newId);
+	assert.deepEqual(
+		session.exercises.map((e) => e.exerciseId),
+		['comp-squat', 'comp-deadlift']
+	);
+	swapExercise(session, session.exercises[1], 'comp-squat', newId);
+	assert.equal(session.exercises.length, 1);
+	assert.ok(session.exercises[0].sets.every((s) => s.status === 'pending'));
+});
+
+test('an added exercise has one set with nothing planned', () => {
+	const session = workout();
+	addExercise(session, 'comp-bench', ids());
+	const added = session.exercises[1];
+	assert.equal(added.added, true);
+	assert.equal(added.sets.length, 1);
+	fillPlanned(added.sets[0], 60);
+	assert.equal(added.sets[0].reps, null);
+	assert.doesNotThrow(() => sessionSchema.parse(session));
+});

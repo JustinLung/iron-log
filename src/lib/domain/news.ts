@@ -32,6 +32,8 @@ export function signature(session: Session, comments: VideoComment[] = []) {
 
 export const newsKey = (athleteId: string, sessionId: string) => `${athleteId}/${sessionId}`;
 
+const list = new Intl.ListFormat('en-GB');
+
 /**
  * What athletes have logged that the coach has not opened yet. Each comes with the `key` and
  * `signature` that mark it as opened.
@@ -64,14 +66,18 @@ export function coachNews(
 				) {
 					return [];
 				}
+				const swaps = session.exercises.filter((e) => e.replaces).length;
+				const added = session.exercises.filter((e) => e.added).length;
 				const extras = [
+					swaps && count(swaps, 'swapped exercise'),
+					added && count(added, 'added exercise'),
 					videos && count(videos, 'video'),
 					notes && 'a note',
 					said.length && count(said.length, 'comment')
-				].filter(Boolean);
+				].filter((x): x is string => !!x);
 				const text =
 					`${log.athlete.name} ${done ? 'finished' : 'logged'} ${session.name}` +
-					(extras.length ? `, with ${extras.join(' and ')}` : '');
+					(extras.length ? `, with ${list.format(extras)}` : '');
 				return [
 					{
 						athleteId: id,

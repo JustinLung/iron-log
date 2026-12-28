@@ -36,6 +36,9 @@ Without a Supabase project the app starts in the coach view with three generated
   filled in, which starts the rest timer. A button fills the planned weight and reps, a set added
   during the workout can be removed, and the running rest survives a reload. A set prescribed by RPE
   alone shows a suggested load, worked out from the last six weeks of that exercise.
+- **Swapping and adding exercises:** during a workout the athlete can replace the sets still to do with
+  another exercise, or add one. The program is not changed; the coach sees what was swapped or added
+  on the workout and in its notification.
 - **Calendar:** planned, done, skipped and missed sessions; a month on wide screens, a week on phones.
 - **Dashboard and analytics:** estimated 1RM, weekly volume, RPE against plan, consistency.
 - **Velocity tracking:** off by default. The coach turns it on per athlete under **Athletes**; the

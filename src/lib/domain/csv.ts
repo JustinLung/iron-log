@@ -59,7 +59,8 @@ export function sessionsCsv(
 					exerciseName(exercise.exerciseId),
 					i + 1,
 					SET_TYPE_LABEL[set.type],
-					set.targetReps,
+					// 0 means there was no target.
+					set.targetReps || null,
 					weight(set.targetWeight),
 					set.targetRpe,
 					set.targetVelocity,

@@ -1,3 +1,4 @@
+import { countedSets, swappedOut } from './log.ts';
 import { plannedSessions, resolveWeight } from './calc.ts';
 import { addDays, weekStart } from './date.ts';
 import type { Block, Db, Session, SetType, Unit } from './types.ts';
@@ -84,10 +85,16 @@ export function calendarEntries(db: Db, todayIso: string): Map<string, CalendarE
 	};
 
 	const logged = (session: Session): CalendarEntry => {
-		const exercises = session.exercises.map((ex) => ({
+		// One swapped out before any of it was done has nothing to show.
+		const kept = session.exercises.filter((ex) => !ex.sets.length || countedSets(ex).length);
+		const exercises = kept.map((ex) => ({
 			name: nameOf(ex.exerciseId),
 			lines: ex.sets
-				.filter((s) => session.status === 'in_progress' || s.status === 'done')
+				.filter(
+					(s) =>
+						s.status === 'done' ||
+						(session.status === 'in_progress' && !swappedOut(s) && (s.reps ?? s.targetReps) > 0)
+				)
 				.map((s) => ({
 					type: s.type,
 					count: 1,

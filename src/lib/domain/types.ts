@@ -126,6 +126,8 @@ export const loggedSetSchema = keeping(
 		extra: z.boolean().optional(),
 		lastVelocity: velocity.nullable().optional(),
 		status: z.enum(['pending', 'done', 'skipped']),
+		// Skipped because the athlete swapped the exercise, not the set.
+		swapped: z.boolean().optional(),
 		video: videoSchema.optional()
 	})
 );
@@ -138,6 +140,10 @@ export const loggedExerciseSchema = keeping(
 		tempo: z.string(),
 		coachNotes: z.string(),
 		notes: z.string(),
+		// Added by the athlete during the workout, so it is not in the program.
+		added: z.boolean().optional(),
+		// The id of the logged exercise this one was swapped in for.
+		replaces: id.optional(),
 		sets: z.array(loggedSetSchema)
 	})
 );

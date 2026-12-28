@@ -665,6 +665,10 @@ class Store {
 		return this.byId.get(id);
 	}
 
+	exerciseName(id: string) {
+		return this.byId.get(id)?.name ?? 'Unknown exercise';
+	}
+
 	/** The log the app kept in this browser before it had an account, as stored. */
 	localLog() {
 		try {

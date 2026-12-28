@@ -80,7 +80,9 @@
 	{/if}
 	{#if creating}
 		<label class="field">
-			Name<input class="input" name="name" autocomplete="name" /><span class="text-error">
+			Name<input class="input" name="name" autocomplete="name" maxlength="200" /><span
+				class="text-error"
+			>
 				{errors.name}
 			</span>
 		</label>

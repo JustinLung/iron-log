@@ -122,6 +122,7 @@ export async function send(change: Change, revision?: number | null) {
 }
 export const createOwnAthlete = async () => {};
 export const renameAccount = async () => {};
+export const readCoached = async () => true;
 export const ownAthleteId = async () => (reach(), 'anna');
 export async function deleteOwnAccount() {
 	reach();

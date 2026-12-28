@@ -127,11 +127,7 @@ export class Uploads {
 			const failure = uploadFailure(status);
 			if (failure === 'retry') return !!status;
 			if (failure !== 'done') {
-				const hint =
-					target.kind === 'exercise' && status !== 413
-						? ' A coach needs migration 0004 for exercise videos.'
-						: '';
-				await this.fail(upload, file, failure.problem + hint);
+				await this.fail(upload, file, failure.problem);
 				return true;
 			}
 		} finally {

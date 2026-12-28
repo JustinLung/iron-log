@@ -19,9 +19,13 @@
 </script>
 
 <label class="field">
-	Name<input class="input" name="name" value={athlete.name} aria-invalid={!!errors.name} /><span
-		class="text-error"
-	>
+	Name<input
+		class="input"
+		name="name"
+		maxlength="200"
+		value={athlete.name}
+		aria-invalid={!!errors.name}
+	/><span class="text-error">
 		{errors.name}
 	</span>
 </label>

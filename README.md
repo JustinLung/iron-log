@@ -90,7 +90,8 @@ with three generated sample athletes, and a **Preview as** bar switches between 
 - **Videos:** the athlete adds a video to any set or record, and the coach to a custom exercise
   (MP4, MOV or WebM, up to 200 MB). Signed in, an upload that cannot go now is kept on the device
   and carries on the next time the app is open. A file over 50 MB, the free plan's limit, can be
-  shrunk to 720p in the browser first.
+  shrunk to 720p in the browser first. Signed in, only athletes connected to a coach can add video,
+  up to 500 MB each.
 - **Video comments:** coach and athlete talk under a set's video; each is told of the other's.
 - **Coach notifications:** workouts, videos and notes the coach has not opened, per device.
 
@@ -167,7 +168,10 @@ Only needed for sign-in and sharing between devices.
 
 8. Under the Auth settings, set the minimum password length to 8 (the app's own check is only in
    the browser), turn on leaked password protection where the plan has it, and decide whether
-   sign-ups stay open. Set `PUBLIC_PRIVACY_CONTACT` to who answers for the data.
+   sign-ups stay open. While they are, anyone can make accounts: they cannot store video without
+   a coach, and each one's rows are capped, but the number of accounts is not. Keep the invite link
+   private, and turn on CAPTCHA protection or turn sign-ups off if that matters. Set
+   `PUBLIC_PRIVACY_CONTACT` to who answers for the data.
 
 Videos over 50 MB need a paid plan. On one, raise the global file size limit in Storage settings.
 

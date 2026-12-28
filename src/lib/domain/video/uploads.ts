@@ -49,7 +49,12 @@ export function uploadFailure(status: number | undefined): 'done' | 'retry' | { 
 	}
 	// No answer, a lapsed session, a lock or a busy server all pass.
 	if (!status || status >= 500 || [401, 408, 423, 429, 460].includes(status)) return 'retry';
-	if (status === 403) return { problem: 'The database refused this video.' };
+	if (status === 403) {
+		return {
+			problem:
+				'The database refused this video. It takes video from athletes with a coach, up to 500 MB each.'
+		};
+	}
 	return { problem: `The upload was refused (${status}).` };
 }
 

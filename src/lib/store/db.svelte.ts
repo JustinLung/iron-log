@@ -8,6 +8,7 @@ import {
 	readAccount,
 	readAthleteRows,
 	readAthletes,
+	readCoached,
 	renameAccount,
 	type Account
 } from './supabase/remote';
@@ -73,6 +74,8 @@ class Store {
 	/** True when signed in to Supabase rather than running locally. */
 	readonly remote = !!supabase;
 	account = $state.raw<Account | null>(null);
+	/** False once the database says you are an athlete without a coach. */
+	private coached = $state(true);
 	/** Uploads that are not queued, so closing the page would lose them. */
 	uploading = $state(0);
 	/** Videos waiting to reach storage. */
@@ -161,6 +164,21 @@ class Store {
 		return this.workspace?.role === 'coach';
 	}
 
+	/** Whether an athlete may add video. Shapes the UI, as `isCoach` does. */
+	get canFilm() {
+		return !this.remote || this.coached;
+	}
+
+	/** Without an answer the last one stands: an upload is checked by the database anyway. */
+	async checkCoached() {
+		if (this.account?.role !== 'athlete') return;
+		try {
+			this.coached = await readCoached();
+		} catch {
+			// Offline, or the next read will tell.
+		}
+	}
+
 	load() {
 		if (this.remote) return void this.loadRemote();
 		try {
@@ -238,6 +256,7 @@ class Store {
 			this.gate = 'open';
 			void this.syncSeen();
 			void this.sendVideos();
+			void this.checkCoached();
 		} catch (error) {
 			// A code means the database answered; without one it was not reached.
 			if (!(error as { code?: string }).code) {
@@ -328,6 +347,7 @@ class Store {
 			if (!athletes.length) return void (await this.loadRemote());
 			const fresh = snapshot(athletes);
 			void this.sendVideos();
+			void this.checkCoached();
 			if (!this.sync.pending().length) this.error = '';
 			// A new invalid row changes nothing shown, but the copy has to carry its warning.
 			if (!changes(this.sync.saved, fresh).length) return void (warningChanged && this.keepCache());

@@ -34,6 +34,14 @@ export function fakeSupabase() {
 		/** The bodies posted to those paths, in order. */
 		posted: [] as unknown[],
 		rows: (table: string) => (tables[table] ??= []),
+		/** Connects Anna to a coach, without which she can add no video. */
+		coached() {
+			fake.rows('coach_athletes').push({
+				coach_id: 'kim',
+				athlete_id: ATHLETE,
+				accepted_at: '2026-01-01T00:00:00Z'
+			});
+		},
 		add(table: string, data: Row) {
 			fake.rows(table).push({ athlete_id: ATHLETE, id: data.id, data, revision: ++revision });
 		},

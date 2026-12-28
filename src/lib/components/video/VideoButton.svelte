@@ -30,6 +30,8 @@
 		comments?: boolean;
 	};
 	let { holder, target, label, text, canEdit = !store.isCoach, comments = false }: Props = $props();
+	// Without a coach nothing can be added, but what is there can still be removed.
+	const canAdd = $derived(canEdit && (store.isCoach || store.canFilm));
 
 	const queued = $derived(store.uploads.find(store.workspace.activeId, target));
 	const sending = $derived(queued ? (store.uploads.progress[queued.id] ?? 0) : 0);
@@ -126,9 +128,11 @@
 			fail(
 				!store.remote
 					? 'The video could not be saved: browser storage is full or blocked.'
-					: String(cause).includes('413')
-						? 'The video is larger than your Supabase plan allows. The free plan stops at 50 MB.'
-						: 'The upload failed. Check your connection and try again.'
+					: String(cause).includes('403')
+						? 'The database refused this video. It takes video from athletes with a coach, up to 500 MB each.'
+						: String(cause).includes('413')
+							? 'The video is larger than your Supabase plan allows. The free plan stops at 50 MB.'
+							: 'The upload failed. Check your connection and try again.'
 			);
 		} finally {
 			busy = false;
@@ -172,7 +176,7 @@
 			<span class="text-xs tabular-nums">{Math.round(sending * 100)}%</span>
 		{/if}
 	</button>
-{:else if canEdit}
+{:else if canAdd}
 	<label
 		class="btn btn-icon has-focus-visible:outline-2 has-focus-visible:outline-accent"
 		title="Add video"

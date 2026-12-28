@@ -13,7 +13,7 @@ const SUPABASE = `
 	create schema storage;
 	create table storage.buckets (id text primary key, name text, public boolean,
 		file_size_limit bigint, allowed_mime_types text[]);
-	create table storage.objects (bucket_id text, name text);
+	create table storage.objects (bucket_id text, name text, metadata jsonb);
 	alter table storage.objects enable row level security;
 	create function storage.foldername(name text) returns text[] language sql immutable as
 		$$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
@@ -299,4 +299,89 @@ test('deleting your account takes your rows, once your videos are gone', async (
 	}
 	await db.exec('set role anon');
 	await assert.rejects(db.query('select delete_account()'), /permission/);
+});
+
+test('what one account can store is bounded', async () => {
+	const db = new PGlite();
+	await db.exec(SUPABASE);
+	for (const file of [
+		'0001_init.sql',
+		'0002_velocity_tracking.sql',
+		'0003_revisions_comments_seen.sql',
+		'0004_coach_exercise_videos.sql',
+		'0006_coach_invite_links.sql',
+		'0009_own_display_name.sql',
+		'0011_storage_limits.sql'
+	]) {
+		await db.exec(read(file));
+	}
+	for (const [id, email, name] of [
+		[COACH, 'coach@x.test', 'Kim'],
+		[ANNA, 'anna@x.test', 'n'.repeat(500)]
+	]) {
+		await db.query('insert into auth.users values ($1, $2, $3)', [id, email, { name }]);
+	}
+	await db.query('update profiles set is_coach = true where id = $1', [COACH]);
+	const as = (id: string) => db.exec(`reset role; set test.uid = '${id}'; set role authenticated`);
+	const refused = (sql: string, params: unknown[] = []) =>
+		assert.rejects(db.query(sql, params), /row-level|violates|too many/);
+
+	// A long name is cut short at sign-up, and refused afterwards.
+	await as(ANNA);
+	const [profile] = (
+		await db.query<{ length: number }>('select length(display_name) from profiles')
+	).rows;
+	assert.equal(profile.length, 200);
+	await refused('update profiles set display_name = $1', ['n'.repeat(201)]);
+
+	const athlete = (
+		await db.query<{ id: string }>(`insert into athletes (profile) values ('{}') returning id`)
+	).rows[0].id;
+	const upload = (file: string, size = 1) =>
+		`insert into storage.objects values ('training-videos', '${athlete}/${file}', '{"size": ${size}}')`;
+
+	// Video needs a coach.
+	await refused(upload('v1'));
+	await db.exec('reset role');
+	await db.query('insert into coach_athletes values ($1, $2, null)', [COACH, athlete]);
+	await as(ANNA);
+	await refused(upload('v1'));
+	await db.exec('reset role; update coach_athletes set accepted_at = now()');
+	await as(ANNA);
+	await db.query(upload('v1'));
+	await refused(upload('sub/v2'));
+	await as(COACH);
+	await refused(upload('exercise-1/nested'));
+	await refused(upload('sub/exercise-1'));
+	await db.query(upload('exercise-1'));
+
+	// Once 500 MB is stored nothing more goes in, from either side.
+	await as(ANNA);
+	await db.query(upload('big', 500 * 1024 * 1024));
+	await refused(upload('v3'));
+	await as(COACH);
+	await refused(upload('exercise-2'));
+	await db.exec('reset role; delete from storage.objects');
+	await db.exec(`insert into storage.objects
+		select 'training-videos', '${athlete}/' || n, '{"size": 1}' from generate_series(1, 500) n`);
+	await as(ANNA);
+	await refused(upload('v4'));
+
+	// Rows have a largest size.
+	const big = 'x'.repeat(70_000);
+	const session = 'insert into sessions (athlete_id, id, data) values ($1, $2, $3)';
+	await refused(session, [athlete, 's', { id: 's', notes: big }]);
+	await refused('update athletes set profile = $1', [{ name: big }]);
+	await refused('update athletes set settings = $1', [{ note: big }]);
+
+	// And there are only so many of them, though one at the limit can still be written over.
+	const fill = (from: number, to: number) =>
+		`insert into competitions (athlete_id, id, data)
+		select '${athlete}', n::text, jsonb_build_object('id', n::text)
+		from generate_series(${from}, ${to}) n`;
+	await db.query(fill(1, 200));
+	await refused(fill(201, 201));
+	await db.query(
+		`${fill(200, 200)} on conflict (athlete_id, id) do update set data = excluded.data`
+	);
 });

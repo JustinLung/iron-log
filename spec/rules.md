@@ -40,6 +40,8 @@
 - Everyone can change their own email and password and delete their own account, after typing
   their password. Deleting removes the video files first: the database refuses while any are left.
   A coach's athletes keep what the coach added to their logs.
+- Sign-up is open, so only an athlete with a coach can add video, up to 500 files and 500 MB each
+  (checked before an upload, so the last one can go over). Rows have a largest size and number.
 - The privacy notice (`/privacy`) says what is stored and who sees it. A change to either updates it.
 - Neither role can delete a custom exercise that a program, session or record uses.
 - A change to these permissions updates both the UI (`store.isCoach`) and the policies in

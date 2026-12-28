@@ -268,6 +268,17 @@ export async function readLinks(account: Account): Promise<Link[]> {
 	}));
 }
 
+/** Whether you, an athlete, have a coach, without which the database takes no video from you. */
+export async function readCoached(): Promise<boolean> {
+	const { data, error } = await client()
+		.from('coach_athletes')
+		.select('coach_id')
+		.not('accepted_at', 'is', null)
+		.limit(1);
+	if (error) throw error;
+	return !!data.length;
+}
+
 /** How many athletes' requests the coach has not answered. */
 export async function countWaiting(account: Account): Promise<number> {
 	const { data, error } = await client()

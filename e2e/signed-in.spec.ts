@@ -39,9 +39,19 @@ test('a deleted account is signed out, not stuck loading', async ({ page, contex
 	await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
 });
 
+test('an athlete without a coach is not offered a video upload', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.add('records', record);
+	await fake.attach(context);
+	await signIn(page);
+	await expect(page.getByRole('button', { name: 'Add record' })).toBeVisible();
+	await expect(page.locator('input[type=file]')).toHaveCount(0);
+});
+
 test('a video waits through a reload and goes on its record later', async ({ page, context }) => {
 	const fake = fakeSupabase();
 	fake.add('records', record);
+	fake.coached();
 	fake.uploadsFail = true;
 	await fake.attach(context);
 	await signIn(page);
@@ -63,6 +73,7 @@ test('a video waits through a reload and goes on its record later', async ({ pag
 test('cancelling an upload stops the transfer', async ({ page, context }) => {
 	const fake = fakeSupabase();
 	fake.add('records', record);
+	fake.coached();
 	fake.uploadsHang = true;
 	await fake.attach(context);
 	await signIn(page);
@@ -201,6 +212,7 @@ test('a large video can be made smaller before it is sent', async ({ page, conte
 	test.setTimeout(90_000);
 	const fake = fakeSupabase();
 	fake.add('records', record);
+	fake.coached();
 	await fake.attach(context);
 	await signIn(page);
 
@@ -218,6 +230,7 @@ test('making a video smaller can be cancelled', async ({ page, context }) => {
 	test.setTimeout(90_000);
 	const fake = fakeSupabase();
 	fake.add('records', record);
+	fake.coached();
 	await fake.attach(context);
 	await signIn(page);
 	// Long enough that the conversion is still going when it is cancelled.

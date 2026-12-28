@@ -21,6 +21,14 @@
 	import { store } from '$lib/store/db.svelte';
 	import { param, setParam } from '$lib/utils/url';
 
+	const SECTIONS = [
+		['progression', '1RM'],
+		['volume', 'Volume'],
+		['perexercise', 'Exercises'],
+		['rpeweek', 'RPE'],
+		['consistency', 'Consistency']
+	];
+
 	const range = $derived(param('range', RANGES, '6m'));
 	const from = $derived(rangeStart(range));
 	const inRange = $derived(completedSessions(store.db.sessions).filter((s) => s.date >= from));
@@ -50,6 +58,16 @@
 	<h1 class="text-2xl">Analytics</h1>
 	<Segmented label="Period" value={range} options={RANGES} onchange={(v) => setParam('range', v)} />
 </div>
+
+<!-- The charts stack into one long page below lg, so its sections are one tap away. -->
+<nav
+	aria-label="Sections"
+	class="sticky top-[3.8125rem] z-[5] -mx-4 flex overflow-x-auto border-b border-line bg-paper px-4 py-1 sm:-mx-6 sm:px-6 lg:hidden"
+>
+	{#each SECTIONS as [id, label] (id)}
+		<a href="#{id}" class="btn btn-ghost px-2" data-sveltekit-replacestate>{label}</a>
+	{/each}
+</nav>
 
 <Progression picker={false} />
 
@@ -211,3 +229,13 @@
 		Darker bars are completed, lighter bars on top are missed
 	</p>
 </section>
+
+<style>
+	/* Jump targets land below the header and the sections bar. */
+	:global(:is(#progression, #volume, #perexercise, #rpeweek)) {
+		scroll-margin-top: 8.5rem;
+	}
+	#consistency {
+		scroll-margin-top: 7.5rem;
+	}
+</style>

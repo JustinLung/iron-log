@@ -361,7 +361,7 @@ test('a reload downloads only the rows that changed', async ({ page, context }) 
 	expect(downloads).toHaveLength(1);
 
 	const listed = () => page.waitForResponse((r) => r.url().includes('/rest/v1/records'));
-	let response = listed();
+	const response = listed();
 	await page.reload();
 	await response;
 	expect(downloads).toHaveLength(1);

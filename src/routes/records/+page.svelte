@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { MediaQuery } from 'svelte/reactivity';
 	import BackLink from '$lib/components/ui/BackLink.svelte';
 	import { bySet } from '$lib/domain/records';
 	import { fromUnit, unitMessage } from '$lib/domain/units';
@@ -132,6 +133,11 @@
 			.filter((line) => kind === 'all' || line.records.some((r) => r.kind === kind))
 			.sort((a, b) => b.records[0].date.localeCompare(a.records[0].date))
 	);
+	// On a phone the timeline grows on request. Another lift or record type starts over.
+	const phone = new MediaQuery('width < 40rem');
+	const PAGE = 10;
+	let limit = $derived((void tab, void kind, PAGE));
+	const listed = $derived(phone.current ? timeline.slice(0, limit) : timeline);
 	const score = (r: Row) =>
 		r.kind === 'volume'
 			? r.weight * r.reps
@@ -198,11 +204,14 @@
 </div>
 
 {#if bests.length}
-	<dl class="panel grid grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-4" {@attach swapIn(tab)}>
+	<dl
+		class="panel grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]"
+		{@attach swapIn(tab)}
+	>
 		{#each bests as best (best.kind)}
 			<div>
 				<dt class="text-[0.8125rem] text-soft">{KIND_LABEL[best.kind]}</dt>
-				<dd class="figure">{figure(best)}</dd>
+				<dd class="figure max-sm:text-2xl">{figure(best)}</dd>
 				<dd class="text-[0.8125rem] text-soft">
 					{formatFullDate(best.date)}
 				</dd>
@@ -214,7 +223,7 @@
 <section class="panel" aria-labelledby="timeline" {@attach swapIn(`${tab}:${kind}`)}>
 	<h2 id="timeline" class="mb-3">Timeline</h2>
 	<ol class="divide-y divide-line">
-		{#each timeline as line (line.key)}
+		{#each listed as line (line.key)}
 			{const first = $derived(line.records[0])}
 			{const own = $derived(line.records.filter((r) => r.own))}
 			{const link = $derived(line.records.find((r) => r.videoUrl)?.videoUrl)}
@@ -255,6 +264,11 @@
 			<li><Empty title="No records of this type yet." /></li>
 		{/each}
 	</ol>
+	{#if timeline.length > listed.length}
+		<button type="button" class="btn mt-3" onclick={() => (limit += PAGE)}>
+			Show more, {timeline.length - listed.length} left
+		</button>
+	{/if}
 </section>
 
 <Confirm

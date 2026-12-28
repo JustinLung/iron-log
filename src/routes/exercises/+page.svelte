@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Confirm from '$lib/components/ui/Confirm.svelte';
 	import Empty from '$lib/components/ui/Empty.svelte';
@@ -28,8 +30,11 @@
 		)
 	);
 	// The list is long, so it grows on request. A new search or category starts over.
-	const PAGE = 50;
-	let limit = $derived((void query, void category, PAGE));
+	// A phone takes a smaller batch and shows one line per exercise, opened on tap.
+	const phone = new MediaQuery('width < 40rem');
+	const page = $derived(phone.current ? 20 : 50);
+	let limit = $derived((void query, void category, page));
+	let expanded = $state('');
 	let instructions = $state.raw<Record<string, string>>({});
 	// Loaded here only, so the long text stays out of the main bundle.
 	onMount(async () => {
@@ -107,8 +112,26 @@
 	<ul class="divide-y divide-line">
 		{#each results.slice(0, limit) as exercise (exercise.id)}
 			<li class="grid gap-2 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] md:items-center">
-				<div class="min-w-0">
-					<p class="font-medium">
+				<button
+					type="button"
+					class="flex min-h-8 w-full cursor-pointer items-center justify-between gap-3 text-left sm:hidden"
+					aria-expanded={expanded === exercise.id}
+					onclick={() => (expanded = expanded === exercise.id ? '' : exercise.id)}
+				>
+					<span class="min-w-0">
+						<span class="block font-medium">{exercise.name}</span>
+						<span class="block text-[0.8125rem] text-soft">
+							{exercise.custom ? 'Custom, ' : ''}{exercise.muscles.toLowerCase()}
+						</span>
+					</span>
+					<ChevronDown
+						size={16}
+						class={['shrink-0 text-soft', expanded === exercise.id && 'rotate-180']}
+						aria-hidden="true"
+					/>
+				</button>
+				<div class={['min-w-0', expanded !== exercise.id && 'max-sm:hidden']}>
+					<p class="font-medium max-sm:hidden">
 						{exercise.name}{#if exercise.custom}<span
 								class="ml-2 text-[0.8125rem] font-normal text-accent"
 							>
@@ -123,10 +146,10 @@
 						</details>
 					{/if}
 				</div>
-				<p class="text-[0.8125rem] text-soft">
+				<p class={['text-[0.8125rem] text-soft', expanded !== exercise.id && 'max-sm:hidden']}>
 					{exercise.pattern}, {exercise.equipment.toLowerCase()}, {exercise.muscles.toLowerCase()}
 				</p>
-				<div class="flex gap-2">
+				<div class={['flex flex-wrap gap-2', expanded !== exercise.id && 'max-sm:hidden']}>
 					{#if exercise.videoUrl}<a
 							class="btn"
 							href={exercise.videoUrl}
@@ -164,7 +187,7 @@
 		{/each}
 	</ul>
 	{#if results.length > limit}
-		<button type="button" class="btn mt-3" onclick={() => (limit += PAGE)}>
+		<button type="button" class="btn mt-3" onclick={() => (limit += page)}>
 			Show more, {results.length - limit} left
 		</button>
 	{/if}

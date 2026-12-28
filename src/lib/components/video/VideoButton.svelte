@@ -158,7 +158,7 @@
 {:else if queued}
 	<button
 		type="button"
-		class={['btn btn-ghost', { 'btn-icon': !text }]}
+		class={['btn', { 'btn-icon': !text }]}
 		aria-label="Video waiting to upload, {label}"
 		onclick={() =>
 			fail(
@@ -174,7 +174,7 @@
 	</button>
 {:else if canEdit}
 	<label
-		class="btn btn-ghost btn-icon has-focus-visible:outline-2 has-focus-visible:outline-accent"
+		class="btn btn-icon has-focus-visible:outline-2 has-focus-visible:outline-accent"
 		title="Add video"
 	>
 		{#if busy}
@@ -184,7 +184,7 @@
 				<Loader size={16} class="motion-safe:animate-spin" />
 			{/if}
 		{:else}
-			<Upload size={16} />
+			<Upload size={16} class="text-accent" />
 		{/if}
 		<span class="sr-only">
 			{shrinking ? 'Making the video smaller' : busy ? 'Saving video' : 'Add video'}, {label}

@@ -105,7 +105,7 @@
 	{#if !creating}
 		<button
 			type="button"
-			class="btn btn-ghost justify-center"
+			class="btn justify-center"
 			disabled={busy}
 			onclick={(e) => reset(e.currentTarget)}
 		>
@@ -116,7 +116,7 @@
 	<p role="status" class="text-sm text-success">{message}</p>
 	<button
 		type="button"
-		class="btn btn-ghost justify-center"
+		class="btn justify-center"
 		onclick={() => ((creating = !creating), (errors = {}), (failure = message = ''))}
 	>
 		{creating ? 'I already have an account' : 'Create an account'}

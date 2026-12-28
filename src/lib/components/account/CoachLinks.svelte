@@ -118,9 +118,7 @@
 		<div class="flex flex-wrap gap-2">
 			<button type="button" class="btn" onclick={() => store.loadRemote()}>Refresh athletes</button>
 			{#if invite}
-				<button type="button" class="btn btn-ghost" onclick={() => (resetting = true)}>
-					New link
-				</button>
+				<button type="button" class="btn" onclick={() => (resetting = true)}> New link </button>
 			{/if}
 		</div>
 		{#if listed.length}
@@ -138,7 +136,7 @@
 						</button>
 						<button
 							type="button"
-							class="btn btn-ghost"
+							class="btn"
 							onclick={() => ((ending = link), (confirming = true))}
 						>
 							Remove<span class="sr-only">&nbsp;{link.name}</span>
@@ -152,11 +150,7 @@
 							Waiting for <strong>{link.name}</strong> to accept.
 						{/if}
 					</span>
-					<button
-						type="button"
-						class="btn btn-ghost"
-						onclick={() => ((ending = link), (confirming = true))}
-					>
+					<button type="button" class="btn" onclick={() => ((ending = link), (confirming = true))}>
 						{link.accepted ? 'Disconnect' : 'Withdraw'}<span class="sr-only">
 							&nbsp;{link.name}
 						</span>

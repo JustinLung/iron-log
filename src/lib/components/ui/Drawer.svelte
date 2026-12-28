@@ -34,7 +34,7 @@
 			</a>
 			<button
 				type="button"
-				class="btn btn-ghost btn-icon"
+				class="btn btn-icon"
 				aria-label="Close menu"
 				onclick={() => (open = false)}
 			>

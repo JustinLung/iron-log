@@ -30,7 +30,7 @@
 	}
 </script>
 
-<button type="button" class="btn btn-ghost justify-self-start" onclick={show}>
+<button type="button" class="btn justify-self-start" onclick={show}>
 	<Calculator size={16} />Plates and warm-up<span class="sr-only">&nbsp;for {name}</span>
 </button>
 

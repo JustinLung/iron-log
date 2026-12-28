@@ -103,7 +103,7 @@
 			</p>
 		{/if}
 		{#if planned.coachNotes}
-			<p class="text-sm whitespace-pre-line">{planned.coachNotes}</p>
+			<p class="text-sm whitespace-pre-line text-soft">{planned.coachNotes}</p>
 		{/if}
 		{#if store.exercise(exercise.exerciseId)?.equipment === 'Barbell'}
 			{const next = $derived(shown.sets.find((s) => s.status === 'pending'))}
@@ -119,10 +119,17 @@
 		<p class="text-[0.8125rem] text-soft">
 			A set counts once weight, reps and RPE are filled in. Enter 0 {unit()} for bodyweight.
 		</p>
+		<!-- The button column is only as wide as this exercise needs, so the fields get the rest. -->
+		{const actions = $derived(
+			shown.sets.length > 1 ? '[--actions:7.25rem]' : '[--actions:4.25rem]'
+		)}
 		<div
 			class={[
-				'grid gap-2 text-center text-[0.8125rem] text-soft sm:pr-36',
-				velocity ? 'grid-cols-5' : 'grid-cols-3 max-sm:gap-1.5 max-sm:pr-[7.375rem]'
+				'grid gap-2 text-center text-[0.8125rem] text-soft sm:pr-[calc(var(--actions)+0.5rem)]',
+				actions,
+				velocity
+					? 'grid-cols-5'
+					: 'grid-cols-3 max-sm:gap-1.5 max-sm:pr-[calc(var(--actions)+0.375rem)]'
 			]}
 			aria-hidden="true"
 		>
@@ -136,10 +143,11 @@
 				<li
 					class={[
 						'grid items-start gap-2',
+						actions,
 						velocity
-							? 'grid-cols-5 sm:grid-cols-[repeat(5,minmax(0,1fr))_8.5rem]'
+							? 'grid-cols-5 sm:grid-cols-[repeat(5,minmax(0,1fr))_minmax(var(--actions),max-content)]'
 							: // Narrow fields, so that a set and its buttons stay on one line on a phone.
-								'grid-cols-[repeat(3,minmax(0,1fr))_7rem] max-sm:gap-1.5 max-sm:[&_.input]:px-1 max-sm:[&_.input]:text-center sm:grid-cols-[repeat(3,minmax(0,1fr))_8.5rem]'
+								'grid-cols-[repeat(3,minmax(0,1fr))_minmax(var(--actions),max-content)] max-sm:gap-1.5 max-sm:[&_.input]:px-1 max-sm:[&_.input]:text-center'
 					]}
 				>
 					<NumberInput
@@ -180,22 +188,22 @@
 						/>
 					{/if}
 					<!-- Velocity adds two fields, which leaves a phone no room beside them. -->
-					<div
-						class={[
-							'flex justify-end',
-							velocity
-								? 'col-span-full gap-1 sm:col-span-1'
-								: 'gap-0.5 sm:gap-1 max-sm:[&>.btn-icon]:w-9'
-						]}
-					>
+					<div class={['flex justify-end gap-2', { 'col-span-full sm:col-span-1': velocity }]}>
+						<!-- The tick comes first, so the last button lines up under the close button. -->
+						<span class="grid h-10 w-5 place-items-center" role="status">
+							{#if set.status === 'done'}
+								<Check size={16} class="text-accent" aria-hidden="true" />
+								<span class="sr-only">Set {i + 1} done</span>
+							{/if}
+						</span>
 						{#if i === 0 && shown.sets.length > 1}
 							<button
 								type="button"
-								class="btn btn-ghost btn-icon"
+								class="btn btn-icon"
 								aria-label="Copy load and reps to the sets below"
 								onclick={copyDown}
 							>
-								<ArrowDown size={16} />
+								<ArrowDown size={16} class="text-accent" />
 							</button>
 						{/if}
 						{#if logged}<VideoButton
@@ -204,12 +212,6 @@
 								comments
 								label="set {i + 1} of {name}"
 							/>{/if}
-						<span class="grid h-10 w-9 place-items-center" role="status">
-							{#if set.status === 'done'}
-								<Check size={16} class="text-accent" aria-hidden="true" />
-								<span class="sr-only">Set {i + 1} done</span>
-							{/if}
-						</span>
 					</div>
 					{#if set.status === 'pending'}
 						{const load = $derived(
@@ -259,7 +261,7 @@
 			</button>
 		{/if}
 		{#if session}
-			<a href="/sessions/{session.id}" class="btn btn-ghost">Open workout to finish it</a>
+			<a href="/sessions/{session.id}" class="btn">Open workout to finish it</a>
 		{/if}
 	</div>
 </Modal>

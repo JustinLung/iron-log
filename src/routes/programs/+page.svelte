@@ -101,7 +101,7 @@
 					</button>
 					<button
 						type="button"
-						class="btn btn-ghost"
+						class="btn"
 						onclick={() => setArchived(program, !program.archived, today())}
 					>
 						<Archive size={16} />{program.archived ? 'Restore' : 'Archive'}

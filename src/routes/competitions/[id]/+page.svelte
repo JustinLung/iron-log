@@ -145,7 +145,7 @@
 	{#if !store.isCoach}
 		<button
 			type="button"
-			class="btn btn-ghost btn-danger justify-self-start"
+			class="btn btn-danger justify-self-start"
 			onclick={() => (removing = true)}
 		>
 			Delete competition

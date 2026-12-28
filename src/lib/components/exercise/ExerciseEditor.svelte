@@ -251,11 +251,7 @@
 			>
 				<ArrowDown size={16} />
 			</button>
-			<button
-				type="button"
-				class="btn btn-ghost btn-danger"
-				onclick={() => (confirmingExercise = true)}
-			>
+			<button type="button" class="btn btn-danger" onclick={() => (confirmingExercise = true)}>
 				Remove exercise
 			</button>
 		</div>

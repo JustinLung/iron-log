@@ -15,7 +15,7 @@
 <Modal bind:open {title}>
 	<p class="mb-5 text-soft">{body}</p>
 	<div class="flex justify-end gap-2">
-		<button type="button" class="btn btn-ghost" onclick={() => (open = false)}>Cancel</button>
+		<button type="button" class="btn" onclick={() => (open = false)}>Cancel</button>
 		<button
 			type="button"
 			class="btn {danger ? 'btn-danger' : 'btn-primary'}"

@@ -587,7 +587,7 @@
 										-->
 										<button
 											type="button"
-											class={['btn btn-ghost', set.status === 'done' && 'invisible']}
+											class={['btn', set.status === 'done' && 'invisible']}
 											aria-pressed={set.status === 'skipped'}
 											onclick={() => skip(set, exercise)}
 										>
@@ -613,7 +613,7 @@
 						{#if byAthlete(exercise) && !replacement}
 							<button
 								type="button"
-								class={['btn btn-ghost', !exercise.replaces && 'btn-danger']}
+								class={['btn', !exercise.replaces && 'btn-danger']}
 								onclick={() => askDrop(exercise)}
 							>
 								{exercise.replaces ? 'Undo swap' : 'Remove exercise'}<span class="sr-only">
@@ -657,7 +657,7 @@
 
 	<div class="flex flex-wrap justify-between gap-2">
 		{#if !store.isCoach}
-			<button type="button" class="btn btn-ghost btn-danger" onclick={() => (discarding = true)}>
+			<button type="button" class="btn btn-danger" onclick={() => (discarding = true)}>
 				{running ? 'Discard workout' : 'Delete from log'}
 			</button>
 		{/if}

@@ -252,7 +252,7 @@
 					{#if own.length && !store.isCoach}
 						<button
 							type="button"
-							class="btn btn-ghost hover:text-error focus-visible:text-error"
+							class="btn hover:text-error focus-visible:text-error"
 							onclick={() => ((removing = own), (confirming = true))}
 						>
 							Delete

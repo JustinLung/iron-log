@@ -18,10 +18,26 @@
 	$effect(() => {
 		if (open && !dialog!.open) dialog!.showModal();
 	});
+
+	/** Where the press began, so that a drag which ends outside does not close the dialog. */
+	let pressedOutside = false;
+
+	/** The backdrop reports the dialog as its target, and so does the dialog's own padding. */
+	function outside(e: MouseEvent) {
+		if (e.target !== dialog) return false;
+		const box = dialog.getBoundingClientRect();
+		return (
+			e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom
+		);
+	}
 </script>
 
 <dialog
 	bind:this={dialog}
+	onpointerdown={(e) => (pressedOutside = outside(e))}
+	onclick={(e) => {
+		if (pressedOutside && outside(e)) open = false;
+	}}
 	oncancel={(e) => {
 		e.preventDefault();
 		open = false;
@@ -43,12 +59,7 @@
 >
 	<div class="mb-4 flex items-center justify-between gap-4">
 		<h2 class="text-lg">{title}</h2>
-		<button
-			type="button"
-			class="btn btn-ghost btn-icon"
-			aria-label="Close"
-			onclick={() => (open = false)}
-		>
+		<button type="button" class="btn btn-icon" aria-label="Close" onclick={() => (open = false)}>
 			<X size={16} />
 		</button>
 	</div>

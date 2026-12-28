@@ -89,7 +89,7 @@
 		{#if store.isCoach}
 			<button
 				type="button"
-				class="btn btn-ghost"
+				class="btn"
 				aria-expanded={editingProgram}
 				onclick={() => (editingProgram = !editingProgram)}
 			>
@@ -134,13 +134,13 @@
 			{#if store.isCoach}
 				<button
 					type="button"
-					class="btn btn-ghost"
+					class="btn"
 					aria-expanded={editingBlock}
 					onclick={() => (editingBlock = !editingBlock)}
 				>
 					{#if editingBlock}Done{:else}<Pencil size={16} />Edit block{/if}
 				</button>
-				<button type="button" class="btn btn-ghost" onclick={addBlock}>
+				<button type="button" class="btn" onclick={addBlock}>
 					<Plus size={16} />Add block
 				</button>
 			{/if}
@@ -185,7 +185,7 @@
 				</label>
 				<button
 					type="button"
-					class="btn btn-ghost btn-danger self-end"
+					class="btn btn-danger self-end"
 					disabled={program.blocks.length === 1}
 					onclick={() => (deleting = true)}
 				>

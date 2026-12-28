@@ -58,15 +58,15 @@
 			</h2>
 			<p class="text-[0.8125rem] text-soft">{WEEKDAYS[day.weekday]}, {day.durationMin} min</p>
 		</div>
-		<button type="button" class="btn btn-ghost" onclick={() => (checkingIn = true)}>
+		<button type="button" class="btn" onclick={() => (checkingIn = true)}>
 			<ClipboardPen size={16} />Check-in
 		</button>
 		{#if logged}
-			<a href="/sessions/{logged.id}" class="btn btn-ghost">Logged workout</a>
+			<a href="/sessions/{logged.id}" class="btn">Logged workout</a>
 		{/if}
 		<button
 			type="button"
-			class="btn btn-ghost"
+			class="btn"
 			aria-expanded={editing}
 			aria-label={editing ? `Done editing ${day.name}` : `Edit ${day.name}`}
 			onclick={() => (editing = !editing)}

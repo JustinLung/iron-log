@@ -168,7 +168,7 @@
 						<button type="button" class="btn" onclick={() => edit(exercise)}> Edit </button>
 						<button
 							type="button"
-							class="btn btn-ghost btn-danger"
+							class="btn btn-danger"
 							disabled={usedIds.has(exercise.id)}
 							title={usedIds.has(exercise.id) ? 'Used in a program, session or record' : undefined}
 							onclick={() => ((removing = exercise), (confirming = true))}

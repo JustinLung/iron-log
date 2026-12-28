@@ -226,17 +226,13 @@
 			<button type="button" class="btn btn-primary" onclick={() => store.acceptInvite()}>
 				Connect
 			</button>
-			<button type="button" class="btn btn-ghost" onclick={() => store.declineInvite()}>
-				No thanks
-			</button>
+			<button type="button" class="btn" onclick={() => store.declineInvite()}> No thanks </button>
 		</div>
 	{/if}
 	{#if store.notice}
 		<div class="flex flex-wrap items-center gap-3 bg-raised px-6 py-2 text-sm">
 			<p role="status">{store.notice}</p>
-			<button type="button" class="btn btn-ghost" onclick={() => (store.notice = '')}>
-				Dismiss
-			</button>
+			<button type="button" class="btn" onclick={() => (store.notice = '')}> Dismiss </button>
 		</div>
 	{/if}
 {/snippet}
@@ -265,7 +261,7 @@
 			<p class="text-soft" role="status">Loading your training log</p>
 		{/if}
 		{#if store.account && (store.gate === 'set-up' || store.gate === 'no-athletes' || store.error)}
-			<button type="button" class="btn btn-ghost" onclick={() => store.signOut()}>Sign out</button>
+			<button type="button" class="btn" onclick={() => store.signOut()}>Sign out</button>
 		{/if}
 	</div>
 {:else}
@@ -354,9 +350,7 @@
 						>
 							{#if news.length}
 								<div class="flex justify-end border-b border-line pb-1.5">
-									<button type="button" class="btn btn-ghost" onclick={markAllRead}>
-										Mark all read
-									</button>
+									<button type="button" class="btn" onclick={markAllRead}> Mark all read </button>
 								</div>
 							{/if}
 							<ul>

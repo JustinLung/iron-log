@@ -72,7 +72,7 @@ test('a write whose answer was lost is not taken for someone else', async () => 
 	const attempted = new Map<string, Change>();
 	const rows: Record<string, string> = { a: max(100) };
 	const lost: Remote = {
-		read: async () => ({ value: rows.a }),
+		read: async () => ({ value: rows.a, revision: 1 }),
 		send: async (c) => {
 			rows.a = c.value;
 			throw new TypeError('Failed to fetch');

@@ -1,8 +1,9 @@
 <script lang="ts">
 	import MaxSuggestions from '$lib/components/athlete/MaxSuggestions.svelte';
-	import CategoryFields from '$lib/components/athlete/CategoryFields.svelte';
-	import { keep, unitMessage } from '$lib/domain/units';
-	import { shown, unit } from '$lib/utils/units';
+	import AthleteFields from '$lib/components/athlete/AthleteFields.svelte';
+	import TrainingMaxFields from '$lib/components/athlete/TrainingMaxFields.svelte';
+	import { keep } from '$lib/domain/units';
+	import { unit } from '$lib/utils/units';
 	import CoachLinks from '$lib/components/account/CoachLinks.svelte';
 	import CoachName from '$lib/components/account/CoachName.svelte';
 	import { athleteSchema } from '$lib/domain/types';
@@ -53,62 +54,17 @@
 	novalidate
 >
 	<fieldset class="contents" disabled={store.isCoach}>
-		<label class="field">
-			Name<input class="input" name="name" value={athlete.name} aria-invalid={!!errors.name} /><span
-				class="text-error"
-			>
-				{errors.name}
-			</span>
-		</label>
-		<CategoryFields
-			sex={athlete.sex}
-			weightClass={athlete.weightClass}
-			error={errors.weightClass}
-		/>
-		<label class="field">
-			Bodyweight, {unit()}<input
-				class="input"
-				type="number"
-				step="0.05"
-				name="bodyweight"
-				value={shown(athlete.bodyweight)}
-			/><span class="text-error">{unitMessage(errors.bodyweight, unit())}</span>
-		</label>
+		<AthleteFields {athlete} {errors} unit={unit()} />
 	</fieldset>
-	<fieldset class="grid grid-cols-3 gap-3 sm:col-span-2" disabled={!store.isCoach}>
-		<legend class="mb-2 text-sm">
-			Training max in {unit()}, used for percentage prescriptions{store.isCoach
-				? ''
-				: '. Set by your coach'}
-		</legend>
-		<label class="field">
-			Squat<input
-				class="input"
-				type="number"
-				step="0.5"
-				name="squat"
-				value={shown(athlete.trainingMax.squat)}
-			/><span class="text-error">{unitMessage(errors['trainingMax.squat'], unit())}</span>
-		</label>
-		<label class="field">
-			Bench<input
-				class="input"
-				type="number"
-				step="0.5"
-				name="bench"
-				value={shown(athlete.trainingMax.bench)}
-			/><span class="text-error">{unitMessage(errors['trainingMax.bench'], unit())}</span>
-		</label>
-		<label class="field">
-			Deadlift<input
-				class="input"
-				type="number"
-				step="0.5"
-				name="deadlift"
-				value={shown(athlete.trainingMax.deadlift)}
-			/><span class="text-error">{unitMessage(errors['trainingMax.deadlift'], unit())}</span>
-		</label>
-	</fieldset>
+	<TrainingMaxFields
+		legend="Training max in {unit()}, used for percentage prescriptions{store.isCoach
+			? ''
+			: '. Set by your coach'}"
+		max={athlete.trainingMax}
+		{errors}
+		unit={unit()}
+		disabled={!store.isCoach}
+	/>
 	<div class="flex items-center gap-3 sm:col-span-2">
 		<button type="submit" class="btn btn-primary">Save profile</button>
 		<p role="status" class="text-sm text-success">{saved ? 'Profile saved.' : ''}</p>

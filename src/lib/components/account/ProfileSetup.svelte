@@ -1,7 +1,7 @@
 <script lang="ts">
-	import CategoryFields from '$lib/components/athlete/CategoryFields.svelte';
+	import AthleteFields from '$lib/components/athlete/AthleteFields.svelte';
 	import { athleteSchema, type Unit } from '$lib/domain/types';
-	import { fromUnit, unitMessage } from '$lib/domain/units';
+	import { fromUnit } from '$lib/domain/units';
 	import { linkErrors, parseForm } from '$lib/utils/forms';
 	import { store } from '$lib/store/db.svelte';
 
@@ -36,24 +36,7 @@
 	<p class="text-sm text-soft">
 		For athletes. If you are the coach, have your account marked as coach and reload instead.
 	</p>
-	<label class="field">
-		Name<input class="input" name="name" value={store.account?.name} /><span class="text-error">
-			{errors.name}
-		</span>
-	</label>
-	<CategoryFields error={errors.weightClass} />
-	<label class="field">
-		Weights in<select class="input" bind:value={unit}>
-			<option value="kg">Kilograms</option><option value="lb">Pounds</option>
-		</select>
-	</label>
-	<label class="field">
-		Bodyweight, {unit}<input class="input" type="number" step="0.05" name="bodyweight" /><span
-			class="text-error"
-		>
-			{unitMessage(errors.bodyweight, unit)}
-		</span>
-	</label>
+	<AthleteFields athlete={{ name: store.account?.name }} {errors} bind:unit chooseUnit />
 	<button type="submit" class="btn btn-primary justify-center">Save profile</button>
 	<p role="alert" class="text-sm text-error">{failure}</p>
 </form>

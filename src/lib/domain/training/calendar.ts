@@ -182,3 +182,11 @@ export function tally(entries: CalendarEntry[]) {
 		left: count('today', 'planned', 'in_progress')
 	};
 }
+
+/** The tally in words, leaving out what there is none of. Each part stays on one line. */
+export function tallyParts(entries: CalendarEntry[], leftLabel: string) {
+	const { done, missed, left } = tally(entries);
+	const part = (count: number, label: string) =>
+		count ? `${count} ${label}`.replaceAll(' ', '\u00a0') : '';
+	return [part(done, 'done'), part(missed, 'missed'), part(left, leftLabel)].filter(Boolean);
+}

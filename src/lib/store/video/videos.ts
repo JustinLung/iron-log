@@ -3,33 +3,11 @@
  * locally into IndexedDB, because localStorage holds only a few megabytes of text.
  */
 import { supabase, supabaseKey, supabaseUrl } from '../supabase/supabase';
+import { idbStore } from './idb';
 
-const STORE = 'videos';
 const BUCKET = 'training-videos';
 
-function open(): Promise<IDBDatabase> {
-	return new Promise((resolve, reject) => {
-		const request = indexedDB.open('ironlog', 1);
-		request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-		request.onsuccess = () => resolve(request.result);
-		request.onerror = () => reject(request.error);
-	});
-}
-
-async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>) {
-	const db = await open();
-	try {
-		return await new Promise<T>((resolve, reject) => {
-			const transaction = db.transaction(STORE, mode);
-			const request = work(transaction.objectStore(STORE));
-			// A write can still fail at commit, so only completion counts.
-			transaction.oncomplete = () => resolve(request.result);
-			transaction.onabort = () => reject(transaction.error);
-		});
-	} finally {
-		db.close();
-	}
-}
+const run = idbStore('ironlog', 'videos');
 
 /** Resumable, so a dropped gym connection does not start the file again. */
 async function upload(

@@ -10,7 +10,7 @@
 		blockWeek,
 		calendarEntries,
 		splitName,
-		tally,
+		tallyParts,
 		type CalendarEntry,
 		type CalendarStatus
 	} from '$lib/domain/training/calendar';
@@ -75,12 +75,7 @@
 	);
 
 	const summary = $derived.by(() => {
-		const { done, missed, left } = tally(inMonth);
-		const parts = [
-			done && `${done}\u00a0done`,
-			missed && `${missed}\u00a0missed`,
-			left && `${left}\u00a0still\u00a0to\u00a0do`
-		].filter(Boolean);
+		const parts = tallyParts(inMonth, 'still to do');
 		const meet = store.db.competitions
 			.filter((c) => c.status === 'upcoming' && c.date >= now)
 			.sort((a, b) => a.date.localeCompare(b.date))[0];
@@ -94,16 +89,7 @@
 		return parts.join(' · ');
 	});
 
-	const score = (list: CalendarEntry[]) => {
-		const { done, missed, left } = tally(list);
-		return [
-			done && `${done}\u00a0done`,
-			missed && `${missed}\u00a0missed`,
-			left && `${left}\u00a0to\u00a0do`
-		]
-			.filter(Boolean)
-			.join(', ');
-	};
+	const score = (list: CalendarEntry[]) => tallyParts(list, 'to do').join(', ');
 
 	/* Week view, phones */
 	const week = $derived.by(() => {

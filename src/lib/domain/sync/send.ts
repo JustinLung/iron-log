@@ -58,11 +58,8 @@ export function combine(change: Change, theirs: string | null, prefer: Side = 'm
 
 export type Conflict = { change: Change; theirs: string | null };
 
-/**
- * What the database holds now. `revision` is null when there is no row, and absent when the
- * database does not number its writes.
- */
-export type Current = { value: string | null; revision?: number | null };
+/** What the database holds now. `revision` is null when there is no row. */
+export type Current = { value: string | null; revision: number | null };
 
 export type Remote = {
 	read: (change: Change) => Promise<Current>;

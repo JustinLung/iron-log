@@ -1,12 +1,6 @@
 /** Invite links: what an athlete is asked about their coach, and what came of it. */
 /* eslint-disable svelte/prefer-svelte-reactivity -- bookkeeping, never rendered */
-import {
-	checkInvite,
-	forgetSignupInvite,
-	joinCoach,
-	noFunction,
-	signupInvite
-} from './supabase/remote';
+import { checkInvite, forgetSignupInvite, joinCoach, signupInvite } from './supabase/remote';
 import type { Account } from './supabase/remote';
 import { inviteIn, isInvite } from '$lib/domain/coaching/invite';
 
@@ -27,8 +21,6 @@ export class Invites {
 	private invite: string | null = null;
 	/** Invites dealt with, so that they are not asked about again. */
 	private used = new Set<string>();
-	/** True when the database has not had migration 0006. */
-	private noInvites = false;
 
 	/** Picks up the link the app was opened with, or the one still unanswered. */
 	take() {
@@ -48,7 +40,7 @@ export class Invites {
 			this.notice = 'Invite links are for athletes. Send yours from the Athletes page.';
 			return;
 		}
-		if (this.invitation || this.noInvites || !(await hasProfile())) return;
+		if (this.invitation || !(await hasProfile())) return;
 		try {
 			const signup = await signupInvite();
 			// The link opened last is asked about first.
@@ -110,10 +102,7 @@ export class Invites {
 	}
 
 	private report(error: unknown) {
-		if (noFunction(error)) {
-			this.noInvites = true;
-			this.notice = 'Invite links are not set up here yet. Tell your coach.';
-		} else if ((error as { code?: string }).code) {
+		if ((error as { code?: string }).code) {
 			this.notice = 'You could not be connected to your coach. Try again later.';
 		} else {
 			this.notice = 'Could not connect to your coach. Check your connection; it is tried again.';

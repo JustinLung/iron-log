@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { Unit } from '$lib/domain/types';
-	import { fromUnit, unitMessage } from '$lib/domain/units';
+	import { fromUnit } from '$lib/domain/units';
 	import { goto } from '$app/navigation';
 	import Plus from '@lucide/svelte/icons/plus';
 	import CoachLinks from '$lib/components/account/CoachLinks.svelte';
 	import Confirm from '$lib/components/ui/Confirm.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
-	import CategoryFields from '$lib/components/athlete/CategoryFields.svelte';
+	import AthleteFields from '$lib/components/athlete/AthleteFields.svelte';
+	import TrainingMaxFields from '$lib/components/athlete/TrainingMaxFields.svelte';
 	import { completedSessions, consistency } from '$lib/domain/training/calc';
 	import { addDays, formatDate, today } from '$lib/domain/date';
 	import { athleteSchema } from '$lib/domain/types';
@@ -94,12 +95,6 @@
 			failure = 'That did not work. Check your connection and try again.';
 		}
 	}
-
-	const MAXES = [
-		['squat', 'Squat'],
-		['bench', 'Bench'],
-		['deadlift', 'Deadlift']
-	] as const;
 </script>
 
 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -187,36 +182,8 @@
 
 <Modal bind:open={adding} title="Add athlete">
 	<form class="grid gap-3 sm:grid-cols-2" onsubmit={add} {@attach linkErrors(errors)} novalidate>
-		<label class="field">
-			Name<input class="input" name="name" aria-invalid={!!errors.name} /><span class="text-error">
-				{errors.name}
-			</span>
-		</label>
-		<CategoryFields error={errors.weightClass} />
-		<label class="field">
-			Weights in<select class="input" bind:value={unit}>
-				<option value="kg">Kilograms</option><option value="lb">Pounds</option>
-			</select>
-		</label>
-		<label class="field">
-			Bodyweight, {unit}<input class="input" type="number" step="0.05" name="bodyweight" /><span
-				class="text-error"
-			>
-				{unitMessage(errors.bodyweight, unit)}
-			</span>
-		</label>
-		<fieldset class="grid grid-cols-3 gap-3 sm:col-span-2">
-			<legend class="mb-2 text-sm">Training max, {unit}</legend>
-			{#each MAXES as [key, label] (key)}
-				<label class="field">
-					{label}<input class="input" type="number" step="0.5" name={key} value="0" /><span
-						class="text-error"
-					>
-						{unitMessage(errors[`trainingMax.${key}`], unit)}
-					</span>
-				</label>
-			{/each}
-		</fieldset>
+		<AthleteFields {errors} bind:unit chooseUnit />
+		<TrainingMaxFields legend="Training max, {unit}" {errors} {unit} />
 		<button type="submit" class="btn btn-primary sm:col-span-2 sm:justify-self-end">
 			Add athlete
 		</button>

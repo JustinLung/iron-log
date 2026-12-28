@@ -19,9 +19,9 @@
 		round1,
 		scoredMeets,
 		sessionVolume
-	} from '$lib/domain/calc';
+	} from '$lib/domain/training/calc';
 	import { addDays, formatDate, formatDayDate, today } from '$lib/domain/date';
-	import { currentWeek } from '$lib/domain/log';
+	import { currentWeek } from '$lib/domain/training/log';
 	import { LIFTS, LIFT_LABEL, type Lift } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 

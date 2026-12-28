@@ -2,7 +2,7 @@
 	import { shown, unit } from '$lib/utils/units';
 	import Chart from './Chart.svelte';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
-	import { deloadWeeks, weeklyVolume, type VolumeFilter } from '$lib/domain/calc';
+	import { deloadWeeks, weeklyVolume, type VolumeFilter } from '$lib/domain/training/calc';
 	import { formatDate, today, weekStart } from '$lib/domain/date';
 	import { RANGES, rangeStart } from '$lib/utils/ranges';
 	import { store } from '$lib/store/db.svelte';

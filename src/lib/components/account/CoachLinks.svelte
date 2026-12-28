@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import Confirm from '$lib/components/ui/Confirm.svelte';
-	import { inviteLink } from '$lib/domain/invite';
+	import { inviteLink } from '$lib/domain/coaching/invite';
 	import { store } from '$lib/store/db.svelte';
 	import {
 		acceptLink,
@@ -10,7 +10,7 @@
 		readLinks,
 		removeLink,
 		type Link
-	} from '$lib/store/remote';
+	} from '$lib/store/supabase/remote';
 
 	/**
 	 * The coach hands out their invite link here, and an athlete who opens it is asked to connect.

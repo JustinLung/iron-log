@@ -4,9 +4,9 @@
 	import { page } from '$app/state';
 	import Empty from '$lib/components/ui/Empty.svelte';
 	import UpcomingList from '$lib/components/workout/UpcomingList.svelte';
-	import { sessionVolume } from '$lib/domain/calc';
+	import { sessionVolume } from '$lib/domain/training/calc';
 	import { formatFullDate } from '$lib/domain/date';
-	import { videoSuffix } from '$lib/domain/video';
+	import { videoSuffix } from '$lib/domain/video/video';
 	import { store } from '$lib/store/db.svelte';
 	import { setParam } from '$lib/utils/url';
 

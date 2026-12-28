@@ -1,53 +1,32 @@
-import { clearVideos, deleteAllVideos, deleteVideos, saveVideo } from './videos';
-import { forgetRemovals, removeFiles, retryRemovals } from './removals';
-import { Uploads } from './uploads.svelte';
+import { clearVideos, deleteAllVideos, deleteVideos, saveVideo } from './video/videos';
+import { forgetRemovals, removeFiles, retryRemovals } from './video/removals';
+import { Uploads } from './video/uploads.svelte';
 import {
-	checkInvite,
 	createOwnAthlete,
 	deleteOwnAccount,
-	forgetSignupInvite,
 	has,
-	joinCoach,
-	noFunction,
 	ownAthleteId,
 	readAccount,
 	readAthleteRows,
 	readAthletes,
-	readCurrent,
 	renameAccount,
-	send,
-	signupInvite,
 	type Account
-} from './remote';
-import { supabase } from './supabase';
+} from './supabase/remote';
+import { supabase } from './supabase/supabase';
+import { Invites } from './invites.svelte';
+import { Sync } from './sync/sync.svelte';
 import catalogData from '$lib/data/catalog/exercises.json';
 import { exerciseLibrary } from '$lib/data/exercises';
 import { createSampleWorkspace } from '$lib/data/seed';
-import { plannedSessions, setArchived, weekLabel } from '$lib/domain/calc';
-import { prescribe } from '$lib/domain/log';
-import {
-	applyChanges,
-	parseOutbox,
-	sameChange,
-	serializeOutbox,
-	updateOutbox,
-	type Outbox
-} from '$lib/domain/outbox';
-import { parseCache, serializeCache } from '$lib/domain/cache';
-import { inviteIn, isInvite } from '$lib/domain/invite';
-import { combine, sendAll, type Conflict, type Sent } from '$lib/domain/send';
+import { plannedSessions, weekLabel } from '$lib/domain/training/calc';
+import { prescribe } from '$lib/domain/training/log';
+import { copyProgram, freshDay, newBlock, newProgram } from '$lib/domain/training/program';
+import { parseCache, serializeCache } from '$lib/domain/sync/cache';
+import type { Conflict } from '$lib/domain/sync/send';
 import { syncSeen } from '$lib/state/seen.svelte';
-import { readCopy, removeCopy, writeCopy } from './offline';
-import { today, weekStart, addDays } from '$lib/domain/date';
-import {
-	changeKey,
-	changes,
-	snapshot,
-	writable,
-	type Change,
-	type Hidden,
-	type Snapshot
-} from '$lib/domain/sync';
+import { readCopy, removeCopy, writeCopy } from './sync/offline';
+import { today } from '$lib/domain/date';
+import { changes, snapshot, type Hidden, type Snapshot } from '$lib/domain/sync/sync';
 import {
 	commentSchema,
 	type Athlete,
@@ -58,7 +37,7 @@ import {
 	type Session,
 	type Unit
 } from '$lib/domain/types';
-import { holderOf, videoPrefix, type Target } from '$lib/domain/uploads';
+import { holderOf, videoPrefix, type Target } from '$lib/domain/video/uploads';
 import {
 	emptyLog,
 	parseWorkspace,
@@ -69,10 +48,6 @@ import {
 
 const KEY = 'ironlog:db';
 const ACTIVE = 'ironlog:athlete';
-/** An invite link not yet answered, so that a reload or a bad connection does not lose it. */
-const INVITE = 'ironlog:invite';
-/** Followed by the account id, so that nobody is sent another account's changes. */
-const OUTBOX = 'ironlog:outbox:';
 /** How long the copy on this device is shown before saying that the database is not answering. */
 const SLOW_MS = 3000;
 /** How soon after a read another one is skipped, as changing pages asks for one each time. */
@@ -86,8 +61,7 @@ export const uid = () => crypto.randomUUID();
 /** What stands between a visitor and the app. `open` means the app is shown. */
 export type Gate = 'loading' | 'sign-in' | 'new-password' | 'set-up' | 'no-athletes' | 'open';
 
-/** An invite link waiting for the athlete to say yes or no. */
-export type Invitation = { token: string; coach: string; signup: boolean };
+export type { Invitation } from './invites.svelte';
 
 /**
  * Components only talk to this class. With a Supabase project configured the log lives there;
@@ -102,14 +76,27 @@ class Store {
 	account = $state.raw<Account | null>(null);
 	/** Uploads that are not queued, so closing the page would lose them. */
 	uploading = $state(0);
-	/** How far the changes being sent have got. */
-	saving = $state.raw<{ done: number; total: number } | null>(null);
 	/** Videos waiting to reach storage. */
 	readonly uploads = new Uploads({
 		accountId: () => this.account?.id,
 		log: (athleteId) => this.workspace?.athletes.find((a) => a.id === athleteId)?.log,
 		save: () => this.save()
 	});
+	/** What has yet to reach the database, and what it would not take. */
+	private readonly sync = new Sync({
+		accountId: () => this.account?.id,
+		open: () => this.remote && this.ready,
+		workspace: () => this.workspace,
+		report: (error) => (this.error = error),
+		written: () => {
+			this.offline = false;
+			this.keepCache();
+		},
+		keepCache: () => this.keepCache(),
+		save: () => this.save()
+	});
+	/** Invite links, and what came of them. */
+	private readonly invites = new Invites();
 	/** True while showing the copy on this device because the database cannot be reached. */
 	offline = $state(false);
 	/** True while what is shown is the copy on this device, not yet read from the database. */
@@ -117,46 +104,40 @@ class Store {
 	private loading = false;
 	/** When the database was last read. */
 	private readAt = -Infinity;
+	private refreshing = false;
 	/** False when the database has not had migration 0003, so there is nowhere to put comments. */
 	canComment = $state(true);
 	/** Athletes left out of the last read because their saved profile is invalid. */
 	unreadable = $state.raw<string[]>([]);
 	/** Saved rows left out of the logs because they are invalid. */
 	hidden = $state.raw<Hidden[]>([]);
-	/** The invite to ask the athlete about. */
-	invitation = $state.raw<Invitation | null>(null);
-	/** What came of an invite link, until dismissed. */
-	notice = $state('');
-	/** How often an invite has connected a coach, for what shows the connection to read again. */
-	joined = $state(0);
-	/** The invite link the app was opened with. Kept here, as changing pages drops it. */
-	private invite: string | null = null;
-	/** Invites dealt with, so that they are not asked about again. */
-	private used = new Set<string>();
-	/** True when the database has not had migration 0006. */
-	private noInvites = false;
-	/** Changes the database will not take. They stay queued until discarded. */
-	refused = $state.raw<Change[]>([]);
+	get saving() {
+		return this.sync.saving;
+	}
 
-	/** Changes held back because the same thing was edited elsewhere. */
-	conflicts = $state.raw<Conflict[]>([]);
+	get refused() {
+		return this.sync.refused;
+	}
 
-	/** What queued changes were made from, where that is no longer what `saved` holds. */
-	private bases = new Map<string, string | null | undefined>();
-	/** Changes sent without getting an answer. */
-	private attempted = new Map<string, Change>();
+	get conflicts() {
+		return this.sync.conflicts;
+	}
 
-	/** What the database holds, as far as this tab knows. */
-	private saved: Snapshot = new Map();
-	private sending: Promise<void> | undefined;
-	private retry: ReturnType<typeof setTimeout> | undefined;
-	/** Counts changes sent, so a read that overlapped a write can be thrown away. */
-	private sent = 0;
-	private refreshing = false;
-	/** What this tab has put in the queue on this device. */
-	private kept: Outbox = new Map();
-	/** False when the device would not store the queue. */
-	private stored = true;
+	get invitation() {
+		return this.invites.invitation;
+	}
+
+	get notice() {
+		return this.invites.notice;
+	}
+
+	set notice(text) {
+		this.invites.notice = text;
+	}
+
+	get joined() {
+		return this.invites.joined;
+	}
 
 	get ready() {
 		return this.gate === 'open';
@@ -197,7 +178,7 @@ class Store {
 	/** Reads everything again, after first sending what has not been sent. */
 	async loadRemote() {
 		this.loading = true;
-		this.takeInvite();
+		this.invites.take();
 		let slow: ReturnType<typeof setTimeout> | undefined;
 		try {
 			// The copy on this device opens the app at once; the database catches it up below.
@@ -205,10 +186,10 @@ class Store {
 				await this.loadCache();
 			}
 			if (this.stale) slow = setTimeout(() => (this.offline = this.stale), SLOW_MS);
-			await this.flush();
+			await this.sync.flush();
 			this.persist();
 			// Taken before anything is asked, so that a write overlapping the read is noticed.
-			const sent = this.sent;
+			const sent = this.sync.sent;
 			// Asked alongside the account, to save a round trip. A failure surfaces where it is used.
 			const athleteRows = readAthleteRows();
 			athleteRows.catch(() => {});
@@ -228,14 +209,14 @@ class Store {
 			if (new URLSearchParams(location.search).has('reset')) {
 				return void (this.gate = 'new-password');
 			}
-			await this.offerInvite(account, async () =>
+			await this.invites.offer(account, async () =>
 				(await athleteRows).some((row) => row.profile_id === account.id)
 			);
 			const { athletes, unreadable, hidden } = await readAthletes(account, athleteRows);
 			this.canComment = has.comments;
 			// The copy is already on screen: like `refresh`, this gives way to whatever is being done.
 			// The next `refresh` reads again.
-			if (this.stale && (sent !== this.sent || this.busy())) {
+			if (this.stale && (sent !== this.sync.sent || this.busy())) {
 				this.offline = false;
 				return void this.syncSeen();
 			}
@@ -274,90 +255,6 @@ class Store {
 		}
 	}
 
-	private takeInvite() {
-		const opened = inviteIn(location.search);
-		if (opened && !this.used.has(opened)) localStorage.setItem(INVITE, opened);
-		this.invite = localStorage.getItem(INVITE);
-	}
-
-	/**
-	 * Asks an athlete about the coach whose invite link they opened. It waits until they have set
-	 * up their profile, a failure never keeps them out of their log, and `refresh` tries again.
-	 */
-	private async offerInvite(account: Account, hasProfile: () => Promise<boolean>) {
-		if (account.role === 'coach') {
-			if (!this.invite) return;
-			this.settleInvite(this.invite, false);
-			this.notice = 'Invite links are for athletes. Send yours from the Athletes page.';
-			return;
-		}
-		if (this.invitation || this.noInvites || !(await hasProfile())) return;
-		try {
-			const signup = await signupInvite();
-			// The link opened last is asked about first.
-			for (const token of [this.invite, signup]) {
-				if (!token || this.used.has(token)) continue;
-				const found = isInvite(token) ? await checkInvite(token) : null;
-				if (found && !found.connected) {
-					this.notice = '';
-					this.invitation = { token, coach: found.coach, signup: token === signup };
-					return;
-				}
-				this.settleInvite(token, token === signup);
-				this.notice = found
-					? `You are already connected to ${found.coach}.`
-					: 'That invite link does not work. Ask your coach for a new one.';
-			}
-		} catch (error) {
-			this.reportInvite(error);
-		}
-	}
-
-	private settleInvite(token: string, signup: boolean) {
-		this.used.add(token);
-		if (token === this.invite) {
-			this.invite = null;
-			localStorage.removeItem(INVITE);
-		}
-		// Not forgetting it only means being asked again.
-		if (signup) void forgetSignupInvite().catch(() => {});
-	}
-
-	private reportInvite(error: unknown) {
-		if (noFunction(error)) {
-			this.noInvites = true;
-			this.notice = 'Invite links are not set up here yet. Tell your coach.';
-		} else if ((error as { code?: string }).code) {
-			this.notice = 'You could not be connected to your coach. Try again later.';
-		} else {
-			this.notice = 'Could not connect to your coach. Check your connection; it is tried again.';
-		}
-	}
-
-	async acceptInvite() {
-		const invitation = this.invitation;
-		if (!invitation) return;
-		try {
-			const coach = await joinCoach(invitation.token);
-			this.settleInvite(invitation.token, invitation.signup);
-			this.invitation = null;
-			if (coach) this.joined++;
-			this.notice = coach
-				? `You are connected to ${coach}, who can now see your training log and videos. You can disconnect on your profile.`
-				: 'That invite link does not work. Ask your coach for a new one.';
-		} catch (error) {
-			// The question stays, to be answered again.
-			this.reportInvite(error);
-		}
-	}
-
-	declineInvite() {
-		if (!this.invitation) return;
-		this.settleInvite(this.invitation.token, this.invitation.signup);
-		this.invitation = null;
-		this.notice = '';
-	}
-
 	/** Saves your own name. Throws when the database will not or cannot take it. */
 	async rename(name: string) {
 		await renameAccount(this.account!.id, name);
@@ -384,43 +281,19 @@ class Store {
 
 	/** Keeps what the database is known to hold, never edits it has not taken. */
 	private keepCache() {
-		if (this.account) void writeCopy(serializeCache(this.account, this.saved, this.hidden));
+		if (this.account) void writeCopy(serializeCache(this.account, this.sync.saved, this.hidden));
 	}
 
-	/**
-	 * Takes over a read, staying on the chosen athlete while they are still in it. What has not been
-	 * sent yet, from this tab or from the queue on this device, goes on top.
-	 */
+	/** Takes over a read, staying on the chosen athlete while they are still in it. */
 	private adopt(
 		role: Workspace['role'],
 		chosen: string | null,
 		athletes: Workspace['athletes'],
-		saved = snapshot(athletes)
+		saved?: Snapshot
 	) {
-		this.persist();
-		const stored = this.readOutbox();
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read once, never rendered
-		const queued = new Map(stored);
-		for (const change of this.pending()) queued.set(changeKey(change), change);
-		const applied = applyChanges(
-			athletes,
-			[...queued.values()].filter((c) => writable(role, c))
-		);
-		// Only what is now in the logs may be taken out of the queue once it matches the database.
-		this.kept = new Map(
-			applied.flatMap((c) => (sameChange(stored.get(changeKey(c)), c) ? [[changeKey(c), c]] : []))
-		);
+		this.sync.adopt(role, athletes, saved);
 		const activeId = athletes.some((a) => a.id === chosen) ? chosen! : athletes[0].id;
 		this.workspace = { version: 2, role, activeId, athletes };
-		this.saved = saved;
-		// Serialising every log is only worth it when something may still be waiting to go.
-		const unsent = new Set(
-			queued.size || this.conflicts.length ? changes(saved, snapshot(athletes)).map(changeKey) : []
-		);
-		this.bases = new Map(
-			[...queued].flatMap(([key, change]) => (unsent.has(key) ? [[key, change.base]] : []))
-		);
-		this.conflicts = this.conflicts.filter((c) => unsent.has(changeKey(c.change)));
 		this.keepCache();
 	}
 
@@ -428,7 +301,7 @@ class Store {
 	private busy() {
 		return (
 			!!document.querySelector('dialog[open], input:focus, textarea:focus') ||
-			!!this.sending ||
+			this.sync.sending ||
 			this.uploading > 0
 		);
 	}
@@ -443,15 +316,15 @@ class Store {
 		if (this.busy()) return;
 		this.refreshing = true;
 		try {
-			const sent = this.sent;
+			const sent = this.sync.sent;
 			const { athletes, unreadable, hidden } = await readAthletes(this.account);
-			if (sent !== this.sent || this.busy()) return;
+			if (sent !== this.sync.sent || this.busy()) return;
 			void this.syncSeen();
 			this.stale = this.offline = false;
 			this.readAt = Date.now();
 			// Only someone with a profile has a log to be reading.
-			await this.offerInvite(this.account, async () => athletes.length > 0);
-			if (sent !== this.sent || this.busy()) return;
+			await this.invites.offer(this.account, async () => athletes.length > 0);
+			if (sent !== this.sync.sent || this.busy()) return;
 			this.unreadable = unreadable;
 			const warningChanged = JSON.stringify(hidden) !== JSON.stringify(this.hidden);
 			this.hidden = hidden;
@@ -459,9 +332,9 @@ class Store {
 			if (!athletes.length) return void (await this.loadRemote());
 			const fresh = snapshot(athletes);
 			void this.sendVideos();
-			if (!this.pending().length) this.error = '';
+			if (!this.sync.pending().length) this.error = '';
 			// A new invalid row changes nothing shown, but the copy has to carry its warning.
-			if (!changes(this.saved, fresh).length) return void (warningChanged && this.keepCache());
+			if (!changes(this.sync.saved, fresh).length) return void (warningChanged && this.keepCache());
 			this.adopt(this.workspace.role, this.workspace.activeId, athletes, fresh);
 		} catch {
 			// What is on screen stays usable; the next call tries again.
@@ -532,7 +405,7 @@ class Store {
 	}
 
 	async signOut() {
-		await this.flush();
+		await this.sync.flush();
 		if (this.unsaved) return;
 		if (this.uploads.list.length) {
 			this.error = 'Videos are still waiting to upload. Let them finish, or discard them, first.';
@@ -540,7 +413,7 @@ class Store {
 		}
 		await removeCopy();
 		// Not for whoever signs in here next.
-		localStorage.removeItem(INVITE);
+		this.invites.forget();
 		const result = await supabase?.auth.signOut();
 		// Without a connection the server cannot be told, but this device still has to be signed out.
 		if (result?.error) await supabase?.auth.signOut({ scope: 'local' });
@@ -569,43 +442,19 @@ class Store {
 		}
 		// It is gone, so from here on nothing may be written back.
 		this.gate = 'loading';
-		clearTimeout(this.retry);
-		await this.sending?.catch(() => {});
+		await this.sync.stop();
 		await dropUploads().catch(() => {});
 		forgetRemovals(id);
-		for (const key of [OUTBOX + id, ACTIVE, INVITE, 'ironlog:seen', 'ironlog:rest']) {
-			localStorage.removeItem(key);
-		}
+		this.sync.forget(id);
+		this.invites.forget();
+		for (const key of [ACTIVE, 'ironlog:seen', 'ironlog:rest']) localStorage.removeItem(key);
 		await removeCopy();
 		await supabase?.auth.signOut({ scope: 'local' });
 		location.assign('/?deleted');
 	}
 
-	private pending() {
-		if (!this.remote || !this.ready) return [];
-		const role = this.workspace.role;
-		return changes(this.saved, snapshot(this.workspace.athletes))
-			.filter((c) => writable(role, c))
-			.map((change) => {
-				const key = changeKey(change);
-				const base = this.bases.has(key)
-					? this.bases.get(key)
-					: (this.saved.get(key)?.value ?? null);
-				return { ...change, base };
-			});
-	}
-
 	get unsaved() {
-		return this.pending().length > 0 || this.uploading > 0;
-	}
-
-	private readOutbox(): Outbox {
-		if (!this.account) return new Map();
-		try {
-			return parseOutbox(localStorage.getItem(OUTBOX + this.account.id));
-		} catch {
-			return new Map();
-		}
+		return this.sync.pending().length > 0 || this.uploading > 0;
 	}
 
 	/**
@@ -613,156 +462,32 @@ class Store {
 	 * synchronous, as a page being closed gets no time for anything else.
 	 */
 	persist() {
-		if (!this.remote || !this.ready || !this.account) return;
-		const key = OUTBOX + this.account.id;
-		try {
-			const kept = new Map(this.kept);
-			const next = updateOutbox(parseOutbox(localStorage.getItem(key)), kept, this.pending());
-			if (next.size) localStorage.setItem(key, serializeOutbox(next));
-			else localStorage.removeItem(key);
-			this.kept = kept;
-			this.stored = true;
-		} catch {
-			this.stored = false;
-		}
-	}
-
-	/** Sends changes one at a time. One that fails does not hold back the others. */
-	private flush(): Promise<void> {
-		this.sending ??= (async () => {
-			clearTimeout(this.retry);
-			const before = this.sent;
-			const queued = this.pending();
-			let done = 0;
-			if (queued.length) this.saving = { done, total: queued.length };
-			const counted: typeof send = async (...args) => {
-				const written = await send(...args);
-				if (written) this.saving = { done: ++done, total: queued.length };
-				return written;
-			};
-			const { sent, refused, conflicts, waiting } = await sendAll(
-				queued,
-				{ read: readCurrent, send: counted },
-				this.attempted
-			);
-			for (const done of sent) this.settle(done);
-			this.conflicts = conflicts;
-			this.persist();
-			if (this.sent !== before) {
-				this.offline = false;
-				this.keepCache();
-			}
-			await this.report(refused, waiting);
-		})().finally(() => {
-			this.sending = undefined;
-			this.saving = null;
-		});
-		return this.sending;
-	}
-
-	/** Takes note that a change reached the database, with anything it was merged with. */
-	private settle({ change, written }: Sent) {
-		this.sent++;
-		const key = changeKey(change);
-		this.bases.delete(key);
-		if (written.removed) return void this.saved.delete(key);
-		this.saved.set(key, written);
-		if (written.value === change.value) return;
-		// The other side's edit came in with ours, so show it. Anything typed here while the
-		// request was away is folded in on top and goes in the next round.
-		const now = snapshot(this.workspace.athletes).get(key);
-		if (!now) return;
-		const value =
-			now.value === change.value
-				? written.value
-				: combine({ ...change, value: now.value, base: change.value }, written.value)?.value;
-		if (!value) return;
-		applyChanges(this.workspace.athletes, [{ ...written, value }]);
-		// Read back, so that a difference in key order does not look like another edit.
-		if (now.value === change.value) {
-			const applied = snapshot(this.workspace.athletes).get(key);
-			if (applied) this.saved.set(key, applied);
-		}
-	}
-
-	private async report(refused: Change[], waiting: boolean) {
-		// Without a session everything is refused, which signing in again puts right.
-		if (refused.length && !(await supabase!.auth.getSession()).data.session) {
-			this.refused = [];
-			this.error = 'You are signed out. Reload the page and sign in to send your changes.';
-			return;
-		}
-		this.refused = refused;
-		if (waiting) {
-			this.error = this.stored
-				? 'Changes are not saved yet. They are kept on this device and will be tried again.'
-				: 'Changes are not saved yet. Keep this page open; it will try again.';
-			this.retry = setTimeout(() => this.flush(), 5000);
-		} else if (refused.length) {
-			const what = refused.length === 1 ? '1 change' : `${refused.length} changes`;
-			this.error = `The server refused ${what}. Discard to go back to the saved version.`;
-		} else this.error = '';
-	}
-
-	/** Puts what the database holds back in place of the changes it refused. */
-	discardRefused() {
-		const reverts = this.refused.map((change) => {
-			const was = this.saved.get(changeKey(change));
-			return was ? { ...was, removed: false } : { ...change, removed: true };
-		});
-		applyChanges(this.workspace.athletes, reverts);
-		this.refused = [];
-		this.error = '';
-		this.save();
-	}
-
-	private dismiss(key: string) {
-		this.conflicts = this.conflicts.filter((c) => changeKey(c.change) !== key);
-	}
-
-	/**
-	 * Settles a conflict. What only one side changed is kept either way; `prefer` decides the rest.
-	 * A removal on either side cannot be combined, so then one version replaces the other.
-	 */
-	private resolve({ change, theirs }: Conflict, prefer: 'mine' | 'theirs') {
-		const key = changeKey(change);
-		const mine = snapshot(this.workspace.athletes).get(key);
-		const combined = combine(
-			{ ...change, value: mine?.value ?? change.value, removed: !mine },
-			theirs,
-			prefer
-		);
-		// What the database holds, as this tab would write it, becomes the version built on.
-		const version = { ...change, value: theirs ?? change.value, removed: theirs === null };
-		if (theirs !== null || prefer === 'theirs') applyChanges(this.workspace.athletes, [version]);
-		const now = snapshot(this.workspace.athletes).get(key);
-		if (theirs !== null && now) this.saved.set(key, now);
-		else this.saved.delete(key);
-		this.bases.delete(key);
-		if (combined) {
-			applyChanges(this.workspace.athletes, [{ ...change, value: combined.value, removed: false }]);
-		} else if (prefer === 'mine') {
-			const original = mine ? { ...mine, removed: false } : { ...change, removed: true };
-			applyChanges(this.workspace.athletes, [original]);
-			// Our removal of something they changed still has to be sent over their version.
-			if (!mine && theirs !== null) this.bases.set(key, theirs);
-		}
-		this.conflicts = this.conflicts.filter((c) => changeKey(c.change) !== key);
-		this.keepCache();
-		this.save();
-	}
-
-	keepMine(conflict: Conflict) {
-		this.resolve(conflict, 'mine');
-	}
-
-	useTheirs(conflict: Conflict) {
-		this.resolve(conflict, 'theirs');
+		this.sync.persist();
 	}
 
 	/** How many changes the database does not have yet. */
 	get unsentCount() {
-		return this.pending().length;
+		return this.sync.pending().length;
+	}
+
+	discardRefused() {
+		this.sync.discardRefused();
+	}
+
+	keepMine(conflict: Conflict) {
+		this.sync.resolve(conflict, 'mine');
+	}
+
+	useTheirs(conflict: Conflict) {
+		this.sync.resolve(conflict, 'theirs');
+	}
+
+	acceptInvite() {
+		return this.invites.accept();
+	}
+
+	declineInvite() {
+		this.invites.decline();
 	}
 
 	/** Signed in, the promise settles once an attempt to send has finished. */
@@ -770,8 +495,7 @@ class Store {
 		if (!this.ready) return;
 		if (this.remote) {
 			this.persist();
-			// A change made while sending goes in the next round.
-			return (this.sending ?? Promise.resolve()).then(() => this.flush());
+			return this.sync.send();
 		}
 		try {
 			localStorage.setItem(KEY, data);
@@ -909,16 +633,9 @@ class Store {
 
 	createProgram(name: string, description: string, startDate: string, weeks: number): string {
 		this.assertCoach();
-		const id = uid();
-		this.db.programs.push({
-			id,
-			name,
-			description,
-			startDate,
-			archived: false,
-			blocks: [this.newBlock('Block 1', startDate, weeks)]
-		});
-		return id;
+		const program = newProgram(name, description, startDate, weeks);
+		this.db.programs.push(program);
+		return program.id;
 	}
 
 	private assertCoach() {
@@ -926,46 +643,17 @@ class Store {
 	}
 
 	newBlock(name: string, startDate: string, weeks: number) {
-		return {
-			id: uid(),
-			name,
-			startDate: weekStart(startDate),
-			objective: '',
-			status: 'planned' as const,
-			weeks: Array.from({ length: weeks }, () => ({ id: uid(), days: [] as Day[] }))
-		};
+		return newBlock(name, startDate, weeks);
 	}
 
 	/** Deep copy with fresh ids, so logged sessions stay tied to the original. */
 	cloneDay(day: Day): Day {
-		const copy = $state.snapshot(day) as Day;
-		copy.id = uid();
-		for (const ex of copy.exercises) {
-			ex.id = uid();
-			for (const set of ex.sets) set.id = uid();
-		}
-		return copy;
+		return freshDay($state.snapshot(day) as Day);
 	}
 
 	duplicateProgram(program: Program) {
 		this.assertCoach();
-		const copy = $state.snapshot(program) as Program;
-		copy.id = uid();
-		copy.name = `${program.name} (copy)`;
-		setArchived(copy, false, today());
-		const start = weekStart(addDays(today(), 7));
-		let cursor = start;
-		copy.startDate = start;
-		for (const block of copy.blocks) {
-			block.id = uid();
-			block.status = 'planned';
-			block.startDate = cursor;
-			cursor = addDays(cursor, block.weeks.length * 7);
-			for (const week of block.weeks) {
-				week.id = uid();
-				week.days = week.days.map((d) => this.cloneDay(d));
-			}
-		}
+		const copy = copyProgram($state.snapshot(program) as Program, today());
 		this.db.programs.unshift(copy);
 		return copy.id;
 	}

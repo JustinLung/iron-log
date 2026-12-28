@@ -9,7 +9,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import NumberInput from '$lib/components/ui/NumberInput.svelte';
-	import { resolveWeight } from '$lib/domain/calc';
+	import { resolveWeight } from '$lib/domain/training/calc';
 	import {
 		LIFTS,
 		SET_TYPE_LABEL,

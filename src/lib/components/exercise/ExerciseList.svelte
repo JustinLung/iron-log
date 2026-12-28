@@ -5,7 +5,7 @@
 	import LastTime from '$lib/components/workout/LastTime.svelte';
 	import LogSheet from '$lib/components/workout/LogSheet.svelte';
 	import VideoButton from '$lib/components/video/VideoButton.svelte';
-	import { prescribe } from '$lib/domain/log';
+	import { prescribe } from '$lib/domain/training/log';
 	import type { Day, Week } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 

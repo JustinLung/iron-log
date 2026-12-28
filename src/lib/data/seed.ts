@@ -1,6 +1,6 @@
 import { addDays, weekStart } from '../domain/date.ts';
-import { bestAttempt, e1rm, roundTo, weekLabel } from '../domain/calc.ts';
-import { toLogged } from '../domain/log.ts';
+import { bestAttempt, e1rm, roundTo, weekLabel } from '../domain/training/calc.ts';
+import { toLogged } from '../domain/training/log.ts';
 import { COMPETITION_ID, LIFTS } from '../domain/types.ts';
 import type { Workspace } from '../domain/workspace.ts';
 import type {

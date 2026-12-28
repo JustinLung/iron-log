@@ -2,7 +2,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import type { Component } from 'svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
-	import { searchExercises } from '$lib/domain/search';
+	import { searchExercises } from '$lib/domain/training/search';
 	import { store } from '$lib/store/db.svelte';
 
 	type Props = {

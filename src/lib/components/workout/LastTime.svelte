@@ -2,7 +2,7 @@
 	import { shown, unit } from '$lib/utils/units';
 	import History from '@lucide/svelte/icons/history';
 	import { formatDate } from '$lib/domain/date';
-	import { lastTime, sameProtocol } from '$lib/domain/log';
+	import { lastTime, sameProtocol } from '$lib/domain/training/log';
 	import type { LoggedSet } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 

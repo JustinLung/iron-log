@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { shown, unit } from '$lib/utils/units';
-	import { targetLabel, velocityLoss, velocityNotes } from '$lib/domain/calc';
-	import { originalOf, replacementOf, swappedOut } from '$lib/domain/log';
+	import { targetLabel, velocityLoss, velocityNotes } from '$lib/domain/training/calc';
+	import { originalOf, replacementOf, swappedOut } from '$lib/domain/training/log';
 	import CheckIn from './CheckIn.svelte';
 	import VideoButton from '$lib/components/video/VideoButton.svelte';
 	import {

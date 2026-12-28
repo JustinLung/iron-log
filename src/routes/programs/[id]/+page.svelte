@@ -10,9 +10,9 @@
 	import Empty from '$lib/components/ui/Empty.svelte';
 	import NumberInput from '$lib/components/ui/NumberInput.svelte';
 	import WeekRail from '$lib/components/program/WeekRail.svelte';
-	import { blockStatus, moveProgram } from '$lib/domain/calc';
+	import { blockStatus, moveProgram } from '$lib/domain/training/calc';
 	import { addDays, today, weekStart } from '$lib/domain/date';
-	import { currentWeek, dayDone } from '$lib/domain/log';
+	import { currentWeek, dayDone } from '$lib/domain/training/log';
 	import type { Block } from '$lib/domain/types';
 	import { swapIn } from '$lib/utils/motion';
 	import { store, uid } from '$lib/store/db.svelte';

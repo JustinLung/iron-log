@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Athlete } from '$lib/domain/types';
-	import { IPF_CLASSES, isListed, selectedClass } from '$lib/domain/weight-classes';
+	import { IPF_CLASSES, isListed, selectedClass } from '$lib/domain/training/weight-classes';
 
 	let { sex, value = '' }: { sex: Athlete['sex']; value?: string } = $props();
 

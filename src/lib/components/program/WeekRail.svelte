@@ -1,7 +1,7 @@
 <script lang="ts">
 	import CircleCheck from '@lucide/svelte/icons/circle-check-big';
 	import { today } from '$lib/domain/date';
-	import { currentWeek, dayDone } from '$lib/domain/log';
+	import { currentWeek, dayDone } from '$lib/domain/training/log';
 	import type { Block } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 	import { setParams } from '$lib/utils/url';

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import { blockStatus } from '$lib/domain/calc';
+	import { blockStatus } from '$lib/domain/training/calc';
 	import { formatDate, today } from '$lib/domain/date';
 	import type { Block } from '$lib/domain/types';
 	import { setParams } from '$lib/utils/url';

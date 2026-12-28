@@ -8,7 +8,7 @@
 	import Empty from '$lib/components/ui/Empty.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
-	import { setArchived } from '$lib/domain/calc';
+	import { setArchived } from '$lib/domain/training/calc';
 	import { formatFullDate, today } from '$lib/domain/date';
 	import { linkErrors, parseForm } from '$lib/utils/forms';
 	import { swapIn } from '$lib/utils/motion';

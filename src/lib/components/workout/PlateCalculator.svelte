@@ -2,7 +2,7 @@
 	import Calculator from '@lucide/svelte/icons/calculator';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import NumberInput from '$lib/components/ui/NumberInput.svelte';
-	import { BARS, PLATES, platesPerSide, warmupSets } from '$lib/domain/lifting';
+	import { BARS, PLATES, platesPerSide, warmupSets } from '$lib/domain/training/lifting';
 	import { toUnit } from '$lib/domain/units';
 	import { shown, unit } from '$lib/utils/units';
 

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Empty from '$lib/components/ui/Empty.svelte';
-	import type { Planned } from '$lib/domain/calc';
+	import type { Planned } from '$lib/domain/training/calc';
 	import { formatDayDate } from '$lib/domain/date';
 	import { store } from '$lib/store/db.svelte';
 	import { startWorkout } from '$lib/state/workout.svelte';

@@ -5,8 +5,8 @@
 	import CompletedBadge from '$lib/components/ui/CompletedBadge.svelte';
 	import DaySheet from './DaySheet.svelte';
 	import ExerciseList from '$lib/components/exercise/ExerciseList.svelte';
-	import { countedSets, dayDone } from '$lib/domain/log';
-	import { videoSuffix } from '$lib/domain/video';
+	import { countedSets, dayDone } from '$lib/domain/training/log';
+	import { videoSuffix } from '$lib/domain/video/video';
 	import { WEEKDAYS, type Day, type Week } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 	import { setParam } from '$lib/utils/url';

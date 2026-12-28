@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { z } from 'zod';
-	import { inviteIn, isInvite } from '$lib/domain/invite';
+	import { inviteIn, isInvite } from '$lib/domain/coaching/invite';
 	import { linkErrors, parseForm } from '$lib/utils/forms';
 	import { store } from '$lib/store/db.svelte';
-	import { supabase } from '$lib/store/supabase';
+	import { supabase } from '$lib/store/supabase/supabase';
 
 	const token = inviteIn(location.search);
 	const invite = token && isInvite(token) ? token : null;

@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { linkErrors, parseForm } from '$lib/utils/forms';
 	import { store } from '$lib/store/db.svelte';
-	import { supabase } from '$lib/store/supabase';
+	import { supabase } from '$lib/store/supabase/supabase';
 
 	/** Where a reset link lands: it has already signed the visitor in. */
 	let busy = $state(false);

@@ -1,9 +1,9 @@
 /** Stand-ins for the database, storage and browser behind the store. Only used by its tests. */
 import { exerciseLibrary } from '../data/exercises.ts';
-import { parseCache, serializeCache } from '../domain/cache.ts';
-import { changeKey, snapshot, type Change, type Snapshot } from '../domain/sync.ts';
+import { parseCache, serializeCache } from '../domain/sync/cache.ts';
+import { changeKey, snapshot, type Change, type Snapshot } from '../domain/sync/sync.ts';
 import type { Db } from '../domain/types.ts';
-import type { Upload } from '../domain/uploads.ts';
+import type { Upload } from '../domain/video/uploads.ts';
 
 const account = { id: 'me', name: 'Anna', role: 'athlete' as const };
 

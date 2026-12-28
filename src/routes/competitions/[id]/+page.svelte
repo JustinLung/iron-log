@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { suggestAttempts, recentE1rm } from '$lib/domain/lifting';
+	import { suggestAttempts, recentE1rm } from '$lib/domain/training/lifting';
 	import { today } from '$lib/domain/date';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -7,7 +7,7 @@
 	import Confirm from '$lib/components/ui/Confirm.svelte';
 	import Empty from '$lib/components/ui/Empty.svelte';
 	import NumberInput from '$lib/components/ui/NumberInput.svelte';
-	import { bestAttempt, dots, meetTotal, wilks } from '$lib/domain/calc';
+	import { bestAttempt, dots, meetTotal, wilks } from '$lib/domain/training/calc';
 	import { LIFTS, LIFT_LABEL, type Attempt, type Lift } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 	import { kgNote, keep, toUnit } from '$lib/domain/units';

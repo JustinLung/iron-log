@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { today } from '$lib/domain/date';
-	import { recentE1rm, suggestTrainingMax } from '$lib/domain/lifting';
+	import { recentE1rm, suggestTrainingMax } from '$lib/domain/training/lifting';
 	import { LIFTS, LIFT_LABEL, type Lift } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 	import { shown, weight } from '$lib/utils/units';

@@ -13,7 +13,7 @@
 		tally,
 		type CalendarEntry,
 		type CalendarStatus
-	} from '$lib/domain/calendar';
+	} from '$lib/domain/training/calendar';
 	import {
 		addDays,
 		formatDate,

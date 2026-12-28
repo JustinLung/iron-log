@@ -3,7 +3,7 @@
 	import Chart from './Chart.svelte';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import LegendLine from '$lib/icons/legend-line.svg?component';
-	import { deloadWeeks, weeklyE1rm } from '$lib/domain/calc';
+	import { deloadWeeks, weeklyE1rm } from '$lib/domain/training/calc';
 	import { formatDate } from '$lib/domain/date';
 	import { LIFT_LABEL, LIFT_TONE } from '$lib/domain/types';
 	import { RANGES, rangeStart } from '$lib/utils/ranges';

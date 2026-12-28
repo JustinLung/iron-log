@@ -2,8 +2,8 @@
  * What has been opened: kept on this device like other view state, and with an account also saved
  * to it, so that a notification read on one device is read on the others.
  */
-import { readSeen, writeSeen } from '$lib/store/remote';
-import { supabase } from '$lib/store/supabase';
+import { readSeen, writeSeen } from '$lib/store/supabase/remote';
+import { supabase } from '$lib/store/supabase/supabase';
 
 const KEY = 'ironlog:seen';
 

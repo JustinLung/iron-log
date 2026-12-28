@@ -5,7 +5,7 @@
 	import CompletedBadge from '$lib/components/ui/CompletedBadge.svelte';
 	import Confirm from '$lib/components/ui/Confirm.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
-	import { finishSession } from '$lib/domain/log';
+	import { finishSession } from '$lib/domain/training/log';
 	import type { Day } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 

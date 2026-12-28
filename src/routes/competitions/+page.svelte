@@ -5,7 +5,7 @@
 	import CompetitionForm from '$lib/components/competition/CompetitionForm.svelte';
 	import Empty from '$lib/components/ui/Empty.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
-	import { dots, meetTotal, wilks } from '$lib/domain/calc';
+	import { dots, meetTotal, wilks } from '$lib/domain/training/calc';
 	import { formatDate } from '$lib/domain/date';
 	import { store } from '$lib/store/db.svelte';
 	import { shown, unit, weight } from '$lib/utils/units';

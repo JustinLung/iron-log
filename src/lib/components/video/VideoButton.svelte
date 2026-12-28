@@ -7,11 +7,11 @@
 	import Confirm from '$lib/components/ui/Confirm.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import type { SetVideo } from '$lib/domain/types';
-	import type { Target } from '$lib/domain/uploads';
-	import { FREE_PLAN_BYTES, videoProblem, VIDEO_TYPES } from '$lib/domain/video';
-	import { canShrink, shrink } from '$lib/store/shrink';
+	import type { Target } from '$lib/domain/video/uploads';
+	import { FREE_PLAN_BYTES, videoProblem, VIDEO_TYPES } from '$lib/domain/video/video';
+	import { canShrink, shrink } from '$lib/store/video/shrink';
 	import { store } from '$lib/store/db.svelte';
-	import { videoUrl } from '$lib/store/videos';
+	import { videoUrl } from '$lib/store/video/videos';
 	import { keepAwake } from '$lib/utils/wake';
 	import X from '@lucide/svelte/icons/x';
 

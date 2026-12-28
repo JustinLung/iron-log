@@ -2,7 +2,7 @@
 	import { weight as formatted } from '$lib/utils/units';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import { resolveWeight, rowLabel } from '$lib/domain/calc';
+	import { resolveWeight, rowLabel } from '$lib/domain/training/calc';
 	import { LIFTS, SET_TYPE_LABEL, type ProgramExercise } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 

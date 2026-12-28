@@ -4,10 +4,10 @@
 	import DeleteAccount from '$lib/components/account/DeleteAccount.svelte';
 	import ImportLog from '$lib/components/account/ImportLog.svelte';
 	import LoginSettings from '$lib/components/account/LoginSettings.svelte';
-	import { sessionsCsv } from '$lib/domain/csv';
+	import { sessionsCsv } from '$lib/domain/transfer/csv';
 	import { today } from '$lib/domain/date';
 	import { dbSchema, type Db, type Unit } from '$lib/domain/types';
-	import { logVideoIds } from '$lib/domain/video';
+	import { logVideoIds } from '$lib/domain/video/video';
 	import { store } from '$lib/store/db.svelte';
 
 	const STEPS: Record<Unit, number[]> = { kg: [0.5, 1, 2.5, 5], lb: [1, 2.5, 5] };

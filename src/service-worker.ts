@@ -3,7 +3,7 @@
 /// <reference lib="esnext" />
 /// <reference lib="webworker" />
 import { base, build, files, version } from '$service-worker';
-import { answerOrKept } from './lib/domain/fresh';
+import { answerOrKept } from './lib/domain/sync/fresh';
 
 /** Keeps the app's own files, so that it opens without a connection. The log is not cached here. */
 const worker = self as unknown as ServiceWorkerGlobalScope;

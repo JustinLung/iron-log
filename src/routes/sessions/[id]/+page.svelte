@@ -25,7 +25,7 @@
 		targetLabel,
 		velocityLoss,
 		velocityNotes
-	} from '$lib/domain/calc';
+	} from '$lib/domain/training/calc';
 	import {
 		addExercise,
 		byAthlete,
@@ -39,17 +39,17 @@
 		settle,
 		swapExercise,
 		swappedOut
-	} from '$lib/domain/log';
+	} from '$lib/domain/training/log';
 	import ExercisePicker from '$lib/components/program/ExercisePicker.svelte';
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import { formatClock, formatDate } from '$lib/domain/date';
-	import { newsKey, replyKey, replySignature, signature } from '$lib/domain/news';
+	import { newsKey, replyKey, replySignature, signature } from '$lib/domain/coaching/news';
 	import { markSeen } from '$lib/state/seen.svelte';
 	import { readRest, writeRest } from '$lib/state/rest';
 	import { primeSound } from '$lib/utils/sound';
 	import { keepAwake } from '$lib/utils/wake';
 	import { SET_TYPE_LABEL, type LoggedExercise, type LoggedSet } from '$lib/domain/types';
-	import { sessionVideoIds, setVideoIds } from '$lib/domain/video';
+	import { sessionVideoIds, setVideoIds } from '$lib/domain/video/video';
 	import { store, uid } from '$lib/store/db.svelte';
 
 	const session = $derived(store.db.sessions.find((s) => s.id === page.params.id));

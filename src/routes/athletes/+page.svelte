@@ -8,12 +8,12 @@
 	import Confirm from '$lib/components/ui/Confirm.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import CategoryFields from '$lib/components/athlete/CategoryFields.svelte';
-	import { completedSessions, consistency } from '$lib/domain/calc';
+	import { completedSessions, consistency } from '$lib/domain/training/calc';
 	import { addDays, formatDate, today } from '$lib/domain/date';
 	import { athleteSchema } from '$lib/domain/types';
 	import { linkErrors, parseForm } from '$lib/utils/forms';
 	import { store } from '$lib/store/db.svelte';
-	import { countWaiting, removeLink } from '$lib/store/remote';
+	import { countWaiting, removeLink } from '$lib/store/supabase/remote';
 
 	const rows = $derived(
 		store.workspace.athletes.map(({ id, log }) => ({

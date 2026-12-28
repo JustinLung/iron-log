@@ -14,7 +14,7 @@
 		rpeStats,
 		sessionVolume,
 		volumeBy
-	} from '$lib/domain/calc';
+	} from '$lib/domain/training/calc';
 	import { formatDate, today } from '$lib/domain/date';
 	import { LIFTS, LIFT_LABEL } from '$lib/domain/types';
 	import { RANGES, rangeStart } from '$lib/utils/ranges';

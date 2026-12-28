@@ -8,7 +8,7 @@
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import VideoButton from '$lib/components/video/VideoButton.svelte';
-	import { searchExercises } from '$lib/domain/search';
+	import { searchExercises } from '$lib/domain/training/search';
 	import { exerciseDefSchema, type ExerciseDef } from '$lib/domain/types';
 	import { linkErrors, parseForm } from '$lib/utils/forms';
 	import { swapIn } from '$lib/utils/motion';

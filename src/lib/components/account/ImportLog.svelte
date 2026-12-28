@@ -6,11 +6,11 @@
 		describeAdditions,
 		missingComments,
 		readLogs
-	} from '$lib/domain/import';
-	import { missingVideos } from '$lib/domain/uploads';
+	} from '$lib/domain/transfer/import';
+	import { missingVideos } from '$lib/domain/video/uploads';
 	import type { Db } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
-	import { localVideo } from '$lib/store/videos';
+	import { localVideo } from '$lib/store/video/videos';
 
 	/** Signed in: brings in a log from the app's local mode, by file or from this browser. */
 	let logs = $state.raw<Db[]>([]);

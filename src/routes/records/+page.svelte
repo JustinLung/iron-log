@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { MediaQuery } from 'svelte/reactivity';
 	import BackLink from '$lib/components/ui/BackLink.svelte';
-	import { bySet } from '$lib/domain/records';
+	import { bySet } from '$lib/domain/training/records';
 	import { fromUnit, unitMessage } from '$lib/domain/units';
 	import { shown, unit } from '$lib/utils/units';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -18,7 +18,7 @@
 		round1,
 		scoredMeets,
 		weeklyE1rm
-	} from '$lib/domain/calc';
+	} from '$lib/domain/training/calc';
 	import { formatFullDate, today } from '$lib/domain/date';
 	import { COMPETITION_ID, recordSchema, type Lift } from '$lib/domain/types';
 	import { linkErrors, parseForm } from '$lib/utils/forms';

@@ -10,7 +10,7 @@
 	import NumberInput from '$lib/components/ui/NumberInput.svelte';
 	import VideoButton from '$lib/components/video/VideoButton.svelte';
 	import VelocityInputs from './VelocityInputs.svelte';
-	import { rowLabel, suggestLoad, velocityLoss, velocityNotes } from '$lib/domain/calc';
+	import { rowLabel, suggestLoad, velocityLoss, velocityNotes } from '$lib/domain/training/calc';
 	import {
 		fillPlanned,
 		isSkipped,
@@ -20,7 +20,7 @@
 		settle,
 		swappedOut,
 		toggleSkipped
-	} from '$lib/domain/log';
+	} from '$lib/domain/training/log';
 	import type { Day, LoggedSet, ProgramExercise } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 

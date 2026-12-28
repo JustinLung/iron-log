@@ -1,5 +1,5 @@
 import { goto } from '$app/navigation';
-import { plannedSessions } from '$lib/domain/calc';
+import { plannedSessions } from '$lib/domain/training/calc';
 import { formatDayDate, today } from '$lib/domain/date';
 import { store } from '$lib/store/db.svelte';
 

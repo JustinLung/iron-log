@@ -19,11 +19,11 @@
 	import Nav from '$lib/components/layout/Nav.svelte';
 	import NewPassword from '$lib/components/account/NewPassword.svelte';
 	import ViewSwitcher from '$lib/components/layout/ViewSwitcher.svelte';
-	import { consistency } from '$lib/domain/calc';
+	import { consistency } from '$lib/domain/training/calc';
 	import { addDays, formatDate, today } from '$lib/domain/date';
-	import { athleteNews, coachNews } from '$lib/domain/news';
-	import type { Conflict } from '$lib/domain/send';
-	import { changeKey, describeHidden } from '$lib/domain/sync';
+	import { athleteNews, coachNews } from '$lib/domain/coaching/news';
+	import type { Conflict } from '$lib/domain/sync/send';
+	import { changeKey, describeHidden } from '$lib/domain/sync/sync';
 	import { markSeen, seenSessions } from '$lib/state/seen.svelte';
 	import { setParam } from '$lib/utils/url';
 	import { pageItems, staggerIn } from '$lib/utils/motion';

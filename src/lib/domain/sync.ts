@@ -98,12 +98,20 @@ export function changes(before: Snapshot, after: Snapshot): Change[] {
 }
 
 /** What the database lets this side write. The policies enforce it; this avoids doomed requests. */
-export function writable(role: Role, change: Cell & { removed?: boolean }): boolean {
+export function writable(
+	role: Role,
+	change: Cell & { removed?: boolean },
+	accountId?: string
+): boolean {
 	if (change.table === 'custom_exercises') return true;
-	// Each side writes its own comments, and the athlete can also remove the coach's.
+	// Each side writes its own comments. A coach removes only the ones they wrote, the athlete any.
 	if (change.table === 'comments') {
 		if (role === 'athlete' && change.removed) return true;
-		return (JSON.parse(change.value) as { author?: unknown }).author === role;
+		const { author, authorId } = JSON.parse(change.value) as {
+			author?: unknown;
+			authorId?: string;
+		};
+		return author === role && (!change.removed || authorId === accountId);
 	}
 	if (change.table === 'programs') return role === 'coach';
 	if (change.table === 'athletes') return COACH_COLUMNS.includes(change.id) === (role === 'coach');

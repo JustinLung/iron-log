@@ -1,7 +1,7 @@
 <script lang="ts">
 	import X from '@lucide/svelte/icons/x';
 	import { formatDate } from '$lib/domain/date';
-	import { commentSchema } from '$lib/domain/types';
+	import { commentSchema, type VideoComment } from '$lib/domain/types';
 	import { store } from '$lib/store/db.svelte';
 
 	/** The thread under one video, written from both sides. */
@@ -15,10 +15,13 @@
 			.filter((c) => c.videoId === videoId)
 			.toSorted((a, b) => a.createdAt - b.createdAt)
 	);
-	const names = $derived({
-		coach: store.isCoach ? 'You' : 'Coach',
-		athlete: store.isCoach ? store.db.athlete.name : 'You'
-	});
+	/** Signed out there are no accounts, so each side's comments are its own. */
+	const mine = (c: VideoComment) =>
+		c.author === me && (!store.account || c.authorId === store.account.id);
+	const name = (c: VideoComment) => {
+		if (c.author === 'athlete') return store.isCoach ? store.db.athlete.name : 'You';
+		return mine(c) ? 'You' : 'Coach';
+	};
 
 	const day = (at: number) => formatDate(new Date(at).toLocaleDateString('sv'));
 
@@ -42,12 +45,12 @@
 				<li class="flex items-start gap-2 rounded-control bg-raised p-2 text-sm">
 					<p class="min-w-0 flex-1 break-words whitespace-pre-line">
 						<span class="block text-[0.8125rem] text-soft">
-							{names[comment.author]}, {day(comment.createdAt)}
+							{name(comment)}, {day(comment.createdAt)}
 						</span>
 						{comment.text}
 					</p>
 					<!-- Your own, and as the athlete the coach's too: it is your video. -->
-					{#if comment.author === me || !store.isCoach}
+					{#if mine(comment) || !store.isCoach}
 						<button
 							type="button"
 							class="btn btn-ghost btn-icon"

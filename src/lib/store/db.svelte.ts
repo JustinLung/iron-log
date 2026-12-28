@@ -394,7 +394,7 @@ class Store {
 		for (const change of this.pending()) queued.set(changeKey(change), change);
 		const applied = applyChanges(
 			athletes,
-			[...queued.values()].filter((c) => writable(role, c))
+			[...queued.values()].filter((c) => writable(role, c, this.account?.id))
 		);
 		// Only what is now in the logs may be taken out of the queue once it matches the database.
 		this.kept = new Map(
@@ -542,7 +542,7 @@ class Store {
 		if (!this.remote || !this.ready) return [];
 		const role = this.workspace.role;
 		return changes(this.saved, snapshot(this.workspace.athletes))
-			.filter((c) => writable(role, c))
+			.filter((c) => writable(role, c, this.account?.id))
 			.map((change) => {
 				const key = changeKey(change);
 				const base = this.bases.has(key)
@@ -806,6 +806,7 @@ class Store {
 			id: uid(),
 			videoId,
 			author: this.isCoach ? 'coach' : 'athlete',
+			authorId: this.account?.id,
 			text,
 			createdAt: Date.now()
 		});

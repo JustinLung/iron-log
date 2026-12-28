@@ -35,6 +35,8 @@
 | Name, sex, weight, weight class | reads                | writes                                |
 | Custom exercises                | adds, edits, deletes | adds, deletes; edits until programmed |
 
+- An athlete can have several coaches. "Own" comments are those with the coach's profile id in
+  `authorId`, which the database sets.
 - Neither role can delete a custom exercise that a program, session or record uses.
 - A change to these permissions updates both the UI (`store.isCoach`) and the policies in
   `supabase/migrations`. The UI checks only shape the screen; the policies enforce.

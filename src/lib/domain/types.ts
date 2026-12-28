@@ -214,6 +214,8 @@ export const commentSchema = keeping(
 		id,
 		videoId: id,
 		author: z.enum(['coach', 'athlete']),
+		/** The writer's profile, set by the database. Absent from older and signed-out comments. */
+		authorId: z.string().optional(),
 		text: z.string().trim().min(1, 'Write a comment').max(2000, 'Keep it under 2000 characters'),
 		createdAt: z.number()
 	})

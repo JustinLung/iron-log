@@ -43,6 +43,22 @@ test('only what changed is sent, and each side sends only its own', () => {
 	);
 });
 
+test('a coach removes only their own comments, the athlete any', () => {
+	const comment = (authorId: string | undefined, removed: boolean) => ({
+		athleteId: 'a1',
+		table: 'comments' as const,
+		id: 'c',
+		value: JSON.stringify({ author: 'coach', authorId }),
+		removed
+	});
+	assert.equal(writable('coach', comment('me', true), 'me'), true);
+	assert.equal(writable('coach', comment('other', true), 'me'), false);
+	assert.equal(writable('coach', comment(undefined, true), 'me'), false);
+	assert.equal(writable('athlete', comment('other', true), 'me'), true);
+	// One queued before authors were recorded is still sent.
+	assert.equal(writable('coach', comment(undefined, false), 'me'), true);
+});
+
 test('a log read back from its rows is the same, and a bad row is left out', () => {
 	const [{ log }] = athletes();
 	const rows: ItemRows = {

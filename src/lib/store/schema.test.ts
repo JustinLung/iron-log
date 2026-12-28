@@ -124,6 +124,59 @@ test('row level security keeps the coach and athlete rules', async () => {
 	await as(COACH);
 	assert.equal(await changed(`delete from comments where id = 'c3'`), 0);
 
+	// Authors are recorded from here on. Older coach comments have none, as any coach may have
+	// written them.
+	await db.query(say('old-coach', 'coach'));
+	await as(ANNA);
+	await db.query(say('old-athlete', 'athlete'));
+	await db.exec(`reset role; set test.uid = ''`);
+	await db.exec(read('0007_comment_authors.sql'));
+	const authorOf = async (id: string) =>
+		(await rows(`select data ->> 'authorId' as author from comments where id = '${id}'`))[0].author;
+	assert.equal(await authorOf('old-athlete'), ANNA);
+	assert.equal(await authorOf('old-coach'), null);
+
+	// A second coach of the same athlete.
+	const OTHER = 'dddddddd-0000-0000-0000-000000000000';
+	await db.query(`insert into auth.users values ($1, 'other@x.test', '{}')`, [OTHER]);
+	await db.query('update profiles set is_coach = true where id = $1', [OTHER]);
+	await db.query(
+		`insert into coach_athletes (coach_id, athlete_id, accepted_at) values ($1, $2, now())`,
+		[OTHER, anna.id]
+	);
+	const claim = (id: string, authorId: string) =>
+		item('comments', id, { author: 'coach', authorId });
+	await as(COACH);
+	await db.query(claim('mine', OTHER));
+	assert.equal(await authorOf('mine'), COACH);
+	await db.query(
+		claim('mine', OTHER) + ` on conflict (athlete_id, id) do update set data = excluded.data`
+	);
+	assert.equal(await authorOf('mine'), COACH);
+
+	await as(OTHER);
+	for (const id of ['mine', 'old-coach']) {
+		assert.equal(
+			await changed(`update comments set data = data || '{"text": "x"}' where id = '${id}'`),
+			0
+		);
+		assert.equal(await changed(`delete from comments where id = '${id}'`), 0);
+	}
+	await refused(
+		claim('mine', OTHER) + ` on conflict (athlete_id, id) do update set data = excluded.data`
+	);
+
+	await as(COACH);
+	await db.query(`update comments set data = data || '{"authorId": "${OTHER}"}' where id = 'mine'`);
+	assert.equal(await authorOf('mine'), COACH);
+	assert.equal(await changed(`delete from comments where id = 'mine'`), 1);
+
+	// The athlete can still remove any of them.
+	await as(ANNA);
+	assert.equal(await changed(`delete from comments where id = 'old-coach'`), 1);
+	await db.exec(`reset role; set test.uid = '${OTHER}'`);
+	await db.query('delete from coach_athletes where coach_id = $1', [OTHER]);
+
 	// Every write gets a new revision, and a write aimed at an old one changes nothing.
 	await as(ANNA);
 	const revision = async () => (await rows(`select revision from sessions where id = 's1'`))[0];

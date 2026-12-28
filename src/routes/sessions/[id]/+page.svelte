@@ -574,7 +574,7 @@
 										{#if set.extra}
 											<button
 												type="button"
-												class="btn btn-ghost btn-icon hover:text-error focus-visible:text-error"
+												class="btn btn-ghost btn-icon btn-danger"
 												aria-label="Remove set {i + 1} of {name}"
 												onclick={() => askRemove(set, exercise)}
 											>
@@ -611,7 +611,11 @@
 							/>
 						{/if}
 						{#if byAthlete(exercise) && !replacement}
-							<button type="button" class="btn btn-ghost" onclick={() => askDrop(exercise)}>
+							<button
+								type="button"
+								class={['btn btn-ghost', !exercise.replaces && 'btn-danger']}
+								onclick={() => askDrop(exercise)}
+							>
 								{exercise.replaces ? 'Undo swap' : 'Remove exercise'}<span class="sr-only">
 									, {name}
 								</span>

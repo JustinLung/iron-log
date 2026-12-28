@@ -157,7 +157,7 @@
 				{#if store.remote}
 					<button
 						type="button"
-						class="btn btn-ghost"
+						class="btn btn-ghost btn-danger"
 						onclick={() => ((ending = { id: row.id, name: row.athlete.name }), (confirming = true))}
 					>
 						Remove<span class="sr-only">&nbsp;{row.athlete.name}</span>

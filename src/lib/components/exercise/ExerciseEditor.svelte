@@ -186,7 +186,7 @@
 				{/if}
 				<button
 					type="button"
-					class="btn btn-ghost btn-icon"
+					class="btn btn-ghost btn-icon btn-danger"
 					aria-label="Remove row {i + 1}"
 					onclick={() => ((removingRow = set.id), (confirmingRow = true))}
 				>

@@ -71,6 +71,7 @@
 
 <div class="grid gap-4" data-stagger {@attach swapIn(view)}>
 	{#each programs as program (program.id)}
+		{const weeks = $derived(program.blocks.reduce((n, b) => n + b.weeks.length, 0))}
 		<article class="panel grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
 			<div class="min-w-0">
 				<h2 class="text-lg">
@@ -84,7 +85,8 @@
 				<p class="text-soft">{program.description || 'No description yet.'}</p>
 				<p class="text-[0.8125rem] text-soft">
 					Starts {formatFullDate(program.startDate)},
-					{program.blocks.reduce((n, b) => n + b.weeks.length, 0)} weeks,
+					{weeks}
+					{weeks === 1 ? 'week' : 'weeks'},
 					{program.blocks.length}
 					{program.blocks.length === 1 ? 'block' : 'blocks'}
 				</p>

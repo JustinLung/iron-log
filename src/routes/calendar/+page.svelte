@@ -87,7 +87,9 @@
 		if (meet) {
 			const days = (parseDate(meet.date).getTime() - parseDate(now).getTime()) / 864e5;
 			const away = Math.round(days / 7);
-			parts.push(`${meet.name} ${away < 1 ? 'this week' : `in ${away} weeks`}`);
+			parts.push(
+				`${meet.name} ${away < 1 ? 'this week' : `in ${away} ${away === 1 ? 'week' : 'weeks'}`}`
+			);
 		}
 		return parts.join(' · ');
 	});

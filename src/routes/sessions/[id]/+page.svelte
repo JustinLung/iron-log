@@ -658,7 +658,7 @@
 	<div class="flex flex-wrap justify-between gap-2">
 		{#if !store.isCoach}
 			<button type="button" class="btn btn-danger" onclick={() => (discarding = true)}>
-				{running ? 'Discard workout' : 'Delete from log'}
+				Delete workout
 			</button>
 		{/if}
 		{#if running && !store.isCoach}
@@ -697,16 +697,16 @@
 		bind:open={finishing}
 		title="Finish this workout?"
 		body={open
-			? `${open} unfinished sets will be marked as skipped.`
+			? `${open} unfinished ${open === 1 ? 'set' : 'sets'} will be marked as skipped.`
 			: 'Every set is accounted for.'}
 		action="Finish workout"
 		onconfirm={finish}
 	/>
 	<Confirm
 		bind:open={discarding}
-		title="Remove this workout?"
+		title="Delete this workout?"
 		body="The logged sets and their videos are deleted. This cannot be undone."
-		action="Remove workout"
+		action="Delete workout"
 		danger
 		onconfirm={discard}
 	/>

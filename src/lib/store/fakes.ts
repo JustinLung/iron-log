@@ -61,6 +61,7 @@ function reach() {
 
 export const has = { revisions: true, comments: true, seen: true };
 export const readAccount = async () => (reach(), account);
+export const readAthleteRows = async () => [];
 export async function readAthletes() {
 	reach();
 	world.reads++;

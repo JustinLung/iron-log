@@ -342,3 +342,33 @@ test('the kept copy opens the app while the database is slow', async ({ page, co
 	await expect(page.getByRole('main')).toContainText('110');
 	await expect(page.getByText('Not connected')).toHaveCount(0);
 });
+
+test('a reload downloads only the rows that changed', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.add('records', record);
+	await fake.attach(context);
+	const downloads: string[] = [];
+	page.on('request', (request) => {
+		const url = new URL(request.url());
+		const columns = url.searchParams.get('select')?.split(',') ?? [];
+		if (url.pathname === '/rest/v1/records' && columns.includes('data')) {
+			downloads.push(url.search);
+		}
+	});
+	await signIn(page);
+	await expect(page.getByText('100').first()).toBeVisible();
+	expect(downloads).toHaveLength(1);
+
+	const listed = () => page.waitForResponse((r) => r.url().includes('/rest/v1/records'));
+	let response = listed();
+	await page.reload();
+	await response;
+	expect(downloads).toHaveLength(1);
+
+	const row = fake.rows('records')[0];
+	Object.assign(row, { data: { ...record, weight: 111 }, revision: 1000 });
+	response = listed();
+	await page.reload();
+	await expect(page.getByText('111').first()).toBeVisible();
+	expect(downloads).toHaveLength(2);
+});

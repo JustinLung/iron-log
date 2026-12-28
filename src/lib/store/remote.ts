@@ -1,6 +1,7 @@
 /** The signed-in side of the store. Only used when `supabase` is configured. */
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { exerciseLibrary } from '$lib/data/exercises';
+import { catchUp, parseRows, type ItemRow } from '$lib/domain/rows';
 import type { Current } from '$lib/domain/send';
 import {
 	buildAthletes,
@@ -13,6 +14,7 @@ import {
 import type { Athlete, Unit } from '$lib/domain/types';
 import { startingSettings } from '$lib/domain/workspace';
 import type { Role, Workspace } from '$lib/domain/workspace';
+import { readRows, writeRows } from './offline';
 import { supabase } from './supabase';
 
 const client = () => supabase!;
@@ -60,11 +62,8 @@ export async function readAccount(): Promise<Account | null> {
 	};
 }
 
-type ItemRow = { athlete_id: string; id: string; data: unknown; revision?: number };
-
-/** What this tab last read of each table, so that only rows written since are read again. */
-const read = new Map<Table, Map<string, ItemRow>>();
-const rowKey = (row: { athlete_id: string; id: string }) => `${row.athlete_id}/${row.id}`;
+/** What was last read of each table, held here and on the device. */
+const read = new Map<Table, ItemRow[]>();
 
 async function pages(table: Table, athleteIds: string[], columns: string) {
 	const rows: ItemRow[] = [];
@@ -83,17 +82,8 @@ async function pages(table: Table, athleteIds: string[], columns: string) {
 	}
 }
 
-/** Lists every row by revision, then reads the ones this tab does not already hold. */
-async function readChanged(table: Table, athleteIds: string[]) {
-	const known = read.get(table);
-	if (!known) {
-		const all = await pages(table, athleteIds, 'athlete_id, id, data, revision');
-		read.set(table, new Map(all.map((r) => [rowKey(r), r])));
-		return all;
-	}
-	const index = await pages(table, athleteIds, 'athlete_id, id, revision');
-	const stale = index.filter((r) => known.get(rowKey(r))?.revision !== r.revision);
-	const fetched = new Map<string, ItemRow>();
+async function download(table: Table, stale: ItemRow[]) {
+	const fetched: ItemRow[] = [];
 	for (const athlete of new Set(stale.map((r) => r.athlete_id))) {
 		const ids = stale.filter((r) => r.athlete_id === athlete).map((r) => r.id);
 		for (let from = 0; from < ids.length; from += CHUNK) {
@@ -103,17 +93,30 @@ async function readChanged(table: Table, athleteIds: string[]) {
 				.eq('athlete_id', athlete)
 				.in('id', ids.slice(from, from + CHUNK));
 			if (error) throw error;
-			for (const row of data as ItemRow[]) fetched.set(rowKey(row), row);
+			fetched.push(...(data as ItemRow[]));
 		}
 	}
-	// Built from the list, so that deleted rows drop out. One deleted since is skipped.
-	const rows = index.flatMap((r) => {
-		const row =
-			fetched.get(rowKey(r)) ??
-			(known.get(rowKey(r))?.revision === r.revision ? known.get(rowKey(r)) : undefined);
-		return row ? [row] : [];
-	});
-	read.set(table, new Map(rows.map((r) => [rowKey(r), r])));
+	return fetched;
+}
+
+function keep(table: Table, rows: ItemRow[]) {
+	read.set(table, rows);
+	void writeRows(table, JSON.stringify(rows));
+}
+
+/** Lists every row by revision, then downloads the ones not already held. */
+async function readChanged(table: Table, athleteIds: string[]) {
+	const known = read.get(table) ?? parseRows(await readRows(table));
+	if (!known) {
+		const all = await pages(table, athleteIds, 'athlete_id, id, data, revision');
+		keep(table, all);
+		return all;
+	}
+	const index = await pages(table, athleteIds, 'athlete_id, id, revision');
+	const { rows, changed } = await catchUp(known, index, (stale) => download(table, stale));
+	// Writing megabytes on every refresh would be waste.
+	if (changed) keep(table, rows);
+	else read.set(table, rows);
 	return rows;
 }
 
@@ -136,12 +139,18 @@ async function readAll(table: Table, athleteIds: string[]): Promise<ItemRow[]> {
 	}
 }
 
-/** A coach gets their accepted athletes, an athlete their own log. */
-export async function readAthletes(account: Account) {
-	const query = client().from('athletes').select('*');
-	const { data, error } = await query;
+/** Every athlete row you may see. Separate, so that it can be asked for alongside the account. */
+export async function readAthleteRows() {
+	// Without a session the request would only be refused.
+	if (!(await client().auth.getSession()).data.session) return [];
+	const { data, error } = await client().from('athletes').select('*');
 	if (error) throw error;
-	const rows = (data as (AthleteRow & { profile_id: string })[]).filter(
+	return data as (AthleteRow & { profile_id: string })[];
+}
+
+/** A coach gets their accepted athletes, an athlete their own log. */
+export async function readAthletes(account: Account, all = readAthleteRows()) {
+	const rows = (await all).filter(
 		(a) => (a.profile_id === account.id) === (account.role === 'athlete')
 	);
 	if (!rows.length)

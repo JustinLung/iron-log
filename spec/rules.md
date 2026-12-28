@@ -13,7 +13,8 @@
   (`domain/sync.ts`), so a new field needs no migration. A change to the schema or a policy is a new
   migration file once a project exists, with a case in `store/schema.test.ts`.
 - Signed in, every row has a `revision`. A write names the one it was checked against, and a read
-  downloads only rows whose revision moved. Edits to different parts of one item are merged
+  downloads only rows whose revision moved, also after a reload: the rows are kept on the device and
+  removed with the log's copy on signing out. Edits to different parts of one item are merged
   (`domain/merge.ts`). The app must keep working on a database that has not had migration 0003.
 - Weights are stored in kg. Pounds are a display and input unit (`domain/units.ts`, `$lib/utils/units`);
   meet attempts typed in pounds also show their kg.

@@ -13,19 +13,27 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 	return result;
 }
 
-export const writeCopy = (text: string) =>
+const put = (key: string, text: string) =>
 	inTurn(async () => {
 		try {
-			await (await caches.open(NAME)).put(KEY, new Response(text));
+			await (await caches.open(NAME)).put(key, new Response(text));
 		} catch {
 			// An old copy would be worse than none: saving over it could undo newer work.
 			await caches.delete(NAME).catch(() => {});
 		}
 	}).catch(() => {});
 
-export const readCopy = () =>
-	inTurn(async () => (await (await caches.match(KEY, { cacheName: NAME }))?.text()) ?? null).catch(
+const get = (key: string) =>
+	inTurn(async () => (await (await caches.match(key, { cacheName: NAME }))?.text()) ?? null).catch(
 		() => null
 	);
 
+export const writeCopy = (text: string) => put(KEY, text);
+export const readCopy = () => get(KEY);
+
+/** A table's rows as the database sent them, so that the next visit downloads only what changed. */
+export const writeRows = (table: string, text: string) => put(`/rows/${table}`, text);
+export const readRows = (table: string) => get(`/rows/${table}`);
+
+/** Removes the log and the rows. */
 export const removeCopy = () => inTurn(() => caches.delete(NAME)).catch(() => {});

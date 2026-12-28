@@ -5,6 +5,7 @@ import {
 	createOwnAthlete,
 	has,
 	readAccount,
+	readAthleteRows,
 	readAthletes,
 	readCurrent,
 	send,
@@ -179,6 +180,11 @@ class Store {
 			if (this.stale) slow = setTimeout(() => (this.offline = this.stale), SLOW_MS);
 			await this.flush();
 			this.persist();
+			// Taken before anything is asked, so that a write overlapping the read is noticed.
+			const sent = this.sent;
+			// Asked alongside the account, to save a round trip. A failure surfaces where it is used.
+			const athleteRows = readAthleteRows();
+			athleteRows.catch(() => {});
 			const account = await readAccount();
 			// Someone else signed in from another tab: nothing here may carry over to them.
 			if (account && this.account && account.id !== this.account.id) {
@@ -195,8 +201,7 @@ class Store {
 			if (new URLSearchParams(location.search).has('reset')) {
 				return void (this.gate = 'new-password');
 			}
-			const sent = this.sent;
-			const { athletes, unreadable, hidden } = await readAthletes(account);
+			const { athletes, unreadable, hidden } = await readAthletes(account, athleteRows);
 			this.canComment = has.comments;
 			// The copy is already on screen: like `refresh`, this gives way to whatever is being done.
 			// The next `refresh` reads again.

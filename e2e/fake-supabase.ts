@@ -105,6 +105,13 @@ export function fakeSupabase() {
 			return json(route, { code: 403, error_code: 'user_not_found', msg: 'User not found' }, 403);
 		}
 
+		// A signed address for a video: asked for with a POST, then played with a GET.
+		if (url.pathname.startsWith('/storage/v1/object/sign/')) {
+			if (method === 'GET') return route.fulfill({ headers: cors, contentType: 'video/mp4' });
+			const signed = url.pathname.replace('/storage/v1', '');
+			return json(route, { signedURL: `${signed}?token=signed` });
+		}
+
 		if (url.pathname.startsWith('/storage/v1/upload/resumable')) {
 			if (fake.uploadsFail) return route.abort('internetdisconnected');
 			if (fake.uploadsHang) return;

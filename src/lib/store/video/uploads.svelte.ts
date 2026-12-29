@@ -5,8 +5,8 @@ import {
 	uploadFailure,
 	type Target,
 	type Upload
-} from '$lib/domain/video/uploads';
-import type { Db, SetVideo } from '$lib/domain/types';
+} from '#lib/domain/video/uploads.ts';
+import type { Db, SetVideo } from '#lib/domain/types.ts';
 import { listUploads, putUpload, removeUpload, uploadFile } from './queue';
 import { deleteVideos, saveVideo } from './videos';
 

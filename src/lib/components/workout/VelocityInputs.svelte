@@ -1,6 +1,6 @@
 <script lang="ts">
-	import NumberInput from '$lib/components/ui/NumberInput.svelte';
-	import { VELOCITY_RANGE, type LoggedSet } from '$lib/domain/types';
+	import NumberInput from '#lib/components/ui/NumberInput.svelte';
+	import { VELOCITY_RANGE, type LoggedSet } from '#lib/domain/types.ts';
 
 	type Props = {
 		set: LoggedSet;

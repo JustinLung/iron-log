@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { today } from '$lib/domain/date';
-	import { recentE1rm, suggestTrainingMax } from '$lib/domain/training/lifting';
-	import { LIFTS, LIFT_LABEL, type Lift } from '$lib/domain/types';
-	import { store } from '$lib/store/db.svelte';
-	import { shown, weight } from '$lib/utils/units';
+	import { today } from '#lib/domain/date.ts';
+	import { recentE1rm, suggestTrainingMax } from '#lib/domain/training/lifting.ts';
+	import { LIFTS, LIFT_LABEL, type Lift } from '#lib/domain/types.ts';
+	import { store } from '#lib/store/db.svelte.ts';
+	import { shown, weight } from '#lib/utils/units.ts';
 
 	/** For the coach: training maxes worked out from what was lifted lately. */
 	let { onuse }: { onuse: () => void } = $props();

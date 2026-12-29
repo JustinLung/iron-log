@@ -1,19 +1,19 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import Confirm from '$lib/components/ui/Confirm.svelte';
+	import Confirm from '#lib/components/ui/Confirm.svelte';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import ClipboardPen from '@lucide/svelte/icons/clipboard-pen';
-	import CompletedBadge from '$lib/components/ui/CompletedBadge.svelte';
+	import CompletedBadge from '#lib/components/ui/CompletedBadge.svelte';
 	import DaySheet from './DaySheet.svelte';
-	import ExerciseList from '$lib/components/exercise/ExerciseList.svelte';
+	import ExerciseList from '#lib/components/exercise/ExerciseList.svelte';
 	import ExercisePicker from './ExercisePicker.svelte';
-	import NumberInput from '$lib/components/ui/NumberInput.svelte';
-	import { WEEKDAYS, type Day, type Week } from '$lib/domain/types';
-	import { store, uid } from '$lib/store/db.svelte';
+	import NumberInput from '#lib/components/ui/NumberInput.svelte';
+	import { WEEKDAYS, type Day, type Week } from '#lib/domain/types.ts';
+	import { store, uid } from '#lib/store/db.svelte.ts';
 
 	type Props = { week: Week; day: Day; date: string; index: number };
 	let { week, day, date, index }: Props = $props();

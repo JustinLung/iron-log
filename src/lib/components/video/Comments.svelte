@@ -1,8 +1,8 @@
 <script lang="ts">
 	import X from '@lucide/svelte/icons/x';
-	import { formatDate } from '$lib/domain/date';
-	import { commentSchema } from '$lib/domain/types';
-	import { store } from '$lib/store/db.svelte';
+	import { formatDate } from '#lib/domain/date.ts';
+	import { commentSchema } from '#lib/domain/types.ts';
+	import { store } from '#lib/store/db.svelte.ts';
 
 	/** The thread under one video, written from both sides. */
 	let { videoId }: { videoId: string } = $props();

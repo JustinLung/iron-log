@@ -2,7 +2,7 @@
  * Video files. With Supabase they go to the training-videos bucket under the athlete's id;
  * locally into IndexedDB, because localStorage holds only a few megabytes of text.
  */
-import { storageHost } from '$lib/domain/video/storage-host';
+import { storageHost } from '#lib/domain/video/storage-host.ts';
 import { supabase, supabaseKey, supabaseUrl } from '../supabase/supabase';
 import { idbStore } from './idb';
 

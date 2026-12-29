@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { z } from 'zod';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import { linkErrors, parseForm } from '$lib/utils/forms';
-	import { checkPassword } from '$lib/store/supabase/auth';
-	import { store } from '$lib/store/db.svelte';
-	import { noFunction } from '$lib/store/supabase/remote';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import { linkErrors, parseForm } from '#lib/utils/forms.ts';
+	import { checkPassword } from '#lib/store/supabase/auth.ts';
+	import { store } from '#lib/store/db.svelte.ts';
+	import { noFunction } from '#lib/store/supabase/remote.ts';
 
 	const schema = z.object({ password: z.string().min(1, 'Enter your password') });
 

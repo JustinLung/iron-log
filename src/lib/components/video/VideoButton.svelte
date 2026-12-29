@@ -4,15 +4,15 @@
 	import Play from '@lucide/svelte/icons/play';
 	import Upload from '@lucide/svelte/icons/video';
 	import Comments from './Comments.svelte';
-	import Confirm from '$lib/components/ui/Confirm.svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import type { SetVideo } from '$lib/domain/types';
-	import type { Target } from '$lib/domain/video/uploads';
-	import { FREE_PLAN_BYTES, videoProblem, VIDEO_TYPES } from '$lib/domain/video/video';
-	import { canShrink, shrink } from '$lib/store/video/shrink';
-	import { store } from '$lib/store/db.svelte';
-	import { videoUrl } from '$lib/store/video/videos';
-	import { keepAwake } from '$lib/utils/wake';
+	import Confirm from '#lib/components/ui/Confirm.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import type { SetVideo } from '#lib/domain/types.ts';
+	import type { Target } from '#lib/domain/video/uploads.ts';
+	import { FREE_PLAN_BYTES, videoProblem, VIDEO_TYPES } from '#lib/domain/video/video.ts';
+	import { canShrink, shrink } from '#lib/store/video/shrink.ts';
+	import { store } from '#lib/store/db.svelte.ts';
+	import { videoUrl } from '#lib/store/video/videos.ts';
+	import { keepAwake } from '#lib/utils/wake.ts';
 	import X from '@lucide/svelte/icons/x';
 
 	/**

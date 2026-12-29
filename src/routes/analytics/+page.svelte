@@ -1,11 +1,11 @@
 <script lang="ts">
-	import BackLink from '$lib/components/ui/BackLink.svelte';
-	import { shown, unit, weight } from '$lib/utils/units';
-	import Chart from '$lib/components/charts/Chart.svelte';
-	import Empty from '$lib/components/ui/Empty.svelte';
-	import Progression from '$lib/components/charts/Progression.svelte';
-	import Segmented from '$lib/components/ui/Segmented.svelte';
-	import Volume from '$lib/components/charts/Volume.svelte';
+	import BackLink from '#lib/components/ui/BackLink.svelte';
+	import { shown, unit, weight } from '#lib/utils/units.ts';
+	import Chart from '#lib/components/charts/Chart.svelte';
+	import Empty from '#lib/components/ui/Empty.svelte';
+	import Progression from '#lib/components/charts/Progression.svelte';
+	import Segmented from '#lib/components/ui/Segmented.svelte';
+	import Volume from '#lib/components/charts/Volume.svelte';
 	import {
 		completedSessions,
 		consistency,
@@ -14,12 +14,12 @@
 		rpeStats,
 		sessionVolume,
 		volumeBy
-	} from '$lib/domain/training/calc';
-	import { formatDate, today } from '$lib/domain/date';
-	import { LIFTS, LIFT_LABEL } from '$lib/domain/types';
-	import { RANGES, rangeStart } from '$lib/utils/ranges';
-	import { store } from '$lib/store/db.svelte';
-	import { param, setParam } from '$lib/utils/url';
+	} from '#lib/domain/training/calc.ts';
+	import { formatDate, today } from '#lib/domain/date.ts';
+	import { LIFTS, LIFT_LABEL } from '#lib/domain/types.ts';
+	import { RANGES, rangeStart } from '#lib/utils/ranges.ts';
+	import { store } from '#lib/store/db.svelte.ts';
+	import { param, setParam } from '#lib/utils/url.ts';
 
 	const SECTIONS = [
 		['progression', '1RM'],

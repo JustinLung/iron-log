@@ -1,6 +1,6 @@
 /** Weights as the selected athlete reads them. */
-import { formatWeight, toUnit } from '$lib/domain/units';
-import { store } from '$lib/store/db.svelte';
+import { formatWeight, toUnit } from '#lib/domain/units.ts';
+import { store } from '#lib/store/db.svelte.ts';
 
 export const unit = () => store.db.settings.unit;
 export const shown = (kg: number) => toUnit(kg, unit());

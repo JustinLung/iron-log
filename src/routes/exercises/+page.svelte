@@ -3,17 +3,17 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Confirm from '$lib/components/ui/Confirm.svelte';
-	import Empty from '$lib/components/ui/Empty.svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import Segmented from '$lib/components/ui/Segmented.svelte';
-	import VideoButton from '$lib/components/video/VideoButton.svelte';
-	import { searchExercises } from '$lib/domain/training/search';
-	import { exerciseDefSchema, type ExerciseDef } from '$lib/domain/types';
-	import { linkErrors, parseForm } from '$lib/utils/forms';
-	import { swapIn } from '$lib/utils/motion';
-	import { store, uid } from '$lib/store/db.svelte';
-	import { param, setParam } from '$lib/utils/url';
+	import Confirm from '#lib/components/ui/Confirm.svelte';
+	import Empty from '#lib/components/ui/Empty.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import Segmented from '#lib/components/ui/Segmented.svelte';
+	import VideoButton from '#lib/components/video/VideoButton.svelte';
+	import { searchExercises } from '#lib/domain/training/search.ts';
+	import { exerciseDefSchema, type ExerciseDef } from '#lib/domain/types.ts';
+	import { linkErrors, parseForm } from '#lib/utils/forms.ts';
+	import { swapIn } from '#lib/utils/motion.ts';
+	import { store, uid } from '#lib/store/db.svelte.ts';
+	import { param, setParam } from '#lib/utils/url.ts';
 
 	const CATEGORIES = [
 		['all', 'All'],
@@ -38,7 +38,7 @@
 	let instructions = $state.raw<Record<string, string>>({});
 	// Loaded here only, so the long text stays out of the main bundle.
 	onMount(async () => {
-		instructions = (await import('$lib/data/catalog/instructions.json')).default;
+		instructions = (await import('#lib/data/catalog/instructions.json')).default;
 	});
 
 	let open = $state(false);

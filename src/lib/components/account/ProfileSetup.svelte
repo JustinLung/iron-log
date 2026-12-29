@@ -1,9 +1,9 @@
 <script lang="ts">
-	import AthleteFields from '$lib/components/athlete/AthleteFields.svelte';
-	import { athleteSchema, type Unit } from '$lib/domain/types';
-	import { fromUnit } from '$lib/domain/units';
-	import { linkErrors, parseForm } from '$lib/utils/forms';
-	import { store } from '$lib/store/db.svelte';
+	import AthleteFields from '#lib/components/athlete/AthleteFields.svelte';
+	import { athleteSchema, type Unit } from '#lib/domain/types.ts';
+	import { fromUnit } from '#lib/domain/units.ts';
+	import { linkErrors, parseForm } from '#lib/utils/forms.ts';
+	import { store } from '#lib/store/db.svelte.ts';
 
 	let errors = $state<Record<string, string>>({});
 	let failure = $state('');

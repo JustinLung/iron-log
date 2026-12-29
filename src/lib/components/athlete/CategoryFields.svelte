@@ -1,6 +1,6 @@
 <script lang="ts">
 	import WeightClassSelect from './WeightClassSelect.svelte';
-	import type { Athlete } from '$lib/domain/types';
+	import type { Athlete } from '#lib/domain/types.ts';
 
 	let {
 		sex = 'male',

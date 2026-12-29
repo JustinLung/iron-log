@@ -1,23 +1,23 @@
 <script lang="ts">
-	import { fromUnit, toUnit } from '$lib/domain/units';
-	import { shown, unit } from '$lib/utils/units';
+	import { fromUnit, toUnit } from '#lib/domain/units.ts';
+	import { shown, unit } from '#lib/utils/units.ts';
 	import type { Snippet } from 'svelte';
-	import Confirm from '$lib/components/ui/Confirm.svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
+	import Confirm from '#lib/components/ui/Confirm.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash from '@lucide/svelte/icons/trash-2';
-	import NumberInput from '$lib/components/ui/NumberInput.svelte';
-	import { resolveWeight } from '$lib/domain/training/calc';
+	import NumberInput from '#lib/components/ui/NumberInput.svelte';
+	import { resolveWeight } from '#lib/domain/training/calc.ts';
 	import {
 		LIFTS,
 		SET_TYPE_LABEL,
 		type ProgramExercise,
 		type SetType,
 		VELOCITY_RANGE
-	} from '$lib/domain/types';
-	import { store, uid } from '$lib/store/db.svelte';
+	} from '#lib/domain/types.ts';
+	import { store, uid } from '#lib/store/db.svelte.ts';
 
 	type Props = {
 		exercise: ProgramExercise;

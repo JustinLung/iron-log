@@ -3,20 +3,20 @@
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
-	import BlockPicker from '$lib/components/program/BlockPicker.svelte';
-	import Confirm from '$lib/components/ui/Confirm.svelte';
-	import DayCard from '$lib/components/program/DayCard.svelte';
-	import DayEditor from '$lib/components/program/DayEditor.svelte';
-	import Empty from '$lib/components/ui/Empty.svelte';
-	import NumberInput from '$lib/components/ui/NumberInput.svelte';
-	import WeekRail from '$lib/components/program/WeekRail.svelte';
-	import { blockStatus, moveProgram } from '$lib/domain/training/calc';
-	import { addDays, today, weekStart } from '$lib/domain/date';
-	import { currentWeek, dayDone } from '$lib/domain/training/log';
-	import type { Block } from '$lib/domain/types';
-	import { swapIn } from '$lib/utils/motion';
-	import { store, uid } from '$lib/store/db.svelte';
-	import { setParam, setParams } from '$lib/utils/url';
+	import BlockPicker from '#lib/components/program/BlockPicker.svelte';
+	import Confirm from '#lib/components/ui/Confirm.svelte';
+	import DayCard from '#lib/components/program/DayCard.svelte';
+	import DayEditor from '#lib/components/program/DayEditor.svelte';
+	import Empty from '#lib/components/ui/Empty.svelte';
+	import NumberInput from '#lib/components/ui/NumberInput.svelte';
+	import WeekRail from '#lib/components/program/WeekRail.svelte';
+	import { blockStatus, moveProgram } from '#lib/domain/training/calc.ts';
+	import { addDays, today, weekStart } from '#lib/domain/date.ts';
+	import { currentWeek, dayDone } from '#lib/domain/training/log.ts';
+	import type { Block } from '#lib/domain/types.ts';
+	import { swapIn } from '#lib/utils/motion.ts';
+	import { store, uid } from '#lib/store/db.svelte.ts';
+	import { setParam, setParams } from '#lib/utils/url.ts';
 
 	const program = $derived(store.db.programs.find((p) => p.id === page.params.id));
 	// Without a block in the URL, the program opens on the running one, else the one that starts last.

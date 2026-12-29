@@ -17,9 +17,9 @@
   downloads only rows whose revision moved, also after a reload: the rows are kept on the device and
   removed with the log's copy on signing out. Edits to different parts of one item are merged
   (`domain/sync/merge.ts`).
-- Weights are stored in kg. Pounds are a display and input unit (`domain/units.ts`, `$lib/utils/units`);
+- Weights are stored in kg. Pounds are a display and input unit (`domain/units.ts`, `#lib/utils/units.ts`);
   meet attempts typed in pounds also show their kg.
-- View state that should survive a reload (tabs, ranges, pages) goes in the URL through `$lib/utils/url`.
+- View state that should survive a reload (tabs, ranges, pages) goes in the URL through `#lib/utils/url.ts`.
 
 ## Coach and athlete
 
@@ -78,7 +78,7 @@
 - Validate input with the Zod schemas in `domain`, and show errors beside the field.
 - New calculations go in `domain` with a test next to them.
 - Tests run on `node --test` without a bundler: tested modules import each other by relative path
-  with the `.ts` extension, not through `$lib`.
+  with the `.ts` extension, not through `#lib`.
 - Add a dependency only when the platform or an existing one cannot do the job.
 
 ## Before finishing a change

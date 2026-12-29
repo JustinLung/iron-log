@@ -1,17 +1,17 @@
 <script lang="ts">
-	import { suggestAttempts, recentE1rm } from '$lib/domain/training/lifting';
-	import { today } from '$lib/domain/date';
+	import { suggestAttempts, recentE1rm } from '#lib/domain/training/lifting.ts';
+	import { today } from '#lib/domain/date.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import CompetitionForm from '$lib/components/competition/CompetitionForm.svelte';
-	import Confirm from '$lib/components/ui/Confirm.svelte';
-	import Empty from '$lib/components/ui/Empty.svelte';
-	import NumberInput from '$lib/components/ui/NumberInput.svelte';
-	import { bestAttempt, dots, meetTotal, wilks } from '$lib/domain/training/calc';
-	import { LIFTS, LIFT_LABEL, type Attempt, type Lift } from '$lib/domain/types';
-	import { store } from '$lib/store/db.svelte';
-	import { kgNote, keep, toUnit } from '$lib/domain/units';
-	import { shown, unit, weight } from '$lib/utils/units';
+	import CompetitionForm from '#lib/components/competition/CompetitionForm.svelte';
+	import Confirm from '#lib/components/ui/Confirm.svelte';
+	import Empty from '#lib/components/ui/Empty.svelte';
+	import NumberInput from '#lib/components/ui/NumberInput.svelte';
+	import { bestAttempt, dots, meetTotal, wilks } from '#lib/domain/training/calc.ts';
+	import { LIFTS, LIFT_LABEL, type Attempt, type Lift } from '#lib/domain/types.ts';
+	import { store } from '#lib/store/db.svelte.ts';
+	import { kgNote, keep, toUnit } from '#lib/domain/units.ts';
+	import { shown, unit, weight } from '#lib/utils/units.ts';
 
 	const meet = $derived(store.db.competitions.find((c) => c.id === page.params.id));
 	const total = $derived(meet ? meetTotal(meet) : 0);

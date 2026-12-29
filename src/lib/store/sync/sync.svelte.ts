@@ -12,8 +12,8 @@ import {
 	serializeOutbox,
 	updateOutbox,
 	type Outbox
-} from '$lib/domain/sync/outbox';
-import { combine, sendAll, type Conflict, type Sent } from '$lib/domain/sync/send';
+} from '#lib/domain/sync/outbox.ts';
+import { combine, sendAll, type Conflict, type Sent } from '#lib/domain/sync/send.ts';
 import {
 	changeKey,
 	changes,
@@ -21,8 +21,8 @@ import {
 	writable,
 	type Change,
 	type Snapshot
-} from '$lib/domain/sync/sync';
-import type { Workspace } from '$lib/domain/workspace';
+} from '#lib/domain/sync/sync.ts';
+import type { Workspace } from '#lib/domain/workspace.ts';
 
 /** Followed by the account id, so that nobody is sent another account's changes. */
 const OUTBOX = 'ironlog:outbox:';

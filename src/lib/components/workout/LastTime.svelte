@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { shown, unit } from '$lib/utils/units';
+	import { shown, unit } from '#lib/utils/units.ts';
 	import History from '@lucide/svelte/icons/history';
-	import { formatDate } from '$lib/domain/date';
-	import { lastTime, sameProtocol } from '$lib/domain/training/log';
-	import type { LoggedSet } from '$lib/domain/types';
-	import { store } from '$lib/store/db.svelte';
+	import { formatDate } from '#lib/domain/date.ts';
+	import { lastTime, sameProtocol } from '#lib/domain/training/log.ts';
+	import type { LoggedSet } from '#lib/domain/types.ts';
+	import { store } from '#lib/store/db.svelte.ts';
 
 	type Props = { exerciseId: string; dayId: string; date: string; planned: LoggedSet[] };
 	let { exerciseId, dayId, date, planned }: Props = $props();

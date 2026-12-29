@@ -1,13 +1,13 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
 	import FastForward from '@lucide/svelte/icons/fast-forward';
-	import CheckIn from '$lib/components/workout/CheckIn.svelte';
-	import CompletedBadge from '$lib/components/ui/CompletedBadge.svelte';
-	import Confirm from '$lib/components/ui/Confirm.svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import { finishSession } from '$lib/domain/training/log';
-	import type { Day } from '$lib/domain/types';
-	import { store } from '$lib/store/db.svelte';
+	import CheckIn from '#lib/components/workout/CheckIn.svelte';
+	import CompletedBadge from '#lib/components/ui/CompletedBadge.svelte';
+	import Confirm from '#lib/components/ui/Confirm.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import { finishSession } from '#lib/domain/training/log.ts';
+	import type { Day } from '#lib/domain/types.ts';
+	import { store } from '#lib/store/db.svelte.ts';
 
 	let { day, onclose }: { day: Day; onclose: () => void } = $props();
 

@@ -1,10 +1,10 @@
 <script lang="ts">
 	import CircleCheck from '@lucide/svelte/icons/circle-check-big';
-	import { today } from '$lib/domain/date';
-	import { currentWeek, dayDone } from '$lib/domain/training/log';
-	import type { Block } from '$lib/domain/types';
-	import { store } from '$lib/store/db.svelte';
-	import { setParams } from '$lib/utils/url';
+	import { today } from '#lib/domain/date.ts';
+	import { currentWeek, dayDone } from '#lib/domain/training/log.ts';
+	import type { Block } from '#lib/domain/types.ts';
+	import { store } from '#lib/store/db.svelte.ts';
+	import { setParams } from '#lib/utils/url.ts';
 
 	let { block, weekIndex }: { block: Block; weekIndex: number } = $props();
 

@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { shown, unit } from '$lib/utils/units';
+	import { shown, unit } from '#lib/utils/units.ts';
 	import ExerciseEditor from './ExerciseEditor.svelte';
 	import ExerciseRow from './ExerciseRow.svelte';
-	import LastTime from '$lib/components/workout/LastTime.svelte';
-	import LogSheet from '$lib/components/workout/LogSheet.svelte';
-	import VideoButton from '$lib/components/video/VideoButton.svelte';
-	import { prescribe } from '$lib/domain/training/log';
-	import type { Day, Week } from '$lib/domain/types';
-	import { store } from '$lib/store/db.svelte';
+	import LastTime from '#lib/components/workout/LastTime.svelte';
+	import LogSheet from '#lib/components/workout/LogSheet.svelte';
+	import VideoButton from '#lib/components/video/VideoButton.svelte';
+	import { prescribe } from '#lib/domain/training/log.ts';
+	import type { Day, Week } from '#lib/domain/types.ts';
+	import { store } from '#lib/store/db.svelte.ts';
 
 	type Props = { week: Week; day: Day; date: string; full?: boolean; openId?: string };
 	let { week, day, date, full, openId = $bindable() }: Props = $props();

@@ -1,16 +1,16 @@
 <script lang="ts">
 	import PlateCalculator from './PlateCalculator.svelte';
-	import { fromUnit, toUnit } from '$lib/domain/units';
-	import { shown as inUnit, unit } from '$lib/utils/units';
+	import { fromUnit, toUnit } from '#lib/domain/units.ts';
+	import { shown as inUnit, unit } from '#lib/utils/units.ts';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import Check from '@lucide/svelte/icons/check';
 	import X from '@lucide/svelte/icons/x';
 	import LastTime from './LastTime.svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import NumberInput from '$lib/components/ui/NumberInput.svelte';
-	import VideoButton from '$lib/components/video/VideoButton.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import NumberInput from '#lib/components/ui/NumberInput.svelte';
+	import VideoButton from '#lib/components/video/VideoButton.svelte';
 	import VelocityInputs from './VelocityInputs.svelte';
-	import { rowLabel, suggestLoad, velocityLoss, velocityNotes } from '$lib/domain/training/calc';
+	import { rowLabel, suggestLoad, velocityLoss, velocityNotes } from '#lib/domain/training/calc.ts';
 	import {
 		fillPlanned,
 		isSkipped,
@@ -20,9 +20,9 @@
 		settle,
 		swappedOut,
 		toggleSkipped
-	} from '$lib/domain/training/log';
-	import type { Day, LoggedSet, ProgramExercise } from '$lib/domain/types';
-	import { store } from '$lib/store/db.svelte';
+	} from '#lib/domain/training/log.ts';
+	import type { Day, LoggedSet, ProgramExercise } from '#lib/domain/types.ts';
+	import { store } from '#lib/store/db.svelte.ts';
 
 	type Props = {
 		day: Day;

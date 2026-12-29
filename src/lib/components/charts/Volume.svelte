@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { shown, unit } from '$lib/utils/units';
+	import { shown, unit } from '#lib/utils/units.ts';
 	import Chart from './Chart.svelte';
-	import Segmented from '$lib/components/ui/Segmented.svelte';
-	import { deloadWeeks, weeklyVolume, type VolumeFilter } from '$lib/domain/training/calc';
-	import { formatDate, today, weekStart } from '$lib/domain/date';
-	import { RANGES, rangeStart } from '$lib/utils/ranges';
-	import { store } from '$lib/store/db.svelte';
-	import { param, setParam } from '$lib/utils/url';
+	import Segmented from '#lib/components/ui/Segmented.svelte';
+	import { deloadWeeks, weeklyVolume, type VolumeFilter } from '#lib/domain/training/calc.ts';
+	import { formatDate, today, weekStart } from '#lib/domain/date.ts';
+	import { RANGES, rangeStart } from '#lib/utils/ranges.ts';
+	import { store } from '#lib/store/db.svelte.ts';
+	import { param, setParam } from '#lib/utils/url.ts';
 
 	const FILTERS = [
 		['total', 'Total'],

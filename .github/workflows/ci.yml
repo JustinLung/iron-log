@@ -19,6 +19,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # High and critical only: lower ones arrive as update pull requests.
+      - run: pnpm audit --audit-level high
       - run: pnpm check
       - run: pnpm lint
       - run: pnpm test

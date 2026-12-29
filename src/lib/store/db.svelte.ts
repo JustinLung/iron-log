@@ -15,18 +15,18 @@ import {
 import { supabase } from './supabase/supabase';
 import { Invites } from './invites.svelte';
 import { Sync } from './sync/sync.svelte';
-import catalogData from '$lib/data/catalog/exercises.json';
-import { exerciseLibrary } from '$lib/data/exercises';
-import { createSampleWorkspace } from '$lib/data/seed';
-import { plannedSessions, weekLabel } from '$lib/domain/training/calc';
-import { prescribe } from '$lib/domain/training/log';
-import { copyProgram, freshDay, newBlock, newProgram } from '$lib/domain/training/program';
-import { parseCache, serializeCache } from '$lib/domain/sync/cache';
-import type { Conflict } from '$lib/domain/sync/send';
-import { syncSeen } from '$lib/state/seen.svelte';
+import catalogData from '#lib/data/catalog/exercises.json';
+import { exerciseLibrary } from '#lib/data/exercises.ts';
+import { createSampleWorkspace } from '#lib/data/seed.ts';
+import { plannedSessions, weekLabel } from '#lib/domain/training/calc.ts';
+import { prescribe } from '#lib/domain/training/log.ts';
+import { copyProgram, freshDay, newBlock, newProgram } from '#lib/domain/training/program.ts';
+import { parseCache, serializeCache } from '#lib/domain/sync/cache.ts';
+import type { Conflict } from '#lib/domain/sync/send.ts';
+import { syncSeen } from '#lib/state/seen.svelte.ts';
 import { readCopy, removeCopy, writeCopy } from './sync/offline';
-import { today } from '$lib/domain/date';
-import { changes, snapshot, type Hidden, type Snapshot } from '$lib/domain/sync/sync';
+import { today } from '#lib/domain/date.ts';
+import { changes, snapshot, type Hidden, type Snapshot } from '#lib/domain/sync/sync.ts';
 import {
 	commentSchema,
 	type Athlete,
@@ -36,15 +36,15 @@ import {
 	type Program,
 	type Session,
 	type Unit
-} from '$lib/domain/types';
-import { holderOf, videoPrefix, type Target } from '$lib/domain/video/uploads';
+} from '#lib/domain/types.ts';
+import { holderOf, videoPrefix, type Target } from '#lib/domain/video/uploads.ts';
 import {
 	emptyLog,
 	parseWorkspace,
 	startingSettings,
 	type Role,
 	type Workspace
-} from '$lib/domain/workspace';
+} from '#lib/domain/workspace.ts';
 
 const KEY = 'ironlog:db';
 const ACTIVE = 'ironlog:athlete';

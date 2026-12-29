@@ -1,16 +1,16 @@
 <script lang="ts">
-	import { shown, unit } from '$lib/utils/units';
-	import { targetLabel, velocityLoss, velocityNotes } from '$lib/domain/training/calc';
-	import { originalOf, replacementOf, swappedOut } from '$lib/domain/training/log';
+	import { shown, unit } from '#lib/utils/units.ts';
+	import { targetLabel, velocityLoss, velocityNotes } from '#lib/domain/training/calc.ts';
+	import { originalOf, replacementOf, swappedOut } from '#lib/domain/training/log.ts';
 	import CheckIn from './CheckIn.svelte';
-	import VideoButton from '$lib/components/video/VideoButton.svelte';
+	import VideoButton from '#lib/components/video/VideoButton.svelte';
 	import {
 		SET_TYPE_LABEL,
 		type LoggedExercise,
 		type LoggedSet,
 		type Session
-	} from '$lib/domain/types';
-	import { store } from '$lib/store/db.svelte';
+	} from '#lib/domain/types.ts';
+	import { store } from '#lib/store/db.svelte.ts';
 
 	/** A logged workout for someone who may read it but not change it. */
 	let { session }: { session: Session } = $props();

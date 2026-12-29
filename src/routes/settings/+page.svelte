@@ -1,14 +1,14 @@
 <script lang="ts">
-	import { DEFAULT_STEP } from '$lib/domain/units';
-	import Confirm from '$lib/components/ui/Confirm.svelte';
-	import DeleteAccount from '$lib/components/account/DeleteAccount.svelte';
-	import ImportLog from '$lib/components/account/ImportLog.svelte';
-	import LoginSettings from '$lib/components/account/LoginSettings.svelte';
-	import { sessionsCsv } from '$lib/domain/transfer/csv';
-	import { today } from '$lib/domain/date';
-	import { dbSchema, type Db, type Unit } from '$lib/domain/types';
-	import { logVideoIds } from '$lib/domain/video/video';
-	import { store } from '$lib/store/db.svelte';
+	import { DEFAULT_STEP } from '#lib/domain/units.ts';
+	import Confirm from '#lib/components/ui/Confirm.svelte';
+	import DeleteAccount from '#lib/components/account/DeleteAccount.svelte';
+	import ImportLog from '#lib/components/account/ImportLog.svelte';
+	import LoginSettings from '#lib/components/account/LoginSettings.svelte';
+	import { sessionsCsv } from '#lib/domain/transfer/csv.ts';
+	import { today } from '#lib/domain/date.ts';
+	import { dbSchema, type Db, type Unit } from '#lib/domain/types.ts';
+	import { logVideoIds } from '#lib/domain/video/video.ts';
+	import { store } from '#lib/store/db.svelte.ts';
 
 	const STEPS: Record<Unit, number[]> = { kg: [0.5, 1, 2.5, 5], lb: [1, 2.5, 5] };
 

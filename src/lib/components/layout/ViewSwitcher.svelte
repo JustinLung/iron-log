@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import Segmented from '$lib/components/ui/Segmented.svelte';
-	import type { Role } from '$lib/domain/workspace';
-	import { NAV, isActive } from '$lib/utils/nav';
-	import { store } from '$lib/store/db.svelte';
+	import Segmented from '#lib/components/ui/Segmented.svelte';
+	import type { Role } from '#lib/domain/workspace.ts';
+	import { NAV, isActive } from '#lib/utils/nav.ts';
+	import { store } from '#lib/store/db.svelte.ts';
 
 	const ROLES = [
 		['coach', 'Coach'],

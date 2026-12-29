@@ -1,7 +1,7 @@
 <script lang="ts">
-	import PlateCalculator from '$lib/components/workout/PlateCalculator.svelte';
-	import { fromUnit, toUnit } from '$lib/domain/units';
-	import { shown, unit, volume, weight as formatted } from '$lib/utils/units';
+	import PlateCalculator from '#lib/components/workout/PlateCalculator.svelte';
+	import { fromUnit, toUnit } from '#lib/domain/units.ts';
+	import { shown, unit, volume, weight as formatted } from '#lib/utils/units.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
@@ -11,21 +11,21 @@
 	import Check from '@lucide/svelte/icons/check';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import Plus from '@lucide/svelte/icons/plus';
-	import CheckIn from '$lib/components/workout/CheckIn.svelte';
-	import Confirm from '$lib/components/ui/Confirm.svelte';
-	import Empty from '$lib/components/ui/Empty.svelte';
-	import NumberInput from '$lib/components/ui/NumberInput.svelte';
-	import RestTimer from '$lib/components/workout/RestTimer.svelte';
-	import SessionReadout from '$lib/components/workout/SessionReadout.svelte';
-	import VideoButton from '$lib/components/video/VideoButton.svelte';
-	import VelocityInputs from '$lib/components/workout/VelocityInputs.svelte';
+	import CheckIn from '#lib/components/workout/CheckIn.svelte';
+	import Confirm from '#lib/components/ui/Confirm.svelte';
+	import Empty from '#lib/components/ui/Empty.svelte';
+	import NumberInput from '#lib/components/ui/NumberInput.svelte';
+	import RestTimer from '#lib/components/workout/RestTimer.svelte';
+	import SessionReadout from '#lib/components/workout/SessionReadout.svelte';
+	import VideoButton from '#lib/components/video/VideoButton.svelte';
+	import VelocityInputs from '#lib/components/workout/VelocityInputs.svelte';
 	import {
 		sessionVolume,
 		suggestLoad,
 		targetLabel,
 		velocityLoss,
 		velocityNotes
-	} from '$lib/domain/training/calc';
+	} from '#lib/domain/training/calc.ts';
 	import {
 		addExercise,
 		byAthlete,
@@ -39,18 +39,18 @@
 		settle,
 		swapExercise,
 		swappedOut
-	} from '$lib/domain/training/log';
-	import ExercisePicker from '$lib/components/program/ExercisePicker.svelte';
+	} from '#lib/domain/training/log.ts';
+	import ExercisePicker from '#lib/components/program/ExercisePicker.svelte';
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
-	import { formatClock, formatDate } from '$lib/domain/date';
-	import { newsKey, replyKey, replySignature, signature } from '$lib/domain/coaching/news';
-	import { markSeen } from '$lib/state/seen.svelte';
-	import { readRest, writeRest } from '$lib/state/rest';
-	import { primeSound } from '$lib/utils/sound';
-	import { keepAwake } from '$lib/utils/wake';
-	import { SET_TYPE_LABEL, type LoggedExercise, type LoggedSet } from '$lib/domain/types';
-	import { sessionVideoIds, setVideoIds } from '$lib/domain/video/video';
-	import { store, uid } from '$lib/store/db.svelte';
+	import { formatClock, formatDate } from '#lib/domain/date.ts';
+	import { newsKey, replyKey, replySignature, signature } from '#lib/domain/coaching/news.ts';
+	import { markSeen } from '#lib/state/seen.svelte.ts';
+	import { readRest, writeRest } from '#lib/state/rest.ts';
+	import { primeSound } from '#lib/utils/sound.ts';
+	import { keepAwake } from '#lib/utils/wake.ts';
+	import { SET_TYPE_LABEL, type LoggedExercise, type LoggedSet } from '#lib/domain/types.ts';
+	import { sessionVideoIds, setVideoIds } from '#lib/domain/video/video.ts';
+	import { store, uid } from '#lib/store/db.svelte.ts';
 
 	const session = $derived(store.db.sessions.find((s) => s.id === page.params.id));
 	const sets = $derived(session?.exercises.flatMap(countedSets) ?? []);

@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { env } from '$env/dynamic/public';
+	import { PUBLIC_PRIVACY_CONTACT } from '$app/env/public';
 
 	/** Who answers for the data, set per deployment. */
-	const contact = env.PUBLIC_PRIVACY_CONTACT;
+	const contact = PUBLIC_PRIVACY_CONTACT;
 </script>
 
 <article class="panel grid w-full max-w-2xl gap-3 text-left">

@@ -1,5 +1,5 @@
 /** Re-encodes a video to 720p in the browser, to get under an upload limit. */
-import { shrunkBitrate } from '$lib/domain/video/video';
+import { shrunkBitrate } from '#lib/domain/video/video.ts';
 
 export const canShrink = () => typeof VideoEncoder !== 'undefined';
 

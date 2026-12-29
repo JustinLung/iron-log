@@ -1,18 +1,17 @@
-/// <reference types="@sveltejs/kit" />
-/// <reference no-default-lib="true" />
-/// <reference lib="esnext" />
-/// <reference lib="webworker" />
-import { base, build, files, version } from '$service-worker';
-import { answerOrKept } from './lib/domain/sync/fresh';
+import { version } from '$app/env';
+import { assets, immutable } from '$app/manifest';
+import { answerOrKept } from '../lib/domain/sync/fresh.ts';
 
 /** Keeps the app's own files, so that it opens without a connection. The log is not cached here. */
 const worker = self as unknown as ServiceWorkerGlobalScope;
 const CACHE = `app-${version}`;
+/** The worker sits at the app's root, so relative paths hold under any base path. */
+const pathOf = (path: string) => new URL(path, location.href).pathname;
 /** The one page: rendering is client-only, so every address is served by it. */
-const PAGE = `${base}/`;
+const PAGE = pathOf('./');
 /** The public environment, which the app asks for as it starts. */
-const ENV = `${base}/_app/env.js`;
-const ASSETS = new Set([...build, ...files]);
+const ENV = pathOf('_app/env.js');
+const ASSETS = new Set([...immutable, ...assets].map(({ path }) => pathOf(path)));
 
 worker.addEventListener('install', (event) => {
 	event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([...ASSETS, PAGE, ENV])));

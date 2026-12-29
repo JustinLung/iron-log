@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { formatClock } from '$lib/domain/date';
-	import { beep } from '$lib/utils/sound';
+	import { formatClock } from '#lib/domain/date.ts';
+	import { beep } from '#lib/utils/sound.ts';
 
 	let { endsAt = $bindable(), sound }: { endsAt: number; sound: boolean } = $props();
 	let now = $state(Date.now());

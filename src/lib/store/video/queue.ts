@@ -1,5 +1,5 @@
 /** Videos waiting to be uploaded, kept with their files so that closing the page loses nothing. */
-import { uploadSchema, type Upload } from '$lib/domain/video/uploads';
+import { uploadSchema, type Upload } from '#lib/domain/video/uploads.ts';
 import { idbStore } from './idb';
 
 type Kept = { upload: Upload; file: Blob };

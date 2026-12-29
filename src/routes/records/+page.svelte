@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { MediaQuery } from 'svelte/reactivity';
-	import BackLink from '$lib/components/ui/BackLink.svelte';
-	import { bySet } from '$lib/domain/training/records';
-	import { fromUnit, unitMessage } from '$lib/domain/units';
-	import { shown, unit } from '$lib/utils/units';
+	import BackLink from '#lib/components/ui/BackLink.svelte';
+	import { bySet } from '#lib/domain/training/records.ts';
+	import { fromUnit, unitMessage } from '#lib/domain/units.ts';
+	import { shown, unit } from '#lib/utils/units.ts';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Confirm from '$lib/components/ui/Confirm.svelte';
-	import Empty from '$lib/components/ui/Empty.svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import Segmented from '$lib/components/ui/Segmented.svelte';
-	import VideoButton from '$lib/components/video/VideoButton.svelte';
+	import Confirm from '#lib/components/ui/Confirm.svelte';
+	import Empty from '#lib/components/ui/Empty.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import Segmented from '#lib/components/ui/Segmented.svelte';
+	import VideoButton from '#lib/components/video/VideoButton.svelte';
 	import {
 		e1rm,
 		e1rmSets,
@@ -18,13 +18,13 @@
 		round1,
 		scoredMeets,
 		weeklyE1rm
-	} from '$lib/domain/training/calc';
-	import { formatFullDate, today } from '$lib/domain/date';
-	import { COMPETITION_ID, recordSchema, type Lift } from '$lib/domain/types';
-	import { linkErrors, parseForm } from '$lib/utils/forms';
-	import { swapIn } from '$lib/utils/motion';
-	import { store, uid } from '$lib/store/db.svelte';
-	import { param, setParam } from '$lib/utils/url';
+	} from '#lib/domain/training/calc.ts';
+	import { formatFullDate, today } from '#lib/domain/date.ts';
+	import { COMPETITION_ID, recordSchema, type Lift } from '#lib/domain/types.ts';
+	import { linkErrors, parseForm } from '#lib/utils/forms.ts';
+	import { swapIn } from '#lib/utils/motion.ts';
+	import { store, uid } from '#lib/store/db.svelte.ts';
+	import { param, setParam } from '#lib/utils/url.ts';
 
 	const TABS = [
 		['squat', 'Squat'],

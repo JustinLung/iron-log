@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { z } from 'zod';
 	import { goto } from '$app/navigation';
-	import { linkErrors, parseForm } from '$lib/utils/forms';
-	import { store } from '$lib/store/db.svelte';
-	import { supabase } from '$lib/store/supabase/supabase';
+	import { linkErrors, parseForm } from '#lib/utils/forms.ts';
+	import { store } from '#lib/store/db.svelte.ts';
+	import { supabase } from '#lib/store/supabase/supabase.ts';
 
 	/** Where a reset link lands: it has already signed the visitor in. */
 	let busy = $state(false);
@@ -21,7 +21,7 @@
 		const { error } = await supabase!.auth.updateUser({ password: result.data.password });
 		busy = false;
 		if (error) return void (failure = error.message);
-		await goto('/', { replaceState: true });
+		await goto('/', { replace: true });
 		await store.loadRemote();
 	}
 </script>

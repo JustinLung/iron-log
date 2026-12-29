@@ -1,8 +1,8 @@
 <script lang="ts">
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import { page } from '$app/state';
-	import { store } from '$lib/store/db.svelte';
-	import { NAV, initials, isActive } from '$lib/utils/nav';
+	import { store } from '#lib/store/db.svelte.ts';
+	import { NAV, initials, isActive } from '#lib/utils/nav.ts';
 
 	let { collapsed = false, onnavigate }: { collapsed?: boolean; onnavigate?: () => void } =
 		$props();

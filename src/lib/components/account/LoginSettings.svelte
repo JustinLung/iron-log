@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { z } from 'zod';
-	import { linkErrors, parseForm } from '$lib/utils/forms';
-	import { checkPassword, currentEmail } from '$lib/store/supabase/auth';
-	import { supabase } from '$lib/store/supabase/supabase';
+	import { linkErrors, parseForm } from '#lib/utils/forms.ts';
+	import { checkPassword, currentEmail } from '#lib/store/supabase/auth.ts';
+	import { supabase } from '#lib/store/supabase/supabase.ts';
 
 	let email = $state('');
 	onMount(async () => (email = await currentEmail()));

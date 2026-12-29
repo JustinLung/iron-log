@@ -6,12 +6,12 @@ export const setParam = (key: string, value: string) => setParams({ [key]: value
 
 /** Changes several at once: a second `setParam` would start from the URL before the first. */
 export function setParams(params: Record<string, string>) {
-	const url = new URL(page.url);
+	const url = new URL(page.url.href);
 	for (const [key, value] of Object.entries(params)) {
 		if (value) url.searchParams.set(key, value);
 		else url.searchParams.delete(key);
 	}
-	goto(url, { replaceState: true, keepFocus: true, noScroll: true });
+	goto(url, { replace: true, reset: false });
 }
 
 /** Takes the same `[value, label]` options as Segmented, so each list is written once. */

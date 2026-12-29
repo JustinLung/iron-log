@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { z } from 'zod';
-	import { store } from '$lib/store/db.svelte';
-	import { linkErrors, parseForm } from '$lib/utils/forms';
+	import { store } from '#lib/store/db.svelte.ts';
+	import { linkErrors, parseForm } from '#lib/utils/forms.ts';
 
 	const schema = z.object({ coachName: z.string().trim().min(2, 'Enter your name') });
 

@@ -1,20 +1,20 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import type { Unit } from '$lib/domain/types';
-	import { fromUnit } from '$lib/domain/units';
+	import type { Unit } from '#lib/domain/types.ts';
+	import { fromUnit } from '#lib/domain/units.ts';
 	import { goto } from '$app/navigation';
 	import Plus from '@lucide/svelte/icons/plus';
-	import CoachLinks from '$lib/components/account/CoachLinks.svelte';
-	import Confirm from '$lib/components/ui/Confirm.svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import AthleteFields from '$lib/components/athlete/AthleteFields.svelte';
-	import TrainingMaxFields from '$lib/components/athlete/TrainingMaxFields.svelte';
-	import { completedSessions, consistency } from '$lib/domain/training/calc';
-	import { addDays, formatDate, today } from '$lib/domain/date';
-	import { athleteSchema } from '$lib/domain/types';
-	import { linkErrors, parseForm } from '$lib/utils/forms';
-	import { store } from '$lib/store/db.svelte';
-	import { countWaiting, removeLink } from '$lib/store/supabase/remote';
+	import CoachLinks from '#lib/components/account/CoachLinks.svelte';
+	import Confirm from '#lib/components/ui/Confirm.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import AthleteFields from '#lib/components/athlete/AthleteFields.svelte';
+	import TrainingMaxFields from '#lib/components/athlete/TrainingMaxFields.svelte';
+	import { completedSessions, consistency } from '#lib/domain/training/calc.ts';
+	import { addDays, formatDate, today } from '#lib/domain/date.ts';
+	import { athleteSchema } from '#lib/domain/types.ts';
+	import { linkErrors, parseForm } from '#lib/utils/forms.ts';
+	import { store } from '#lib/store/db.svelte.ts';
+	import { countWaiting, removeLink } from '#lib/store/supabase/remote.ts';
 
 	const rows = $derived(
 		store.workspace.athletes.map(({ id, log }) => ({

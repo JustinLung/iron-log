@@ -1,9 +1,9 @@
 <script lang="ts">
 	import Plus from '@lucide/svelte/icons/plus';
 	import type { Component } from 'svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import { searchExercises } from '$lib/domain/training/search';
-	import { store } from '$lib/store/db.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import { searchExercises } from '#lib/domain/training/search.ts';
+	import { store } from '#lib/store/db.svelte.ts';
 
 	type Props = {
 		/** Names the dialog and, for screen readers, the button. */

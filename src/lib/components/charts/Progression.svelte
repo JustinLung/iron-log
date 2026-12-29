@@ -1,14 +1,14 @@
 <script lang="ts">
-	import { shown as inUnit, unit } from '$lib/utils/units';
+	import { shown as inUnit, unit } from '#lib/utils/units.ts';
 	import Chart from './Chart.svelte';
-	import Segmented from '$lib/components/ui/Segmented.svelte';
-	import LegendLine from '$lib/icons/legend-line.svg?component';
-	import { deloadWeeks, weeklyE1rm } from '$lib/domain/training/calc';
-	import { formatDate } from '$lib/domain/date';
-	import { LIFT_LABEL, LIFT_TONE } from '$lib/domain/types';
-	import { RANGES, rangeStart } from '$lib/utils/ranges';
-	import { store } from '$lib/store/db.svelte';
-	import { param, setParam } from '$lib/utils/url';
+	import Segmented from '#lib/components/ui/Segmented.svelte';
+	import LegendLine from '#lib/icons/legend-line.svg?component';
+	import { deloadWeeks, weeklyE1rm } from '#lib/domain/training/calc.ts';
+	import { formatDate } from '#lib/domain/date.ts';
+	import { LIFT_LABEL, LIFT_TONE } from '#lib/domain/types.ts';
+	import { RANGES, rangeStart } from '#lib/utils/ranges.ts';
+	import { store } from '#lib/store/db.svelte.ts';
+	import { param, setParam } from '#lib/utils/url.ts';
 
 	// Each lift has its own dash pattern, so the lines do not rely on colour.
 	const LINES = [

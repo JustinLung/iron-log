@@ -2,15 +2,15 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ClipboardPen from '@lucide/svelte/icons/clipboard-pen';
 	import Maximize from '@lucide/svelte/icons/maximize-2';
-	import CompletedBadge from '$lib/components/ui/CompletedBadge.svelte';
+	import CompletedBadge from '#lib/components/ui/CompletedBadge.svelte';
 	import DaySheet from './DaySheet.svelte';
-	import ExerciseList from '$lib/components/exercise/ExerciseList.svelte';
-	import { countedSets, dayDone } from '$lib/domain/training/log';
-	import { videoSuffix } from '$lib/domain/video/video';
-	import { WEEKDAYS, type Day, type Week } from '$lib/domain/types';
-	import { store } from '$lib/store/db.svelte';
-	import { setParam } from '$lib/utils/url';
-	import { startWorkout } from '$lib/state/workout.svelte';
+	import ExerciseList from '#lib/components/exercise/ExerciseList.svelte';
+	import { countedSets, dayDone } from '#lib/domain/training/log.ts';
+	import { videoSuffix } from '#lib/domain/video/video.ts';
+	import { WEEKDAYS, type Day, type Week } from '#lib/domain/types.ts';
+	import { store } from '#lib/store/db.svelte.ts';
+	import { setParam } from '#lib/utils/url.ts';
+	import { startWorkout } from '#lib/state/workout.svelte.ts';
 
 	type Props = { week: Week; day: Day; date: string; full?: boolean };
 	let { week, day, date, full }: Props = $props();

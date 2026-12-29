@@ -1,14 +1,14 @@
 <script lang="ts">
-	import MaxSuggestions from '$lib/components/athlete/MaxSuggestions.svelte';
-	import AthleteFields from '$lib/components/athlete/AthleteFields.svelte';
-	import TrainingMaxFields from '$lib/components/athlete/TrainingMaxFields.svelte';
-	import { keep } from '$lib/domain/units';
-	import { unit } from '$lib/utils/units';
-	import CoachLinks from '$lib/components/account/CoachLinks.svelte';
-	import CoachName from '$lib/components/account/CoachName.svelte';
-	import { athleteSchema } from '$lib/domain/types';
-	import { linkErrors, parseForm } from '$lib/utils/forms';
-	import { store } from '$lib/store/db.svelte';
+	import MaxSuggestions from '#lib/components/athlete/MaxSuggestions.svelte';
+	import AthleteFields from '#lib/components/athlete/AthleteFields.svelte';
+	import TrainingMaxFields from '#lib/components/athlete/TrainingMaxFields.svelte';
+	import { keep } from '#lib/domain/units.ts';
+	import { unit } from '#lib/utils/units.ts';
+	import CoachLinks from '#lib/components/account/CoachLinks.svelte';
+	import CoachName from '#lib/components/account/CoachName.svelte';
+	import { athleteSchema } from '#lib/domain/types.ts';
+	import { linkErrors, parseForm } from '#lib/utils/forms.ts';
+	import { store } from '#lib/store/db.svelte.ts';
 
 	let errors = $state<Record<string, string>>({});
 	let saved = $state(false);

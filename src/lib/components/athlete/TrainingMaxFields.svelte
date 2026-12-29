@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { LIFTS, type Athlete, type Unit } from '$lib/domain/types';
-	import { toUnit, unitMessage } from '$lib/domain/units';
+	import { LIFTS, type Athlete, type Unit } from '#lib/domain/types.ts';
+	import { toUnit, unitMessage } from '#lib/domain/units.ts';
 
 	let {
 		legend,

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import CategoryFields from './CategoryFields.svelte';
-	import type { Athlete, Unit } from '$lib/domain/types';
-	import { toUnit, unitMessage } from '$lib/domain/units';
+	import type { Athlete, Unit } from '#lib/domain/types.ts';
+	import { toUnit, unitMessage } from '#lib/domain/units.ts';
 
 	let {
 		athlete = {},

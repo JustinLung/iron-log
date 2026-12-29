@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { ECharts, EChartsCoreOption } from 'echarts/core';
-	import Empty from '$lib/components/ui/Empty.svelte';
+	import Empty from '#lib/components/ui/Empty.svelte';
 
 	type Series = {
 		name: string;

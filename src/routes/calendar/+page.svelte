@@ -1,11 +1,11 @@
 <script lang="ts">
-	import BackLink from '$lib/components/ui/BackLink.svelte';
+	import BackLink from '#lib/components/ui/BackLink.svelte';
 	import { page } from '$app/state';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
-	import Empty from '$lib/components/ui/Empty.svelte';
+	import Empty from '#lib/components/ui/Empty.svelte';
 	import {
 		blockWeek,
 		calendarEntries,
@@ -13,7 +13,7 @@
 		tallyParts,
 		type CalendarEntry,
 		type CalendarStatus
-	} from '$lib/domain/training/calendar';
+	} from '#lib/domain/training/calendar.ts';
 	import {
 		addDays,
 		formatDate,
@@ -22,11 +22,11 @@
 		toIso,
 		today,
 		weekStart
-	} from '$lib/domain/date';
-	import { WEEKDAYS } from '$lib/domain/types';
-	import { store } from '$lib/store/db.svelte';
-	import { setParam } from '$lib/utils/url';
-	import { openWorkout } from '$lib/state/workout.svelte';
+	} from '#lib/domain/date.ts';
+	import { WEEKDAYS } from '#lib/domain/types.ts';
+	import { store } from '#lib/store/db.svelte.ts';
+	import { setParam } from '#lib/utils/url.ts';
+	import { openWorkout } from '#lib/state/workout.svelte.ts';
 
 	const now = today();
 	const entries = $derived(calendarEntries({ ...store.db, exercises: store.exercises }, now));

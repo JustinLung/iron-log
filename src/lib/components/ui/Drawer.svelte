@@ -1,7 +1,7 @@
 <script lang="ts">
 	import X from '@lucide/svelte/icons/x';
 	import type { Snippet } from 'svelte';
-	import { staggerIn } from '$lib/utils/motion';
+	import { staggerIn } from '#lib/utils/motion.ts';
 
 	type Props = { open: boolean; children: Snippet };
 	let { open = $bindable(), children }: Props = $props();

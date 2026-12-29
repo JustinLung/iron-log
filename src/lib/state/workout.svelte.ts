@@ -1,7 +1,7 @@
 import { goto } from '$app/navigation';
-import { plannedSessions } from '$lib/domain/training/calc';
-import { formatDayDate, today } from '$lib/domain/date';
-import { store } from '$lib/store/db.svelte';
+import { plannedSessions } from '#lib/domain/training/calc.ts';
+import { formatDayDate, today } from '#lib/domain/date.ts';
+import { store } from '#lib/store/db.svelte.ts';
 
 /** A start on another day than planned, waiting for the athlete to confirm it. */
 export const offDay = $state({ open: false, dayId: '', title: '', body: '', action: '' });

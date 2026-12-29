@@ -1,19 +1,19 @@
 <script lang="ts">
-	import BackLink from '$lib/components/ui/BackLink.svelte';
+	import BackLink from '#lib/components/ui/BackLink.svelte';
 	import { goto } from '$app/navigation';
 	import Archive from '@lucide/svelte/icons/archive';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { z } from 'zod';
-	import Empty from '$lib/components/ui/Empty.svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import Segmented from '$lib/components/ui/Segmented.svelte';
-	import { setArchived } from '$lib/domain/training/calc';
-	import { formatFullDate, today } from '$lib/domain/date';
-	import { linkErrors, parseForm } from '$lib/utils/forms';
-	import { swapIn } from '$lib/utils/motion';
-	import { store } from '$lib/store/db.svelte';
-	import { param, setParam } from '$lib/utils/url';
+	import Empty from '#lib/components/ui/Empty.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import Segmented from '#lib/components/ui/Segmented.svelte';
+	import { setArchived } from '#lib/domain/training/calc.ts';
+	import { formatFullDate, today } from '#lib/domain/date.ts';
+	import { linkErrors, parseForm } from '#lib/utils/forms.ts';
+	import { swapIn } from '#lib/utils/motion.ts';
+	import { store } from '#lib/store/db.svelte.ts';
+	import { param, setParam } from '#lib/utils/url.ts';
 
 	const VIEWS = [
 		['current', 'Current'],

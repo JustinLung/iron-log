@@ -5,11 +5,11 @@
 	import Dumbbell from '@lucide/svelte/icons/dumbbell';
 	import ListTree from '@lucide/svelte/icons/list-tree';
 	import Medal from '@lucide/svelte/icons/medal';
-	import { shown, unit, volume, weight } from '$lib/utils/units';
-	import Empty from '$lib/components/ui/Empty.svelte';
-	import Progression from '$lib/components/charts/Progression.svelte';
-	import UpcomingList from '$lib/components/workout/UpcomingList.svelte';
-	import Volume from '$lib/components/charts/Volume.svelte';
+	import { shown, unit, volume, weight } from '#lib/utils/units.ts';
+	import Empty from '#lib/components/ui/Empty.svelte';
+	import Progression from '#lib/components/charts/Progression.svelte';
+	import UpcomingList from '#lib/components/workout/UpcomingList.svelte';
+	import Volume from '#lib/components/charts/Volume.svelte';
 	import {
 		blockStatus,
 		bodyweightTrend,
@@ -19,11 +19,11 @@
 		round1,
 		scoredMeets,
 		sessionVolume
-	} from '$lib/domain/training/calc';
-	import { addDays, formatDate, formatDayDate, today } from '$lib/domain/date';
-	import { currentWeek } from '$lib/domain/training/log';
-	import { LIFTS, LIFT_LABEL, type Lift } from '$lib/domain/types';
-	import { store } from '$lib/store/db.svelte';
+	} from '#lib/domain/training/calc.ts';
+	import { addDays, formatDate, formatDayDate, today } from '#lib/domain/date.ts';
+	import { currentWeek } from '#lib/domain/training/log.ts';
+	import { LIFTS, LIFT_LABEL, type Lift } from '#lib/domain/types.ts';
+	import { store } from '#lib/store/db.svelte.ts';
 
 	const block = $derived(
 		store.db.programs

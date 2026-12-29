@@ -1,8 +1,8 @@
 /** The signed-in side of the store. Only used when `supabase` is configured. */
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
-import { exerciseLibrary } from '$lib/data/exercises';
-import { catchUp, parseRows, type ItemRow } from '$lib/domain/sync/rows';
-import type { Current } from '$lib/domain/sync/send';
+import { exerciseLibrary } from '#lib/data/exercises.ts';
+import { catchUp, parseRows, type ItemRow } from '#lib/domain/sync/rows.ts';
+import type { Current } from '#lib/domain/sync/send.ts';
 import {
 	buildAthletes,
 	TABLES,
@@ -10,10 +10,10 @@ import {
 	type Change,
 	type ItemRows,
 	type Table
-} from '$lib/domain/sync/sync';
-import type { Athlete, Unit } from '$lib/domain/types';
-import { startingSettings } from '$lib/domain/workspace';
-import type { Role, Workspace } from '$lib/domain/workspace';
+} from '#lib/domain/sync/sync.ts';
+import type { Athlete, Unit } from '#lib/domain/types.ts';
+import { startingSettings } from '#lib/domain/workspace.ts';
+import type { Role, Workspace } from '#lib/domain/workspace.ts';
 import { readRows, writeRows } from '../sync/offline';
 import { supabase } from './supabase';
 

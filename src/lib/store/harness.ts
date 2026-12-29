@@ -1,5 +1,5 @@
 /**
- * Lets `node --test` load the store: resolves `$lib`, compiles the runes in `.svelte.ts` files and
+ * Lets `node --test` load the store: resolves `#lib`, compiles the runes in `.svelte.ts` files and
  * puts a fake database, storage and browser behind it.
  */
 import { registerHooks, stripTypeScriptTypes } from 'node:module';
@@ -17,11 +17,12 @@ const found = (url: URL) =>
 
 registerHooks({
 	resolve(specifier, context, next) {
-		const fake = FAKED.find((name) => specifier.endsWith(`/${name}`));
+		const bare = specifier.replace(/\.ts$/, '');
+		const fake = FAKED.find((name) => bare.endsWith(`/${name}`));
 		if (fake && context.parentURL?.startsWith(LIB.href)) {
 			return { url: new URL('./fakes.ts', import.meta.url).href, shortCircuit: true };
 		}
-		const base = specifier.startsWith('$lib/')
+		const base = specifier.startsWith('#lib/')
 			? new URL(specifier.slice(5), LIB)
 			: specifier.startsWith('.') && context.parentURL
 				? new URL(specifier, context.parentURL)

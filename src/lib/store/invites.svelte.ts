@@ -2,7 +2,7 @@
 /* eslint-disable svelte/prefer-svelte-reactivity -- bookkeeping, never rendered */
 import { checkInvite, forgetSignupInvite, joinCoach, signupInvite } from './supabase/remote';
 import type { Account } from './supabase/remote';
-import { inviteIn, isInvite } from '$lib/domain/coaching/invite';
+import { inviteIn, isInvite } from '#lib/domain/coaching/invite.ts';
 
 /** An invite link not yet answered, so that a reload or a bad connection does not lose it. */
 const INVITE = 'ironlog:invite';

@@ -121,7 +121,7 @@
 	<p class="text-soft">
 		{store.remote ? 'Logs are saved to your account.' : 'Logs are stored in this browser only.'}
 		CSV lists {store.db.athlete.name}'s logged sets for a spreadsheet. JSON is a full copy of their
-		log, including programs and competitions, always in kg. Neither includes videos.
+		log, including training blocks and competitions, always in kg. Neither includes videos.
 	</p>
 	<div class="flex flex-wrap gap-2">
 		<button type="button" class="btn" onclick={exportCsv}>Export CSV</button>
@@ -166,7 +166,7 @@
 <Confirm
 	bind:open={importing}
 	title="Replace {store.db.athlete.name}'s log with this file?"
-	body="Their program, log and any videos the file does not list are removed. Export does not include videos."
+	body="Their training blocks, log and any videos the file does not list are removed. Export does not include videos."
 	action="Replace log"
 	danger
 	onconfirm={replaceLog}

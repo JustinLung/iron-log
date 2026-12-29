@@ -56,9 +56,8 @@ with three generated sample athletes, and a **Preview as** bar switches between 
 
 ### Programming
 
-- **Programs:** blocks, weeks, training days and set prescriptions by weight, percentage of training
-  max or RPE. Duplicate and archive. A block is planned, active or completed by its dates, and
-  changing the program's start date moves its blocks.
+- **Blocks:** weeks, training days and set prescriptions by weight, percentage of training max or
+  RPE. Duplicate, archive and delete. A block is planned, active or completed by its dates.
 - **Exercise library:** for the coach: search, plus custom exercises.
 - **Suggestions:** training maxes for the coach (**Profile**) and meet attempts, from the last six
   weeks of estimated 1RM. Nothing changes until someone uses one.
@@ -70,14 +69,14 @@ with three generated sample athletes, and a **Preview as** bar switches between 
   during the workout can be removed, and the running rest survives a reload. A set prescribed by RPE
   alone shows a suggested load, worked out from the last six weeks of that exercise.
 - **Swapping and adding exercises:** during a workout the athlete can replace the sets still to do
-  with another exercise, or add one. The program is not changed; the coach sees what was swapped or
+  with another exercise, or add one. The plan is not changed; the coach sees what was swapped or
   added on the workout and in its notification.
 - **Plates and warm-up:** plates per side and ramp-up sets for any barbell exercise.
 - **Calendar:** planned, done, skipped and missed sessions; a month on wide screens, a week on
   phones.
 - **Velocity tracking:** off by default. The coach turns it on per athlete under **Athletes**; the
   athlete then types in the best and last rep of each set from their own device or app. The app
-  works out the velocity loss, and the coach can set a target velocity per set row in the program.
+  works out the velocity loss, and the coach can set a target velocity per set row in the block.
 
 ### Progress
 
@@ -107,7 +106,7 @@ with three generated sample athletes, and a **Preview as** bar switches between 
 
 |                                 | Coach   | Athlete                |
 | ------------------------------- | ------- | ---------------------- |
-| Programs and training maxes     | writes  | reads                  |
+| Blocks and training maxes       | writes  | reads                  |
 | Coach connection                | removes | joins, disconnects     |
 | Sessions, records, competitions | reads   | writes                 |
 | Set and record videos           | watches | adds, watches, removes |

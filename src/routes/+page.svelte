@@ -22,15 +22,16 @@
 	} from '#lib/domain/training/calc.ts';
 	import { addDays, formatDate, formatDayDate, today } from '#lib/domain/date.ts';
 	import { currentWeek } from '#lib/domain/training/log.ts';
+	import { currentBlock } from '#lib/domain/training/program.ts';
 	import { LIFTS, LIFT_LABEL, type Lift } from '#lib/domain/types.ts';
 	import { store } from '#lib/store/db.svelte.ts';
 
-	const block = $derived(
-		store.db.programs
-			.filter((p) => !p.archived)
-			.flatMap((p) => p.blocks)
-			.find((b) => blockStatus(b, today()) === 'active')
-	);
+	// The one the Blocks tab opens, when it is being trained.
+	const block = $derived.by(() => {
+		const listed = store.db.programs.filter((p) => !p.archived);
+		const found = currentBlock(listed, today())?.block;
+		return found && blockStatus(found, today()) === 'active' ? found : undefined;
+	});
 	const blockTitle = $derived(
 		block
 			? `${block.name} block, week ${currentWeek(block, today()) + 1} of ${block.weeks.length}`
@@ -46,7 +47,7 @@
 		{ href: '/sessions', label: 'Sessions', icon: Dumbbell },
 		{ href: '/analytics', label: 'Analytics', icon: ChartLine },
 		store.isCoach
-			? { href: '/programs', label: 'Programs', icon: ListTree }
+			? { href: '/blocks', label: 'Blocks', icon: ListTree }
 			: { href: '/records', label: 'Records', icon: Medal }
 	]);
 	// Written out in full so Tailwind finds them. The colours are those of LIFT_TONE.
@@ -177,7 +178,7 @@
 	{/each}
 
 	<article
-		class="panel grid content-start gap-2 max-sm:order-2 max-sm:col-span-3 max-sm:gap-1 max-sm:border max-sm:border-line max-sm:p-3"
+		class="panel grid content-start gap-2 max-sm:order-2 max-sm:col-span-3 max-sm:gap-1 sm:col-span-2 xl:col-span-1 max-sm:border max-sm:border-line max-sm:p-3"
 	>
 		<h2 class="text-sm font-medium text-soft max-sm:text-[0.8125rem]">Body weight</h2>
 		<p class="figure text-[2.5rem] max-sm:text-[clamp(1.125rem,6.2vw,1.5rem)]">

@@ -32,7 +32,7 @@
 	{:else}
 		<li>
 			<Empty title="Nothing scheduled.">
-				<a href="/programs" class="btn">Open programs</a>
+				<a href="/blocks" class="btn">Open blocks</a>
 			</Empty>
 		</li>
 	{/each}

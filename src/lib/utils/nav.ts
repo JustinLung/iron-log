@@ -28,7 +28,7 @@ export const NAV: Group[] = [
 		title: 'Training',
 		items: [
 			{ href: '/calendar', label: 'Training calendar', icon: CalendarDays },
-			{ href: '/programs', label: 'Training programs', icon: ListTree },
+			{ href: '/blocks', label: 'Training blocks', icon: ListTree },
 			{ href: '/sessions', label: 'Workout sessions', icon: Dumbbell },
 			{ href: '/exercises', label: 'Exercise library', icon: Library, coachOnly: true }
 		]
@@ -49,6 +49,17 @@ export const NAV: Group[] = [
 		]
 	}
 ];
+
+/** The phone's bottom bar: some of the same places, under shorter names. */
+export const TABS = Object.entries({
+	'/': 'Dashboard',
+	'/blocks': 'Training',
+	'/analytics': 'Analytics',
+	'/calendar': 'Calendar'
+}).map(([href, label]) => ({
+	...NAV.flatMap((g) => g.items).find((i) => i.href === href)!,
+	label
+}));
 
 export const isActive = (href: string, path: string) =>
 	href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`);

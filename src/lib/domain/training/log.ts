@@ -10,7 +10,8 @@ import type {
 	LoggedSet,
 	PrescribedSet,
 	ProgramExercise,
-	Session
+	Session,
+	Week
 } from '../types.ts';
 
 /** Turn a prescribed day into the sets a session logs. */
@@ -199,6 +200,35 @@ export function removeExercise(session: Session, exercise: LoggedExercise) {
 
 export const dayDone = (sessions: Session[], dayId: string) =>
 	sessions.some((s) => s.dayId === dayId && s.status === 'completed');
+
+/** Finished once no set is left to do: done if any was, else skipped. */
+export function exerciseResult(sets: LoggedSet[] | undefined) {
+	if (!sets?.length || sets.some((s) => s.status === 'pending')) return;
+	return sets.some((s) => s.status === 'done') ? 'done' : 'skipped';
+}
+
+/**
+ * How many of a day's planned exercises are done. One swapped in counts for the one it replaced,
+ * and one the athlete added counts for none.
+ */
+export function plannedDone(day: Day, session: Session | undefined) {
+	if (!session) return 0;
+	return day.exercises.filter((planned) => {
+		const sets: LoggedSet[] = [];
+		let logged = session.exercises.find((e) => e.id === `log-${planned.id}`);
+		while (logged) {
+			sets.push(...countedSets(logged));
+			logged = replacementOf(session, logged);
+		}
+		return exerciseResult(sets) === 'done';
+	}).length;
+}
+
+/** How many of a week's days are done. A week with no days is never complete. */
+export function weekProgress(sessions: Session[], { days }: Week) {
+	const done = days.filter((d) => dayDone(sessions, d.id)).length;
+	return { done, total: days.length, complete: !!days.length && done === days.length };
+}
 
 /** The week of a block that a date falls in, or -1 outside the block. A missed day holds nothing back. */
 export function currentWeek(block: Pick<Block, 'startDate' | 'weeks'>, todayIso: string) {

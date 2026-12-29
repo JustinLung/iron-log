@@ -54,8 +54,8 @@
 	<form class="grid gap-3" onsubmit={submit} {@attach linkErrors(errors)} novalidate>
 		<p class="text-soft">
 			{store.account?.role === 'coach'
-				? 'Your athletes keep their logs, including the programs, comments and exercise videos you added.'
-				: 'Your log, programs and videos are removed, and your coach can no longer see them.'}
+				? 'Your athletes keep their logs, including the training blocks, comments and exercise videos you added.'
+				: 'Your log, training blocks and videos are removed, and your coach can no longer see them.'}
 			This cannot be undone.
 		</p>
 		<label class="field">

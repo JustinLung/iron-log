@@ -47,7 +47,7 @@ export function additions(source: Db, target: Db, role: Role) {
 export type Additions = ReturnType<typeof additions>;
 
 const NOUNS = {
-	programs: 'program',
+	programs: 'training block',
 	sessions: 'workout',
 	records: 'record',
 	competitions: 'meet',
@@ -57,7 +57,9 @@ const NOUNS = {
 /** Such as "3 workouts and 1 meet", or nothing when there is nothing to add. */
 export function describeAdditions(found: Additions) {
 	const parts = (Object.keys(NOUNS) as (keyof typeof NOUNS)[]).flatMap((key) => {
-		const n = found[key].length;
+		// A row from before may hold several blocks.
+		const n =
+			key === 'programs' ? found.programs.flatMap((p) => p.blocks).length : found[key].length;
 		return n ? [`${n} ${NOUNS[key]}${n === 1 ? '' : 's'}`] : [];
 	});
 	const last = parts.pop();

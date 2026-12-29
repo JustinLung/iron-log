@@ -1,5 +1,4 @@
 <script lang="ts">
-	import BackLink from '#lib/components/ui/BackLink.svelte';
 	import { goto } from '$app/navigation';
 	import Archive from '@lucide/svelte/icons/archive';
 	import Copy from '@lucide/svelte/icons/copy';
@@ -8,7 +7,8 @@
 	import Empty from '#lib/components/ui/Empty.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import Segmented from '#lib/components/ui/Segmented.svelte';
-	import { setArchived } from '#lib/domain/training/calc.ts';
+	import { blockStatus } from '#lib/domain/training/calc.ts';
+	import { allBlocks, nextStart } from '#lib/domain/training/program.ts';
 	import { formatFullDate, today } from '#lib/domain/date.ts';
 	import { linkErrors, parseForm } from '#lib/utils/forms.ts';
 	import { swapIn } from '#lib/utils/motion.ts';
@@ -20,14 +20,18 @@
 		['archived', 'Archived']
 	] as const;
 	const view = $derived(param('view', VIEWS, 'current'));
-	const programs = $derived(store.db.programs.filter((p) => p.archived === (view === 'archived')));
+	// Newest first: the block being trained or planned is what gets opened.
+	const blocks = $derived(
+		allBlocks(store.db.programs.filter((p) => p.archived === (view === 'archived'))).reverse()
+	);
+	const STATUS = { planned: 'Planned', active: 'Active', completed: 'Completed' };
 
 	let creating = $state(false);
 	let errors = $state<Record<string, string>>({});
 
 	const schema = z.object({
-		name: z.string().trim().min(2, 'Name the program'),
-		description: z.string(),
+		name: z.string().trim().min(1, 'Name the block'),
+		objective: z.string(),
 		startDate: z.iso.date('Pick a start date'),
 		weeks: z.coerce.number().int().min(1, 'At least 1 week').max(24, 'At most 24 weeks')
 	});
@@ -36,20 +40,18 @@
 		const result = parseForm(event, schema);
 		errors = result.errors;
 		if (!result.data) return;
-		const { name, description, startDate, weeks } = result.data;
-		const id = store.createProgram(name, description, startDate, weeks);
+		const { name, objective, startDate, weeks } = result.data;
+		const id = store.createBlock(name, objective, startDate, weeks);
 		creating = false;
-		goto(`/programs/${id}`);
+		goto(`/blocks/${id}`);
 	}
 </script>
 
-<BackLink />
-
 <div class="flex flex-wrap items-center justify-between gap-3">
-	<h1 class="text-2xl">Training programs</h1>
+	<h1 class="text-2xl">Training blocks</h1>
 	<div class="flex flex-wrap gap-2">
 		<Segmented
-			label="Programs shown"
+			label="Blocks shown"
 			value={view}
 			options={VIEWS}
 			onchange={(v) => setParam('view', v)}
@@ -63,48 +65,42 @@
 					creating = true;
 				}}
 			>
-				<Plus size={16} />New program
+				<Plus size={16} />New block
 			</button>
 		{/if}
 	</div>
 </div>
 
 <div class="grid gap-4" data-stagger {@attach swapIn(view)}>
-	{#each programs as program (program.id)}
-		{const weeks = $derived(program.blocks.reduce((n, b) => n + b.weeks.length, 0))}
+	{#each blocks as { program, block } (block.id)}
 		<article class="panel grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
 			<div class="min-w-0">
 				<h2 class="text-lg">
-					<a
-						href="/programs/{program.id}"
-						class="inline-flex min-h-8 items-center hover:text-accent"
-					>
-						{program.name}
+					<a href="/blocks/{block.id}" class="inline-flex min-h-8 items-center hover:text-accent">
+						{block.name}
 					</a>
 				</h2>
-				<p class="text-soft">{program.description || 'No description yet.'}</p>
+				<p class="text-soft">{block.objective || 'No objective yet.'}</p>
 				<p class="text-[0.8125rem] text-soft">
-					Starts {formatFullDate(program.startDate)},
-					{weeks}
-					{weeks === 1 ? 'week' : 'weeks'},
-					{program.blocks.length}
-					{program.blocks.length === 1 ? 'block' : 'blocks'}
+					{STATUS[blockStatus(block, today())]}. Starts {formatFullDate(block.startDate)},
+					{block.weeks.length}
+					{block.weeks.length === 1 ? 'week' : 'weeks'}
 				</p>
 			</div>
 			<div class="flex flex-wrap gap-2">
-				<a href="/programs/{program.id}" class="btn">{store.isCoach ? 'Edit' : 'View'}</a>
+				<a href="/blocks/{block.id}" class="btn">{store.isCoach ? 'Edit' : 'View'}</a>
 				{#if store.isCoach}
 					<button
 						type="button"
 						class="btn"
-						onclick={() => goto(`/programs/${store.duplicateProgram(program)}`)}
+						onclick={() => goto(`/blocks/${store.duplicateBlock(block)}`)}
 					>
 						<Copy size={16} />Duplicate
 					</button>
 					<button
 						type="button"
 						class="btn"
-						onclick={() => setArchived(program, !program.archived, today())}
+						onclick={() => store.archiveBlock(block.id, !program.archived)}
 					>
 						<Archive size={16} />{program.archived ? 'Restore' : 'Archive'}
 					</button>
@@ -113,7 +109,7 @@
 		</article>
 	{:else}
 		<div class="panel">
-			<Empty title={view === 'archived' ? 'Nothing is archived.' : 'No current program.'}>
+			<Empty title={view === 'archived' ? 'Nothing is archived.' : 'No current block.'}>
 				{#if view === 'current' && store.isCoach}
 					<button type="button" class="btn" onclick={() => (creating = true)}>Create one</button>
 				{/if}
@@ -122,7 +118,7 @@
 	{/each}
 </div>
 
-<Modal bind:open={creating} title="New program">
+<Modal bind:open={creating} title="New block">
 	<form class="grid gap-3" onsubmit={create} {@attach linkErrors(errors)} novalidate>
 		<label class="field">
 			Name
@@ -130,21 +126,26 @@
 			<span class="text-error">{errors.name}</span>
 		</label>
 		<label class="field">
-			Description
-			<textarea class="input" name="description" rows="2"></textarea>
+			Training objective
+			<textarea class="input" name="objective" rows="2"></textarea>
 		</label>
 		<div class="grid grid-cols-2 gap-3">
 			<label class="field">
 				Start date
-				<input class="input" type="date" name="startDate" value={today()} />
+				<input
+					class="input"
+					type="date"
+					name="startDate"
+					value={nextStart(store.db.programs, today())}
+				/>
 				<span class="text-error">{errors.startDate}</span>
 			</label>
 			<label class="field">
 				Training weeks
-				<input class="input" type="number" name="weeks" value="6" min="1" max="24" />
+				<input class="input" type="number" name="weeks" value="4" min="1" max="24" />
 				<span class="text-error">{errors.weeks}</span>
 			</label>
 		</div>
-		<button type="submit" class="btn btn-primary justify-self-end">Create program</button>
+		<button type="submit" class="btn btn-primary justify-self-end">Create block</button>
 	</form>
 </Modal>

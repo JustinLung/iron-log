@@ -1,5 +1,4 @@
 <script lang="ts">
-	import BackLink from '#lib/components/ui/BackLink.svelte';
 	import { page } from '$app/state';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -169,8 +168,6 @@
 		{/each}
 	</ul>
 {/snippet}
-
-<BackLink />
 
 <div class="grid gap-4 md:hidden">
 	<div class="flex items-center justify-between gap-2">
@@ -391,7 +388,7 @@
 {#if !inMonth.length}
 	<div class="panel max-md:hidden">
 		<Empty title="No training planned or logged this month.">
-			<a href="/programs" class="btn">Open programs</a>
+			<a href="/blocks" class="btn">Open blocks</a>
 		</Empty>
 	</div>
 {/if}

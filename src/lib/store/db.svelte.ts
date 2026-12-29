@@ -20,7 +20,15 @@ import { exerciseLibrary } from '#lib/data/exercises.ts';
 import { createSampleWorkspace } from '#lib/data/seed.ts';
 import { plannedSessions, weekLabel } from '#lib/domain/training/calc.ts';
 import { prescribe } from '#lib/domain/training/log.ts';
-import { copyProgram, freshDay, newBlock, newProgram } from '#lib/domain/training/program.ts';
+import {
+	archiveBlock,
+	copyBlock,
+	freshDay,
+	newBlock,
+	nextStart,
+	ownRow,
+	removeBlock
+} from '#lib/domain/training/program.ts';
 import { parseCache, serializeCache } from '#lib/domain/sync/cache.ts';
 import type { Conflict } from '#lib/domain/sync/send.ts';
 import { syncSeen } from '#lib/state/seen.svelte.ts';
@@ -33,7 +41,7 @@ import {
 	type Day,
 	type Db,
 	type ExerciseDef,
-	type Program,
+	type Block,
 	type Session,
 	type Unit
 } from '#lib/domain/types.ts';
@@ -647,19 +655,15 @@ class Store {
 			.slice(0, count);
 	}
 
-	createProgram(name: string, description: string, startDate: string, weeks: number): string {
+	createBlock(name: string, objective: string, startDate: string, weeks: number): string {
 		this.assertCoach();
-		const program = newProgram(name, description, startDate, weeks);
-		this.db.programs.push(program);
-		return program.id;
+		const block = { ...newBlock(name, startDate, weeks), objective };
+		this.db.programs.push(ownRow(block));
+		return block.id;
 	}
 
 	private assertCoach() {
 		if (!this.isCoach) throw new Error('Only a coach changes programs');
-	}
-
-	newBlock(name: string, startDate: string, weeks: number) {
-		return newBlock(name, startDate, weeks);
 	}
 
 	/** Deep copy with fresh ids, so logged sessions stay tied to the original. */
@@ -667,11 +671,22 @@ class Store {
 		return freshDay($state.snapshot(day) as Day);
 	}
 
-	duplicateProgram(program: Program) {
+	duplicateBlock(block: Block): string {
 		this.assertCoach();
-		const copy = copyProgram($state.snapshot(program) as Program, today());
-		this.db.programs.unshift(copy);
+		const start = nextStart(this.db.programs, today());
+		const copy = copyBlock($state.snapshot(block) as Block, start);
+		this.db.programs.push(ownRow(copy));
 		return copy.id;
+	}
+
+	archiveBlock(blockId: string, archived: boolean) {
+		this.assertCoach();
+		archiveBlock(this.db.programs, blockId, archived, today());
+	}
+
+	removeBlock(blockId: string) {
+		this.assertCoach();
+		removeBlock(this.db.programs, blockId);
 	}
 }
 

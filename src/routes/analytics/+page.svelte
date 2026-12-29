@@ -1,5 +1,4 @@
 <script lang="ts">
-	import BackLink from '#lib/components/ui/BackLink.svelte';
 	import { shown, unit, weight } from '#lib/utils/units.ts';
 	import Chart from '#lib/components/charts/Chart.svelte';
 	import Empty from '#lib/components/ui/Empty.svelte';
@@ -52,8 +51,6 @@
 	const adherence = $derived(consistency(store.db, from, today()));
 </script>
 
-<BackLink />
-
 <div class="flex flex-wrap items-center justify-between gap-3">
 	<h1 class="text-2xl">Analytics</h1>
 	<Segmented label="Period" value={range} options={RANGES} onchange={(v) => setParam('range', v)} />
@@ -62,7 +59,7 @@
 <!-- The charts stack into one long page below lg, so its sections are one tap away. -->
 <nav
 	aria-label="Sections"
-	class="sticky top-[3.8125rem] z-[5] -mx-4 flex overflow-x-auto border-b border-line bg-paper px-4 py-1 sm:-mx-6 sm:px-6 lg:hidden"
+	class="sticky top-(--header-h) z-[5] -mx-3 flex overflow-x-auto border-b border-line bg-paper px-3 py-1 sm:-mx-6 sm:px-6 lg:hidden"
 >
 	{#each SECTIONS as [id, label] (id)}
 		<a href="#{id}" class="btn btn-ghost px-2" data-sveltekit-replacestate>{label}</a>
@@ -233,9 +230,9 @@
 <style>
 	/* Jump targets land below the header and the sections bar. */
 	:global(:is(#progression, #volume, #perexercise, #rpeweek)) {
-		scroll-margin-top: 8.5rem;
+		scroll-margin-top: calc(var(--header-h) + 4.6875rem);
 	}
 	#consistency {
-		scroll-margin-top: 7.5rem;
+		scroll-margin-top: calc(var(--header-h) + 3.6875rem);
 	}
 </style>

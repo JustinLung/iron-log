@@ -35,7 +35,7 @@
 <!-- Signed in, only a coach has anything to choose here: whose log to look at. -->
 {#if !store.remote || store.isCoach}
 	<div
-		class="flex items-center justify-between gap-3 border-b border-line bg-sidebar px-4 py-2 sm:justify-start sm:gap-6 sm:px-6"
+		class="flex items-center justify-between gap-3 border-b border-line bg-sidebar px-3 py-1 sm:py-2 sm:justify-start sm:gap-6 sm:px-6"
 	>
 		{#if !store.remote}
 			<!-- Stands in for signing in while there is no Supabase project. -->

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import '#lib/css/app.css';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import { allBlocks } from '#lib/domain/training/program.ts';
 	import { onMount, type Snippet } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -27,13 +29,15 @@
 	import { markSeen, seenSessions } from '#lib/state/seen.svelte.ts';
 	import { setParam } from '#lib/utils/url.ts';
 	import { pageItems, staggerIn } from '#lib/utils/motion.ts';
-	import { NAV, initials, isActive } from '#lib/utils/nav.ts';
+	import { NAV, TABS, initials, isActive } from '#lib/utils/nav.ts';
 	import { store } from '#lib/store/db.svelte.ts';
 	import { offDay, openWorkout, startWorkout } from '#lib/state/workout.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
 
-	let collapsed = $state(false);
+	const BACK_TO_DASHBOARD = ['/sessions', '/records', '/blocks/overview'];
+
+	let collapsed = $state(true);
 	let drawer = $state(false);
 	let notices = $state(false);
 	let discarding = $state(false);
@@ -50,7 +54,7 @@
 	});
 
 	onMount(() => {
-		collapsed = localStorage.getItem('ironlog:sidebar') === 'collapsed';
+		collapsed = localStorage.getItem('ironlog:sidebar') !== 'open';
 		store.load();
 	});
 	afterNavigate(({ from, to, type }) => {
@@ -88,8 +92,8 @@
 	const detail = $derived.by(() => {
 		if (!store.ready || !page.params.id) return '';
 		const list =
-			current?.href === '/programs'
-				? store.db.programs
+			current?.href === '/blocks'
+				? allBlocks(store.db.programs).map((b) => b.block)
 				: current?.href === '/sessions'
 					? store.db.sessions
 					: store.db.competitions;
@@ -147,7 +151,7 @@
 	});
 
 	const WHAT = {
-		programs: 'Program',
+		programs: 'Block',
 		sessions: 'Workout',
 		records: 'Record',
 		competitions: 'Meet',
@@ -162,9 +166,15 @@
 	/** Such as "Workout Primary squat of 26 Dec (Sam)". */
 	function describe({ change }: Conflict) {
 		const { athleteId, table, id, value } = change;
-		const item = JSON.parse(value) as { name?: string; date?: string };
+		const item = JSON.parse(value) as {
+			name?: string;
+			date?: string;
+			blocks?: { name: string }[];
+		};
 		const what = WHAT[table === 'athletes' ? id : table];
-		const name = table !== 'athletes' && item.name ? ` ${item.name}` : '';
+		// A program's own name is never shown, so it goes by the blocks in it.
+		const label = item.blocks?.map((b) => b.name).join(', ') || item.name;
+		const name = table !== 'athletes' && label ? ` ${label}` : '';
 		const date = item.date ? ` of ${formatDate(item.date)}` : '';
 		const who = store.workspace.athletes.find((a) => a.id === athleteId)?.log.athlete.name;
 		return `${what}${name}${date}${store.isCoach && who ? ` (${who})` : ''}`;
@@ -180,7 +190,7 @@
 	function quickStart() {
 		if (openSession) goto(`/sessions/${openSession.id}`);
 		else if (store.next && !store.isCoach) startWorkout(store.next.dayId);
-		else goto('/programs');
+		else goto('/blocks');
 	}
 </script>
 
@@ -228,7 +238,7 @@
 		<div class="flex flex-wrap items-center gap-3 bg-raised px-6 py-2 text-sm">
 			<p>
 				Connect to <strong>{store.invitation.coach}</strong>? They will see your training log and
-				videos, and can write your programs.
+				videos, and can write your training blocks.
 			</p>
 			<button type="button" class="btn btn-primary" onclick={() => store.acceptInvite()}>
 				Connect
@@ -249,7 +259,7 @@
 		{@render children()}
 	</main>
 {:else if !store.ready}
-	<div class="grid min-h-dvh content-center justify-items-center gap-3 p-6 text-center">
+	<div class="grid min-h-svh content-center justify-items-center gap-3 p-6 text-center">
 		{@render unreadable()}
 		{@render invited()}
 		{#if store.gate === 'sign-in'}
@@ -288,9 +298,9 @@
 	<a href="#main" class="btn btn-primary sr-only z-20 focus:not-sr-only focus:fixed focus:m-2">
 		Skip to content
 	</a>
-	<div class="flex min-h-dvh">
+	<div class="flex min-h-svh">
 		<aside
-			class="sticky top-0 hidden h-dvh shrink-0 flex-col gap-4 overflow-hidden bg-sidebar p-3 transition-[width] duration-200 ease-in-out lg:flex {collapsed
+			class="sticky top-0 hidden h-svh shrink-0 flex-col gap-4 overflow-hidden bg-sidebar p-3 transition-[width] duration-200 ease-in-out lg:flex {collapsed
 				? 'w-16'
 				: 'w-60'}"
 		>
@@ -319,7 +329,7 @@
 
 		<div class="flex min-w-0 flex-1 flex-col">
 			<header
-				class="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-paper px-4 py-2.5 sm:px-6"
+				class="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-paper px-3 py-1 sm:px-6 sm:py-2.5"
 			>
 				<button
 					type="button"
@@ -330,16 +340,38 @@
 				>
 					<Menu size={18} />
 				</button>
+				<!-- Pages the tab bar does not reach. An installed app has no browser back button. -->
+				{#if BACK_TO_DASHBOARD.includes(page.url.pathname)}
+					<a href="/" class="btn btn-ghost px-2 lg:hidden">
+						<ArrowLeft size={16} aria-hidden="true" />Dashboard
+					</a>
+				{/if}
 				<div class="min-w-0 flex-1">
 					{#if detail && current}
 						<nav
 							aria-label="Breadcrumb"
 							class="flex gap-1.5 text-[0.8125rem] whitespace-nowrap text-soft"
 						>
-							<a href={current.href} class="hover:text-ink">{current.label}</a>
-							<span aria-hidden="true">/</span>
+							<!-- A block's tab is the current block, so the way back up is the list of them. -->
+							<a
+								href={current.href === '/blocks' ? '/blocks/overview' : current.href}
+								class="hover:text-ink"
+							>
+								{current.label}
+							</a>
+							<span aria-hidden="true" class={[current.href === '/sessions' && 'max-sm:hidden']}>
+								/
+							</span>
 						</nav>
-						<p class="truncate text-sm font-medium">{detail}</p>
+						<!-- A phone already has the workout's name in the heading right below. -->
+						<p
+							class={[
+								'truncate text-sm font-medium',
+								current.href === '/sessions' && 'max-sm:hidden'
+							]}
+						>
+							{detail}
+						</p>
 					{/if}
 				</div>
 				<div
@@ -366,7 +398,7 @@
 					</button>
 					{#if notices}
 						<div
-							class="absolute right-0 mt-2 max-h-[70dvh] w-72 max-w-[80vw] overflow-y-auto rounded-panel border border-line bg-raised p-1.5 text-sm max-sm:-right-24"
+							class="absolute right-0 mt-2 max-h-[70svh] w-72 max-w-[80vw] overflow-y-auto rounded-panel border border-line bg-raised p-1.5 text-sm max-sm:-right-24"
 						>
 							{#if news.length}
 								<div class="flex justify-end border-b border-line pb-1.5">
@@ -479,7 +511,7 @@
 			<main
 				bind:this={main}
 				id="main"
-				class="grid w-full grid-cols-[minmax(0,1fr)] content-start gap-4 p-4 sm:p-6"
+				class="grid w-full flex-1 grid-cols-[minmax(0,1fr)] content-start gap-3 p-3 sm:gap-4 sm:p-6"
 			>
 				<!-- Pages start over for another athlete, so no form or dialog carries across. -->
 				{#key `${store.workspace.role}:${store.workspace.activeId}`}
@@ -492,6 +524,21 @@
 					{/if}
 				{/key}
 			</main>
+
+			<nav
+				aria-label="Tabs"
+				class="sticky bottom-0 z-10 grid grid-cols-4 border-t border-line bg-sidebar pb-[env(safe-area-inset-bottom)] lg:hidden"
+			>
+				{#each TABS as tab (tab.href)}
+					<a
+						href={tab.href}
+						aria-current={isActive(tab.href, page.url.pathname) ? 'page' : undefined}
+						class="grid min-h-14 place-content-center justify-items-center gap-1 text-xs text-soft aria-[current=page]:text-accent"
+					>
+						<tab.icon size={20} aria-hidden="true" />{tab.label}
+					</a>
+				{/each}
+			</nav>
 		</div>
 	</div>
 

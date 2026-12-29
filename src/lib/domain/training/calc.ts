@@ -380,20 +380,14 @@ export function velocityNotes(set: Speeds) {
 
 type Dated = Pick<Block, 'startDate' | 'weeks'>;
 
-/** Read off the dates, so that the next block takes over without anyone saying so. */
-export function blockStatus({ startDate, weeks }: Dated, todayIso: string): Block['status'] {
-	const first = weekStart(startDate);
-	if (todayIso < first) return 'planned';
-	return todayIso < addDays(first, weeks.length * 7) ? 'active' : 'completed';
-}
+/** The Monday after a block's last week. */
+export const blockEnd = ({ startDate, weeks }: Dated) =>
+	addDays(weekStart(startDate), weeks.length * 7);
 
-/** Moves every block along with the start date, keeping the gaps between them. */
-export function moveProgram(program: Program, startDate: string) {
-	program.startDate = startDate;
-	if (!program.blocks.length) return;
-	const first = program.blocks.map((b) => weekStart(b.startDate)).sort()[0];
-	const days = Math.round((Date.parse(weekStart(startDate)) - Date.parse(first)) / 86_400_000);
-	for (const block of program.blocks) block.startDate = addDays(weekStart(block.startDate), days);
+/** Read off the dates, so that the next block takes over without anyone saying so. */
+export function blockStatus(block: Dated, todayIso: string): Block['status'] {
+	if (todayIso < weekStart(block.startDate)) return 'planned';
+	return todayIso < blockEnd(block) ? 'active' : 'completed';
 }
 
 /** How far back a set still says something about current strength. */
@@ -411,8 +405,15 @@ export function suggestLoad(
 	if (set.targetWeight !== null || set.targetRpe === null || set.type === 'warmup') return null;
 	const from = addDays(date, -RECENT_DAYS);
 	let best = 0;
-	for (const session of completedSessions(sessions)) {
-		if (session.id === skip || session.date < from || session.date > date) continue;
+	// Not completedSessions: a maximum needs no sorting, and this runs for every set on screen.
+	for (const session of sessions) {
+		if (
+			session.status !== 'completed' ||
+			session.id === skip ||
+			session.date < from ||
+			session.date > date
+		)
+			continue;
 		for (const exercise of session.exercises) {
 			if (exercise.exerciseId !== exerciseId) continue;
 			for (const done of exercise.sets) best = Math.max(best, estimate1rm(done));

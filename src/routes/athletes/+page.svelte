@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { allBlocks } from '#lib/domain/training/program.ts';
 	import { untrack } from 'svelte';
-	import type { Unit } from '#lib/domain/types.ts';
+	import type { Program, Unit } from '#lib/domain/types.ts';
 	import { fromUnit } from '#lib/domain/units.ts';
 	import { goto } from '$app/navigation';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -9,19 +10,25 @@
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import AthleteFields from '#lib/components/athlete/AthleteFields.svelte';
 	import TrainingMaxFields from '#lib/components/athlete/TrainingMaxFields.svelte';
-	import { completedSessions, consistency } from '#lib/domain/training/calc.ts';
+	import { blockStatus, completedSessions, consistency } from '#lib/domain/training/calc.ts';
 	import { addDays, formatDate, today } from '#lib/domain/date.ts';
 	import { athleteSchema } from '#lib/domain/types.ts';
 	import { linkErrors, parseForm } from '#lib/utils/forms.ts';
 	import { store } from '#lib/store/db.svelte.ts';
 	import { countWaiting, removeLink } from '#lib/store/supabase/remote.ts';
 
+	/** The one being trained, else the one that starts last. */
+	function latestBlock(programs: Program[]) {
+		const blocks = allBlocks(programs).map((b) => b.block);
+		return blocks.find((b) => blockStatus(b, today()) === 'active') ?? blocks.at(-1);
+	}
+
 	const rows = $derived(
 		store.workspace.athletes.map(({ id, log }) => ({
 			id,
 			athlete: log.athlete,
 			velocity: log.velocityTracking,
-			program: log.programs.find((p) => !p.archived)?.name,
+			block: latestBlock(log.programs.filter((p) => !p.archived))?.name,
 			last: completedSessions(log.sessions).at(-1)?.date,
 			recent: consistency(log, addDays(today(), -28), today())
 		}))
@@ -69,7 +76,7 @@
 		if (!result.data) return;
 		adding = false;
 		store.addAthlete(result.data, unit);
-		goto('/programs');
+		goto('/blocks');
 	}
 
 	function open(id: string, href: string) {
@@ -126,7 +133,7 @@
 			<div class="min-w-0 grow basis-72">
 				<h2>{row.athlete.name}</h2>
 				<p class="text-[0.8125rem] text-soft">
-					{row.athlete.weightClass}, {row.program ?? 'no program yet'}
+					{row.athlete.weightClass}, {row.block ?? 'no block yet'}
 				</p>
 				<p class="text-[0.8125rem] text-soft">
 					Last workout {row.last ? formatDate(row.last) : 'never'}. Last 4 weeks:
@@ -146,8 +153,8 @@
 				<button type="button" class="btn" onclick={() => open(row.id, '/')}>
 					Progress<span class="sr-only">&nbsp;of {row.athlete.name}</span>
 				</button>
-				<button type="button" class="btn" onclick={() => open(row.id, '/programs')}>
-					Programs<span class="sr-only">&nbsp;of {row.athlete.name}</span>
+				<button type="button" class="btn" onclick={() => open(row.id, '/blocks')}>
+					Blocks<span class="sr-only">&nbsp;of {row.athlete.name}</span>
 				</button>
 				{#if store.remote}
 					<button

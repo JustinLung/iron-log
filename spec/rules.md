@@ -10,6 +10,10 @@
 - Rendering is client-only (`src/routes/+layout.ts`).
 - With `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_PUBLISHABLE_KEY` set, data lives in Supabase
   (`store/supabase/remote.ts`); without them, in `localStorage`. Both paths must keep working.
+- The app shows blocks, not programs. A program is only the row a block is saved in: a new block
+  gets its own, and older rows may hold several (`domain/training/program.ts`). A row without
+  `namesBlocks` is from before: reading it moves the program's name and description onto its blocks
+  (`domain/types.ts`).
 - Supabase holds one JSON row per program, session, record, meet and custom exercise
   (`domain/sync/sync.ts`), so a new field needs no migration. A change to the schema or a policy is a new
   migration file once a project exists, with a case in `store/schema.test.ts`.
@@ -25,7 +29,7 @@
 
 | Data                            | Coach                | Athlete                               |
 | ------------------------------- | -------------------- | ------------------------------------- |
-| Programs and training maxes     | writes               | reads                                 |
+| Blocks and training maxes       | writes               | reads                                 |
 | Coach connection                | invites, removes     | joins by invite link, disconnects     |
 | Velocity tracking on or off     | writes               | reads                                 |
 | Sessions, records, competitions | reads                | writes                                |

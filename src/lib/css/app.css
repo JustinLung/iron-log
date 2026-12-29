@@ -32,6 +32,14 @@
 }
 
 @layer base {
+	/* The sticky header's height, for whatever has to stay below it. */
+	:root {
+		--header-h: 3.0625rem;
+		@media (width >= 40rem) {
+			--header-h: 3.8125rem;
+		}
+	}
+
 	html,
 	body {
 		overflow-x: clip;
@@ -85,6 +93,12 @@
 		border-radius: var(--radius-panel);
 		padding: 1.25rem;
 		min-width: 0;
+	}
+
+	@media (width < 40rem) {
+		.panel {
+			padding: 0.875rem;
+		}
 	}
 
 	.btn {

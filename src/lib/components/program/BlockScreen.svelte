@@ -1,5 +1,10 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { MediaQuery } from 'svelte/reactivity';
+	import Check from '@lucide/svelte/icons/check';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -7,48 +12,69 @@
 	import Confirm from '#lib/components/ui/Confirm.svelte';
 	import DayCard from '#lib/components/program/DayCard.svelte';
 	import DayEditor from '#lib/components/program/DayEditor.svelte';
+	import DaySheet from '#lib/components/program/DaySheet.svelte';
 	import Empty from '#lib/components/ui/Empty.svelte';
 	import NumberInput from '#lib/components/ui/NumberInput.svelte';
 	import WeekRail from '#lib/components/program/WeekRail.svelte';
-	import { blockStatus, moveProgram } from '#lib/domain/training/calc.ts';
+	import { allBlocks, currentBlock } from '#lib/domain/training/program.ts';
 	import { addDays, today, weekStart } from '#lib/domain/date.ts';
-	import { currentWeek, dayDone } from '#lib/domain/training/log.ts';
-	import type { Block } from '#lib/domain/types.ts';
-	import { swapIn } from '#lib/utils/motion.ts';
+	import { currentWeek, dayDone, weekProgress } from '#lib/domain/training/log.ts';
+	import type { Block, Week } from '#lib/domain/types.ts';
+	import { swapIn, unfold } from '#lib/utils/motion.ts';
 	import { store, uid } from '#lib/store/db.svelte.ts';
 	import { setParam, setParams } from '#lib/utils/url.ts';
 
-	const program = $derived(store.db.programs.find((p) => p.id === page.params.id));
-	// Without a block in the URL, the program opens on the running one, else the one that starts last.
-	const block = $derived(
-		program?.blocks.find((b) => b.id === page.url.searchParams.get('block')) ??
-			program?.blocks.find((b) => blockStatus(b, today()) === 'active') ??
-			program?.blocks.toSorted((a, b) => a.startDate.localeCompare(b.startDate)).at(-1)
+	// Without an id: the current block.
+	let { id }: { id?: string } = $props();
+
+	// The block picked without an id stays on screen, though editing its dates may leave another one
+	// current. Not state: it is only read back when the log changes.
+	let held: string | undefined;
+	const found = $derived.by(() => {
+		if (id) return allBlocks(store.db.programs).find((b) => b.block.id === id);
+		const listed = store.db.programs.filter((p) => !p.archived);
+		const picked =
+			allBlocks(listed).find((b) => b.block.id === held) ?? currentBlock(listed, today());
+		held = picked?.block.id;
+		return picked;
+	});
+	const block = $derived(found?.block);
+	// The picker steps through the blocks listed alongside this one: current or archived.
+	const siblings = $derived(
+		allBlocks(store.db.programs.filter((p) => p.archived === found?.program.archived)).map(
+			(b) => b.block
+		)
 	);
+	const current = $derived(block ? currentWeek(block, today()) : -1);
 	// Without a week in the URL, the active block opens on the week today falls in.
 	const weekIndex = $derived.by(() => {
 		if (!block) return 0;
 		const asked = page.url.searchParams.get('week');
-		const index = asked ? Number(asked) - 1 || 0 : currentWeek(block, today());
+		const index = asked ? Number(asked) - 1 || 0 : current;
 		return Math.min(Math.max(index, 0), block.weeks.length - 1);
 	});
 	const week = $derived(block?.weeks[weekIndex]);
 	const fullDay = $derived(week?.days.find((d) => d.id === page.url.searchParams.get('day')));
 	const dateOf = (weekday: number) => addDays(block!.startDate, weekIndex * 7 + weekday);
-	const trained = $derived(week?.days.filter((d) => dayDone(store.db.sessions, d.id)).length ?? 0);
+	const remaining = $derived(week?.days.filter((d) => !dayDone(store.db.sessions, d.id)) ?? []);
+	const completed = $derived(week?.days.filter((d) => dayDone(store.db.sessions, d.id)) ?? []);
+	// One list each for days and weeks, so that finishing one moves it instead of building it anew.
+	const ordered = $derived([...remaining, ...completed]);
+	const isNow = $derived(weekIndex === current);
+	// A phone has no room for a column of weeks beside the days: the weeks fold out instead.
+	const wide = new MediaQuery('width >= 64rem');
+	const opened = $derived(page.url.searchParams.has('week') || !!fullDay);
+	const weeks = $derived(
+		(block?.weeks ?? []).map((w, i) => ({ id: w.id, i, ...weekProgress(store.db.sessions, w) }))
+	);
+	const openWeeks = $derived(weeks.filter((w) => !w.complete));
+	const doneWeeks = $derived(weeks.filter((w) => w.complete));
 	let deleting = $state(false);
-	let editingProgram = $state(false);
-	let editingBlock = $state(false);
-
-	function addBlock() {
-		if (!program) return;
-		const last = program.blocks.at(-1);
-		const start = last ? addDays(last.startDate, last.weeks.length * 7) : program.startDate;
-		const next = store.newBlock(`Block ${program.blocks.length + 1}`, start, 4);
-		program.blocks.push(next);
-		setParams({ block: next.id, week: '', day: '' });
-		editingBlock = true;
-	}
+	// Held by id, so that another block does not arrive already in edit mode.
+	let editingId = $state<string>();
+	const editingBlock = $derived(!!block && editingId === block.id);
+	let checkingId = $state<string>();
+	const checking = $derived(block?.weeks.flatMap((w) => w.days).find((d) => d.id === checkingId));
 
 	function setWeeks(target: Block, count: number) {
 		while (target.weeks.length < count) target.weeks.push({ id: uid(), days: [] });
@@ -71,210 +97,245 @@
 		week.days = block.weeks[weekIndex - 1].days.map((d) => store.cloneDay(d));
 	}
 
+	const DIVIDER =
+		'flex items-center gap-4 py-2 text-xs text-soft before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line';
+
 	const keepText = (input: HTMLInputElement, current: string, set: (v: string) => void) => {
 		if (input.value.trim()) set(input.value.trim());
 		else input.value = current;
 	};
 </script>
 
-{#if !program}
-	<Empty title="That program no longer exists.">
-		<a href="/programs" class="btn">All programs</a>
-	</Empty>
-{:else}
-	<header class="flex flex-wrap items-start justify-between gap-3">
-		<div class="min-w-0">
-			<h1 class="text-2xl">{program.name}</h1>
-			{#if program.description}<p class="text-soft">{program.description}</p>{/if}
-		</div>
-		{#if store.isCoach}
-			<button
-				type="button"
-				class="btn"
-				aria-expanded={editingProgram}
-				onclick={() => (editingProgram = !editingProgram)}
-			>
-				{#if editingProgram}Done{:else}<Pencil size={16} />Edit program{/if}
-			</button>
-		{/if}
-	</header>
-
-	{#if editingProgram}
-		<section
-			class="panel grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
-			aria-label="Program details"
+{#snippet editButton()}
+	{#if store.isCoach}
+		<button
+			type="button"
+			class="btn"
+			aria-expanded={editingBlock}
+			onclick={() => (editingId = editingBlock ? undefined : block?.id)}
 		>
+			{#if editingBlock}Done{:else}<Pencil size={16} />Edit block{/if}
+		</button>
+	{/if}
+{/snippet}
+
+{#snippet blockDetails(block: Block)}
+	{#if block.objective && !editingBlock}<p class="text-soft">{block.objective}</p>{/if}
+
+	{#if editingBlock}
+		<section class="panel grid gap-3 sm:grid-cols-4" aria-label="Block details">
 			<label class="field">
-				Program name
+				Block name
 				<input
 					class="input"
-					value={program.name}
-					onchange={(e) => keepText(e.currentTarget, program.name, (v) => (program.name = v))}
+					value={block.name}
+					onchange={(e) => keepText(e.currentTarget, block.name, (v) => (block.name = v))}
 				/>
 			</label>
 			<label class="field">
-				Start date
+				Block starts
 				<input
 					class="input"
 					type="date"
-					value={program.startDate}
+					value={block.startDate}
 					onchange={(e) =>
-						keepText(e.currentTarget, program.startDate, (v) => moveProgram(program, v))}
+						keepText(e.currentTarget, block.startDate, (v) => (block.startDate = weekStart(v)))}
 				/>
 			</label>
-			<label class="field sm:col-span-2">
-				Description
-				<textarea class="input" rows="2" bind:value={program.description}></textarea>
+			<div class="field">
+				Weeks
+				<NumberInput
+					label="Weeks in block"
+					value={block.weeks.length}
+					min={Math.max(1, block.weeks.findLastIndex((w) => w.days.length) + 1)}
+					max={24}
+					integer
+					required
+					oncommit={(v) => setWeeks(block, v!)}
+				/>
+			</div>
+			<label class="field sm:col-span-4">
+				Training objective
+				<input class="input" bind:value={block.objective} />
 			</label>
+			<button type="button" class="btn btn-danger self-end" onclick={() => (deleting = true)}>
+				Delete block
+			</button>
 		</section>
 	{/if}
+{/snippet}
 
-	{#if block && week}
-		<div class="flex flex-wrap items-center gap-2">
-			<BlockPicker blocks={program.blocks} {block} />
+{#snippet dayActions()}
+	{#if fullDay}
+		<button type="button" class="btn" onclick={() => setParam('day', '')}>
+			<ArrowLeft size={16} />All days
+		</button>
+	{:else if store.isCoach}
+		<button type="button" class="btn ml-auto" onclick={addDay} disabled={week!.days.length >= 7}>
+			<Plus size={16} />Add training day
+		</button>
+	{/if}
+{/snippet}
+
+{#snippet dayArea(week: Week)}
+	{#if fullDay}
+		{#key fullDay.id}
 			{#if store.isCoach}
-				<button
-					type="button"
-					class="btn"
-					aria-expanded={editingBlock}
-					onclick={() => (editingBlock = !editingBlock)}
-				>
-					{#if editingBlock}Done{:else}<Pencil size={16} />Edit block{/if}
-				</button>
-				<button type="button" class="btn" onclick={addBlock}>
-					<Plus size={16} />Add block
-				</button>
+				<DayEditor
+					{week}
+					day={fullDay}
+					date={dateOf(fullDay.weekday)}
+					index={week.days.indexOf(fullDay)}
+				/>
+			{:else}
+				<DayCard
+					{week}
+					day={fullDay}
+					date={dateOf(fullDay.weekday)}
+					full
+					oncheckin={() => (checkingId = fullDay.id)}
+				/>
 			{/if}
-		</div>
-		{#if block.objective && !editingBlock}<p class="text-soft">{block.objective}</p>{/if}
-
-		{#if editingBlock}
-			<section class="panel grid gap-3 sm:grid-cols-4" aria-label="Block details">
-				<label class="field">
-					Block name
-					<input
-						class="input"
-						value={block.name}
-						onchange={(e) => keepText(e.currentTarget, block.name, (v) => (block.name = v))}
-					/>
-				</label>
-				<label class="field">
-					Block starts
-					<input
-						class="input"
-						type="date"
-						value={block.startDate}
-						onchange={(e) =>
-							keepText(e.currentTarget, block.startDate, (v) => (block.startDate = weekStart(v)))}
-					/>
-				</label>
-				<div class="field">
-					Weeks
-					<NumberInput
-						label="Weeks in block"
-						value={block.weeks.length}
-						min={Math.max(1, block.weeks.findLastIndex((w) => w.days.length) + 1)}
-						max={24}
-						integer
-						required
-						oncommit={(v) => setWeeks(block, v!)}
-					/>
-				</div>
-				<label class="field sm:col-span-4">
-					Training objective
-					<input class="input" bind:value={block.objective} />
-				</label>
-				<button
-					type="button"
-					class="btn btn-danger self-end"
-					disabled={program.blocks.length === 1}
-					onclick={() => (deleting = true)}
-				>
-					Delete block
-				</button>
-			</section>
-		{/if}
-
-		<div class="grid items-start gap-4 lg:grid-cols-[11rem_minmax(0,1fr)]">
-			<WeekRail {block} {weekIndex} />
-			<div
-				class="grid min-w-0 content-start gap-3"
-				{@attach swapIn(`${block.id} ${weekIndex} ${fullDay?.id ?? ''}`)}
-			>
-				<div class="flex flex-wrap items-center gap-3">
-					{#if fullDay}
-						<button type="button" class="btn" onclick={() => setParam('day', '')}>
-							<ArrowLeft size={16} />All days
-						</button>
-					{/if}
-					<h2 class="text-xl">Week {weekIndex + 1}</h2>
-					<span
-						class="rounded-full border px-3 py-0.5 text-[0.8125rem] {week.days.length &&
-						trained === week.days.length
-							? 'border-accent bg-accent font-medium text-paper'
-							: 'border-line text-soft'}"
-					>
-						{trained}/{week.days.length} days done
-					</span>
-					{#if store.isCoach && !fullDay}
-						<button
-							type="button"
-							class="btn ml-auto"
-							onclick={addDay}
-							disabled={week.days.length >= 7}
-						>
-							<Plus size={16} />Add training day
-						</button>
-					{/if}
-				</div>
-
-				{#if fullDay}
-					{#key fullDay.id}
-						{#if store.isCoach}
-							<DayEditor
-								{week}
-								day={fullDay}
-								date={dateOf(fullDay.weekday)}
-								index={week.days.indexOf(fullDay)}
-							/>
-						{:else}
-							<DayCard {week} day={fullDay} date={dateOf(fullDay.weekday)} full />
+		{/key}
+	{:else if !week.days.length}
+		<div class="panel">
+			<Empty title="This week has no training days.">
+				{#if store.isCoach}
+					<div class="flex gap-2">
+						<button type="button" class="btn" onclick={addDay}>Add a day</button>
+						{#if weekIndex > 0}
+							<button type="button" class="btn" onclick={copyPreviousWeek}>
+								Copy week {weekIndex}
+							</button>
 						{/if}
-					{/key}
-				{:else}
-					<div
-						class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] items-start gap-3"
-					>
-						{#each week.days as day (day.id)}
-							<DayCard {week} {day} date={dateOf(day.weekday)} />
-						{:else}
-							<div class="panel col-span-full">
-								<Empty title="This week has no training days.">
-									{#if store.isCoach}
-										<div class="flex gap-2">
-											<button type="button" class="btn" onclick={addDay}>Add a day</button>
-											{#if weekIndex > 0}
-												<button type="button" class="btn" onclick={copyPreviousWeek}>
-													Copy week {weekIndex}
-												</button>
-											{/if}
-										</div>
-									{/if}
-								</Empty>
-							</div>
-						{/each}
 					</div>
 				{/if}
+			</Empty>
+		</div>
+	{:else}
+		<div
+			class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] items-start gap-3 sm:gap-4"
+			data-stagger
+		>
+			{#each ordered as day, i (day.id)}
+				{#if i === remaining.length}<h2 class="col-span-full {DIVIDER}">Completed days</h2>{/if}
+				<DayCard {week} {day} date={dateOf(day.weekday)} oncheckin={() => (checkingId = day.id)} />
+			{/each}
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet weekRow(item: (typeof weeks)[number])}
+	{const shown = $derived(opened && item.i === weekIndex)}
+	<div class="grid min-w-0 gap-2">
+		<h2>
+			<button
+				type="button"
+				class="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-control text-left text-2xl {item.complete
+					? 'text-soft'
+					: ''}"
+				aria-expanded={shown}
+				onclick={() => setParams({ week: shown ? '' : String(item.i + 1), day: '' })}
+			>
+				<ChevronRight
+					size={20}
+					class="shrink-0 text-soft transition-transform duration-200 {shown ? 'rotate-90' : ''}"
+				/>
+				<span class="min-w-0 flex-1">Week {item.i + 1}</span>
+				<span
+					class="flex shrink-0 items-center gap-1 rounded-full border px-3 py-0.5 text-[0.8125rem] {item.complete
+						? 'border-success text-success'
+						: item.i === current
+							? 'border-accent text-accent'
+							: 'border-line text-soft'}"
+				>
+					{#if item.complete}<Check
+							size={14}
+							aria-label="Completed"
+						/>{:else if item.i === current}Now ·{/if}
+					{item.done}/{item.total}
+				</span>
+			</button>
+		</h2>
+		{#if shown}
+			<div class="grid min-w-0 gap-3" {@attach unfold('section, .panel')}>
+				<div class="flex flex-wrap gap-2 empty:hidden">{@render dayActions()}</div>
+				{@render dayArea(week!)}
+			</div>
+		{/if}
+	</div>
+{/snippet}
+
+{#if !block || !week}
+	<Empty title={id ? 'That block no longer exists.' : 'No training block yet.'}>
+		<a href="/blocks/overview" class="btn">Block overview</a>
+	</Empty>
+{:else if !wide.current}
+	<h1 class="sr-only">{block.name}</h1>
+	<div class="flex items-stretch gap-2">
+		<div class="min-w-0 flex-1"><BlockPicker blocks={siblings} {block} /></div>
+		<a
+			href="/blocks/overview"
+			class="grid w-16 shrink-0 place-content-center justify-items-center gap-0.5 rounded-control border border-line text-xs text-soft hover:bg-raised"
+			aria-label="Block overview"
+		>
+			<LayoutGrid size={18} aria-hidden="true" />Block
+		</a>
+	</div>
+	{#if store.isCoach}<div>{@render editButton()}</div>{/if}
+	{@render blockDetails(block)}
+
+	{#each [...openWeeks, ...doneWeeks] as item, i (item.id)}
+		{#if i === openWeeks.length}<h2 class={DIVIDER}>Completed weeks</h2>{/if}
+		{@render weekRow(item)}
+	{/each}
+{:else}
+	<div class="grid grid-cols-[16rem_minmax(0,1fr)] items-start gap-6" data-stagger>
+		<div
+			class="sticky top-(--header-h) -my-6 -ml-6 flex h-[calc(100svh-var(--header-h))] min-w-0 flex-col gap-3 border-r border-line p-4"
+		>
+			<BlockPicker blocks={siblings} {block} />
+			<WeekRail {block} {weekIndex} />
+			<div class="mt-auto flex flex-wrap gap-2 border-t border-line pt-4">
+				<a href="/blocks/overview" class="btn"><LayoutGrid size={16} />Block overview</a>
+				{@render editButton()}
 			</div>
 		</div>
 
-		<Confirm
-			bind:open={deleting}
-			title="Delete {block.name}?"
-			body="Its weeks and prescriptions are removed. Logged workouts are kept."
-			action="Delete block"
-			danger
-			onconfirm={() => program.blocks.splice(program.blocks.indexOf(block), 1)}
-		/>
-	{/if}
+		<div
+			class="grid min-w-0 content-start gap-4"
+			data-stagger
+			{@attach swapIn(`${block.id} ${weekIndex} ${fullDay?.id ?? ''}`)}
+		>
+			<div class="flex flex-wrap items-center gap-3">
+				<h1 class="text-2xl">Week {weekIndex + 1}<span class="sr-only">, {block.name}</span></h1>
+				<span
+					class="rounded-full border border-line px-3 py-0.5 text-[0.8125rem] {isNow
+						? 'text-accent'
+						: 'text-soft'}"
+				>
+					{isNow ? 'Now · ' : ''}{completed.length}/{week.days.length}
+				</span>
+				{@render dayActions()}
+			</div>
+			{@render blockDetails(block)}
+			{@render dayArea(week)}
+		</div>
+	</div>
+{/if}
+
+{#if checking}<DaySheet day={checking} onclose={() => (checkingId = undefined)} />{/if}
+
+{#if block}
+	<Confirm
+		bind:open={deleting}
+		title="Delete {block.name}?"
+		body="Its weeks and prescriptions are removed. Logged workouts are kept."
+		action="Delete block"
+		danger
+		onconfirm={() => {
+			store.removeBlock(block.id);
+			goto('/blocks');
+		}}
+	/>
 {/if}

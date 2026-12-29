@@ -19,8 +19,8 @@
 		<div class="grid gap-0.5">
 			<p
 				class={[
-					'px-2.5 pb-2 text-[0.8125rem] whitespace-nowrap text-soft transition-opacity duration-200',
-					{ 'opacity-0': collapsed }
+					'px-2.5 text-[0.8125rem] whitespace-nowrap text-soft transition-opacity duration-200',
+					collapsed ? 'h-2 overflow-hidden opacity-0' : 'pb-2'
 				]}
 			>
 				{group.title}

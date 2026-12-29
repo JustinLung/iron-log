@@ -120,8 +120,8 @@
 	<h2 id="import">Import a local log</h2>
 	<p class="text-soft">
 		{store.isCoach
-			? `Adds programs and custom exercises to ${store.db.athlete.name}.`
-			: 'Adds your workouts, records, meets and custom exercises. Your coach imports programs.'}
+			? `Adds training blocks and custom exercises to ${store.db.athlete.name}.`
+			: 'Adds your workouts, records, meets and custom exercises. Your coach imports training blocks.'}
 		Nothing already in the account is replaced. Videos come along when their files are in this browser.
 	</p>
 	<div class="flex flex-wrap gap-2">

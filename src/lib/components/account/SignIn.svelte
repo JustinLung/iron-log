@@ -118,7 +118,7 @@
 	{#if !creating}
 		<button
 			type="button"
-			class="btn justify-center"
+			class="min-h-8 cursor-pointer justify-self-center rounded-control text-sm text-soft underline hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
 			disabled={busy}
 			onclick={(e) => reset(e.currentTarget)}
 		>

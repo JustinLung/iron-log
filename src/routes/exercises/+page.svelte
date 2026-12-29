@@ -170,7 +170,7 @@
 							type="button"
 							class="btn btn-danger"
 							disabled={usedIds.has(exercise.id)}
-							title={usedIds.has(exercise.id) ? 'Used in a program, session or record' : undefined}
+							title={usedIds.has(exercise.id) ? 'Used in a block, session or record' : undefined}
 							onclick={() => ((removing = exercise), (confirming = true))}
 						>
 							Delete

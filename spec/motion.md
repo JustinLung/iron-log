@@ -27,6 +27,7 @@ Expo only. No `linear`, `power*`, `back`, `bounce` or `elastic`.
 ## When
 
 - Stagger on arriving at a page and on opening the menu.
+- Unfolding a week or a day staggers in what appears. Folding is instant; its arrow turns (200 ms).
 - Do not replay the entrance on data changes, filters, tabs or saving a set.
 - Switching a segmented control slides its accent bar to the new option (200 ms, `expo.inOut`).
   Lists it swaps fade back in from 6 px below (0.25 s, `expo.out`, `swapIn`), with no stagger.

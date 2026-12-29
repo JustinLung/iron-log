@@ -155,7 +155,7 @@ function hiddenCounts(rows: ItemRows, log: Db, builtIn: number) {
 }
 
 const NOUNS: Record<Table, string> = {
-	programs: 'program',
+	programs: 'training block',
 	sessions: 'workout',
 	records: 'record',
 	competitions: 'meet',

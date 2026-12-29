@@ -1,5 +1,4 @@
 <script lang="ts">
-	import BackLink from '#lib/components/ui/BackLink.svelte';
 	import { volume } from '#lib/utils/units.ts';
 	import { page } from '$app/state';
 	import Empty from '#lib/components/ui/Empty.svelte';
@@ -21,8 +20,6 @@
 	const tone = (status: keyof typeof STATUS) =>
 		status === 'in_progress' ? 'text-accent' : 'text-soft';
 </script>
-
-<BackLink />
 
 <h1 class="text-2xl">Workout sessions</h1>
 

@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { MediaQuery } from 'svelte/reactivity';
-	import BackLink from '#lib/components/ui/BackLink.svelte';
 	import { bySet } from '#lib/domain/training/records.ts';
 	import { fromUnit, unitMessage } from '#lib/domain/units.ts';
 	import { shown, unit } from '#lib/utils/units.ts';
@@ -182,8 +181,6 @@
 		adding = false;
 	}
 </script>
-
-<BackLink />
 
 <div class="flex flex-wrap items-center justify-between gap-3">
 	<h1 class="text-2xl">Personal records</h1>

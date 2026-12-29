@@ -11,16 +11,16 @@
 	<h2>What is stored</h2>
 	<p class="text-soft">
 		Your name, email address and password (kept only as a hash). As an athlete also your sex, weight
-		class and bodyweight, your programs, workouts, records and competitions, the check-ins about how
-		you feel and sleep, and the videos, notes and comments you add. It is used to run your training
-		log, and for nothing else. There is no advertising or analytics.
+		class and bodyweight, your training blocks, workouts, records and competitions, the check-ins
+		about how you feel and sleep, and the videos, notes and comments you add. It is used to run your
+		training log, and for nothing else. There is no advertising or analytics.
 	</p>
 
 	<h2>Who sees it</h2>
 	<p class="text-soft">
 		A coach you connect to sees your profile, training log, check-ins and videos, and can write your
-		programs, until either of you disconnects. Supabase stores the data and handles sign-in, and
-		Vercel serves the app. Both act on our behalf.
+		training blocks, until either of you disconnects. Supabase stores the data and handles sign-in,
+		and Vercel serves the app. Both act on our behalf.
 	</p>
 
 	<h2>On your device</h2>

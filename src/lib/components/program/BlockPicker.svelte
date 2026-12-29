@@ -1,43 +1,34 @@
 <script lang="ts">
-	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import { blockStatus } from '#lib/domain/training/calc.ts';
-	import { formatDate, today } from '#lib/domain/date.ts';
+	import { goto } from '$app/navigation';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import { formatDate } from '#lib/domain/date.ts';
 	import type { Block } from '#lib/domain/types.ts';
-	import { setParams } from '#lib/utils/url.ts';
 
 	let { blocks, block }: { blocks: Block[]; block: Block } = $props();
 
-	const index = $derived(blocks.findIndex((b) => b.id === block.id));
 	const years = $derived(Object.entries(Object.groupBy(blocks, (b) => b.startDate.slice(0, 4))));
-	const STATUS = { planned: 'Planned', active: 'Active', completed: 'Completed' };
 
-	// Names repeat across seasons, so every option carries its start date.
-	const label = (b: Block) =>
-		`${b.name} · ${formatDate(b.startDate, { day: 'numeric', month: 'short' })} · ${b.weeks.length} wk${blockStatus(b, today()) === 'active' ? ' · Active' : ''}`;
-	// A new week 1 for the new block, otherwise week 3 would carry over.
-	const go = (id: string) => setParams({ block: id, week: '', day: '' });
+	// Names repeat across seasons. The start date tells them apart, and is left out otherwise, as it
+	// does not fit beside the weeks.
+	const label = (b: Block) => {
+		const name = `${b.name} (${b.weeks.length} ${b.weeks.length === 1 ? 'week' : 'weeks'})`;
+		return blocks.some((other) => other.id !== b.id && other.name === b.name)
+			? `${name} · ${formatDate(b.startDate, { day: 'numeric', month: 'short' })}`
+			: name;
+	};
 </script>
 
-<div
-	class="flex w-full min-w-0 items-center gap-1 sm:w-auto"
-	role="group"
-	aria-label="Training block"
->
-	<button
-		type="button"
-		class="btn btn-ghost btn-icon shrink-0"
-		aria-label="Previous block"
-		disabled={index <= 0}
-		onclick={() => go(blocks[index - 1].id)}
-	>
-		<ChevronLeft size={16} />
-	</button>
+<div class="relative min-w-0">
+	<CalendarDays
+		size={16}
+		class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-accent"
+		aria-hidden="true"
+	/>
 	<select
-		class="input w-0 min-w-0 flex-1 font-medium sm:w-auto sm:min-w-72"
-		aria-label="Block, {STATUS[blockStatus(block, today())]}"
+		class="input min-h-12 pl-10 font-medium"
+		aria-label="Training block"
 		value={block.id}
-		onchange={(e) => go(e.currentTarget.value)}
+		onchange={(e) => goto(`/blocks/${e.currentTarget.value}`)}
 	>
 		{#each years as [year, items] (year)}
 			<optgroup label={year}>
@@ -47,13 +38,4 @@
 			</optgroup>
 		{/each}
 	</select>
-	<button
-		type="button"
-		class="btn btn-ghost btn-icon shrink-0"
-		aria-label="Next block"
-		disabled={index >= blocks.length - 1}
-		onclick={() => go(blocks[index + 1].id)}
-	>
-		<ChevronRight size={16} />
-	</button>
 </div>

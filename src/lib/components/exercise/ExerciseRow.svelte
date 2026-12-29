@@ -2,7 +2,7 @@
 	import { weight as formatted } from '#lib/utils/units.ts';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import { resolveWeight, rowLabel } from '#lib/domain/training/calc.ts';
+	import { resolveWeight, rowLabel, suggestLoad } from '#lib/domain/training/calc.ts';
 	import { LIFTS, SET_TYPE_LABEL, type ProgramExercise } from '#lib/domain/types.ts';
 	import { store } from '#lib/store/db.svelte.ts';
 
@@ -10,12 +10,21 @@
 		exercise: ProgramExercise;
 		full?: boolean;
 		result?: 'done' | 'skipped';
+		date: string;
 		onclick: () => void;
 	};
-	let { exercise, full, result, onclick }: Props = $props();
+	let { exercise, full, result, date, onclick }: Props = $props();
 
 	const def = $derived(store.exercise(exercise.exerciseId));
 	const lift = $derived(LIFTS.find((l) => l === def?.category) ?? null);
+	/** For a set prescribed by RPE alone: what recent sets of this exercise suggest. */
+	const estimate = (set: ProgramExercise['sets'][number]) =>
+		suggestLoad(
+			store.db.sessions,
+			exercise.exerciseId,
+			{ type: set.type, targetReps: set.reps, targetRpe: set.rpe, targetWeight: null },
+			{ date, rounding: store.db.settings }
+		);
 	const TONE = { squat: 'bg-accent', bench: 'bg-bench', deadlift: 'bg-ink' };
 </script>
 
@@ -55,7 +64,17 @@
 					</span>
 					{#if weight !== null}<span class={result ? '' : 'text-ink'}>
 							{formatted(weight)}
-						</span>{/if}
+						</span>{:else if !result}
+						{const guess = $derived(estimate(set))}
+						{#if guess !== null}
+							<span>
+								~{formatted(guess)}
+								<span class="rounded-control border border-dashed border-line px-1 text-xs">
+									from e1RM
+								</span>
+							</span>
+						{/if}
+					{/if}
 				{/each}
 			</span>
 		</span>

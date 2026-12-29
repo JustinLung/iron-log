@@ -293,6 +293,7 @@ export function createSeed(todayIso: string): Db {
 			description: 'Four days a week, building to the Amsterdam Spring Meet.',
 			startDate: addDays(current, -12 * 7),
 			archived: false,
+			namesBlocks: true,
 			blocks: [
 				block(
 					'accum',
@@ -317,6 +318,7 @@ export function createSeed(todayIso: string): Db {
 			description: 'Volume work between meets.',
 			startDate: addDays(current, -48 * 7),
 			archived: true,
+			namesBlocks: true,
 			blocks: [48, 42, 36, 30, 24, 18].map((ago, i) =>
 				block(`base-${i}`, `Base ${i + 1}`, 'Hypertrophy and general strength.', ago, 'completed')
 			)

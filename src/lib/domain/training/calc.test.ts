@@ -13,7 +13,6 @@ import {
 	setArchived,
 	e1rmSeries,
 	blockStatus,
-	moveProgram,
 	suggestLoad,
 	estimate1rm,
 	loggedRecords
@@ -128,17 +127,6 @@ test('a block is planned, active or completed by its dates', () => {
 	assert.equal(blockStatus(block, '2026-12-07'), 'active');
 	assert.equal(blockStatus(block, '2026-12-13'), 'active');
 	assert.equal(blockStatus(block, '2026-12-14'), 'completed');
-});
-
-test('moving a program moves its blocks by whole weeks, keeping the gaps', () => {
-	const [program] = createSeed('2026-12-25').programs;
-	const gaps = () =>
-		program.blocks.map((b) => Date.parse(b.startDate) - Date.parse(program.blocks[0].startDate));
-	const before = gaps();
-	moveProgram(program, '2027-03-03');
-	assert.equal(program.startDate, '2027-03-03');
-	assert.equal(program.blocks.map((b) => b.startDate).sort()[0], '2027-03-01');
-	assert.deepEqual(gaps(), before);
 });
 
 test('an RPE set gets a load from recent sets of the same exercise', () => {

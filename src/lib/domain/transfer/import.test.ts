@@ -53,3 +53,9 @@ test('only your own comments on videos that come along are imported', () => {
 		['1']
 	);
 });
+
+test('training blocks are counted, not the rows that hold them', () => {
+	const found = additions(source, empty(), 'coach');
+	const blocks = source.programs.flatMap((p) => p.blocks).length;
+	assert.match(describeAdditions(found), new RegExp(`^${blocks} training blocks`));
+});

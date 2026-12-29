@@ -5,7 +5,7 @@
 	import LastTime from '#lib/components/workout/LastTime.svelte';
 	import LogSheet from '#lib/components/workout/LogSheet.svelte';
 	import VideoButton from '#lib/components/video/VideoButton.svelte';
-	import { prescribe } from '#lib/domain/training/log.ts';
+	import { exerciseResult, prescribe } from '#lib/domain/training/log.ts';
 	import type { Day, Week } from '#lib/domain/types.ts';
 	import { store } from '#lib/store/db.svelte.ts';
 
@@ -15,13 +15,6 @@
 	const session = $derived(store.db.sessions.find((s) => s.dayId === day.id));
 	const planned = $derived(prescribe(day, store.exercises, store.db.athlete, store.db.settings));
 	const logged = (id: string) => session?.exercises.find((e) => e.id === `log-${id}`);
-
-	/** Finished once no set is left to do. */
-	function result(id: string) {
-		const sets = logged(id)?.sets;
-		if (!sets?.length || sets.some((s) => s.status === 'pending')) return;
-		return sets.some((s) => s.status === 'done') ? 'done' : 'skipped';
-	}
 
 	function shiftExercise(i: number, by: -1 | 1) {
 		const list = day.exercises;
@@ -35,13 +28,14 @@
 	}
 </script>
 
-<div class="divide-y divide-line">
+<div class={full ? 'divide-y divide-line' : ''}>
 	{#each day.exercises as exercise, i (exercise.id)}
 		<div>
 			<ExerciseRow
 				{exercise}
 				{full}
-				result={result(exercise.id)}
+				{date}
+				result={exerciseResult(logged(exercise.id)?.sets)}
 				onclick={() => (openId = exercise.id)}
 			/>
 			{const filmed = $derived(

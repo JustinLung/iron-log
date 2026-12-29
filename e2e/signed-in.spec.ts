@@ -513,7 +513,7 @@ test('a new training day opens, not an earlier empty one', async ({ page, contex
 	week.days = [{ id: 'old', name: 'New session', weekday: 0, durationMin: 75, exercises: [] }];
 	fake.add('programs', program);
 	await fake.attach(context);
-	await signIn(page, '/programs/p1');
+	await signIn(page, '/blocks/b1');
 	await page.getByRole('button', { name: 'Add training day' }).click();
 	await expect(page).toHaveURL(/[?&]day=[0-9a-f-]{36}/);
 });
@@ -557,4 +557,56 @@ test('the privacy notice is readable before signing up', async ({ page, context 
 	const opened = context.waitForEvent('page');
 	await page.getByRole('link', { name: 'privacy notice' }).click();
 	await expect((await opened).getByRole('heading', { name: 'Privacy notice' })).toBeVisible();
+});
+
+test('the check-in stays open when its day is finished', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.add('programs', programForToday());
+	await fake.attach(context);
+	await signIn(page, '/blocks');
+	await page.getByRole('button', { name: /^Check-in for Squat day/ }).click();
+	const sheet = page.getByRole('dialog', { name: 'Squat day' });
+	await sheet.getByRole('button', { name: 'Skip remaining exercises' }).click();
+	await page.getByRole('button', { name: 'Skip and finish' }).click();
+	await expect(page.getByRole('heading', { name: 'Completed days' })).toBeVisible();
+	await expect(sheet.getByText('Completed')).toBeVisible();
+});
+
+test('an old program link leads to its block, under the program name', async ({
+	page,
+	context
+}) => {
+	const fake = fakeSupabase();
+	const program = programForToday();
+	program.blocks[0].name = 'Block 1';
+	fake.add('programs', program);
+	await fake.attach(context);
+	await signIn(page, '/programs/p1');
+	await expect(page).toHaveURL(/\/blocks\/b1$/);
+	await expect(page.getByRole('heading', { level: 1, name: /Meet prep/ })).toBeAttached();
+	await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link').click();
+	await expect(page).toHaveURL(/\/blocks\/overview$/);
+	await page.goto('/programs');
+	await expect(page).toHaveURL(/\/blocks\/overview$/);
+	// Reading an old row is not a reason to write it.
+	expect(fake.rows('programs')[0].data).toEqual(program);
+});
+
+test('the current block stays on screen while its start date is moved', async ({
+	page,
+	context
+}) => {
+	const fake = fakeSupabase();
+	fake.rows('profiles')[0].is_coach = true;
+	fake.rows('athletes')[0].profile_id = '33333333-3333-3333-3333-333333333333';
+	const program = programForToday();
+	const next = { ...program.blocks[0], id: 'b2', name: 'Later', startDate: '2099-01-05' };
+	program.blocks.push({ ...next, weeks: [{ id: 'w2', days: [] }] });
+	fake.add('programs', program);
+	await fake.attach(context);
+	await signIn(page, '/blocks');
+	await page.getByRole('button', { name: 'Edit block' }).click();
+	await page.getByLabel('Block starts').fill('2100-01-04');
+	await page.getByLabel('Block starts').blur();
+	await expect(page.getByLabel('Block name')).toHaveValue('Base');
 });

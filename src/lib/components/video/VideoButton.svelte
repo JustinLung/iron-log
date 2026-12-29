@@ -227,7 +227,7 @@
 				src={url}
 				controls
 				playsinline
-				class="max-h-[60dvh] w-full rounded-control bg-paper"
+				class="max-h-[60svh] w-full rounded-control bg-paper"
 				onerror={() => (unplayable = true)}
 			></video>
 			{#if unplayable}

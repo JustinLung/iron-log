@@ -96,7 +96,36 @@ export const blockSchema = keeping(
 	})
 );
 
-export const programSchema = keeping(
+/**
+ * Rows from before the app showed blocks alone named a block "Block 1" and kept what it was for on
+ * the program. The block takes those over, once: from then on the row is marked and left alone.
+ */
+function adoptRowName<
+	T extends {
+		name: string;
+		description: string;
+		namesBlocks?: boolean;
+		blocks: { name: string; objective: string }[];
+	}
+>(program: T): T {
+	if (program.namesBlocks) return program;
+	const several = program.blocks.length > 1;
+	return {
+		...program,
+		namesBlocks: true,
+		blocks: program.blocks.map((block) => ({
+			...block,
+			name: /^Block \d+$/.test(block.name)
+				? several
+					? `${program.name}, ${block.name.toLowerCase()}`
+					: program.name
+				: block.name,
+			objective: block.objective || program.description
+		}))
+	};
+}
+
+const programRowSchema = keeping(
 	z.object({
 		id,
 		name: z.string().trim().min(2, 'Name the program'),
@@ -105,9 +134,13 @@ export const programSchema = keeping(
 		archived: z.boolean(),
 		/** Days planned before this still count as missed. Absent on programs archived earlier. */
 		archivedAt: isoDate.optional(),
+		/** The blocks carry their own names. Absent on rows that still need `adoptRowName`. */
+		namesBlocks: z.boolean().optional(),
 		blocks: z.array(blockSchema)
 	})
 );
+
+export const programSchema = programRowSchema.transform(adoptRowName);
 
 export const loggedSetSchema = keeping(
 	z.object({

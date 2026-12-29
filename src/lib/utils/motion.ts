@@ -19,6 +19,13 @@ export function staggerIn(elements: Element[]) {
 	return () => media.revert();
 }
 
+/**
+ * Staggers in what has just been unfolded. Use as `{@attach unfold('section')}` on the element
+ * that appears. Folding away is left instant: a height cannot be animated by transform alone.
+ */
+export const unfold = (selector: string) => (element: Element) =>
+	staggerIn([...element.querySelectorAll(selector)]);
+
 const shown = new WeakMap<Element, string>();
 
 /**
@@ -44,9 +51,9 @@ export function swapIn(key: string) {
 	};
 }
 
-/** A page's blocks in order, opening up wrappers marked `data-stagger`. */
-export const pageItems = (root: Element) =>
+/** A page's blocks in order, opening up wrappers marked `data-stagger`, nested ones too. */
+export const pageItems = (root: Element): Element[] =>
 	[...root.children].flatMap((child) => {
 		if (child.matches('dialog')) return [];
-		return child.matches('[data-stagger]') ? [...child.children] : [child];
+		return child.matches('[data-stagger]') ? pageItems(child) : [child];
 	});

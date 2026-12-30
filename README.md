@@ -144,8 +144,15 @@ JSON (always kg), without videos.
 Only needed for sign-in and sharing between devices.
 
 1. Create a project at [supabase.com](https://supabase.com/dashboard).
-2. In the SQL editor, run each file in `supabase/migrations`, in order. On an existing project, run
-   only the ones added since.
+2. Apply the migrations. Copy the **Session pooler** connection string from the project's Connect
+   dialog, fill in the database password (percent-encoded), and run:
+
+   ```bash
+   pnpm dlx supabase@3.8.0 db push --remote="<connection string>"
+   ```
+
+   It runs the files in `supabase/migrations` that the database has not had yet, and records them.
+
 3. Copy `.env.example` to `.env` and fill in the project URL and **publishable** key. Never the
    secret key.
 4. Email confirmation is on by default, and the built-in mail sender only reaches members of your
@@ -199,6 +206,46 @@ to the new deployment only after the `check` job in [CI](.github/workflows/ci.ym
 Deployment Check in the Vercel project (**Settings → Build and Deployment → Deployment Checks**), and
 it finds the job by name, so renaming the job means updating the check. **Force Promote** on a
 deployment skips it.
+
+### Database migrations
+
+On a push to `main`, the `check` job applies new migrations before it passes, so they reach the
+database before the new app reaches the production domains. If one fails, the job fails and
+production stays as it was. The job needs the repository secret `SUPABASE_DB_URL`, the connection
+string from step 2 of the [Supabase setup](#-supabase-setup) (**Settings → Secrets and variables →
+Actions**, or `gh secret set SUPABASE_DB_URL`).
+
+<details>
+<summary><b>Once, for a database whose migrations were pasted into the SQL editor</b></summary>
+
+<br>
+
+Such a database has no record of what has run, so the first push would start again at `0001` and
+fail. First see what it has, in the SQL editor:
+
+```sql
+select v.version, v.applied from (values
+  ('0001', to_regclass('public.athletes') is not null),
+  ('0002', exists (select 1 from information_schema.columns
+    where table_name = 'athletes' and column_name = 'velocity_tracking')),
+  ('0003', to_regclass('public.comments') is not null),
+  ('0004', exists (select 1 from pg_policies where policyname = 'coach_exercise_video_upload')),
+  ('0006', to_regclass('public.coach_invites') is not null),
+  ('0009', exists (select 1 from pg_policies where tablename = 'profiles' and policyname = 'rename')),
+  ('0010', to_regprocedure('public.delete_account()') is not null),
+  ('0011', to_regprocedure('public.can_add_video(uuid)') is not null)
+) as v(version, applied);
+```
+
+`0005` only grants a permission, which leaves nothing to look for; run it again if in doubt. Then
+record the ones that have run, leaving out any that have not, and check what a push would still do:
+
+```bash
+pnpm dlx supabase@3.8.0 migration repair --status applied 0001 0002 0003 0004 0005 0006 0009 0010 0011 --remote="<connection string>"
+pnpm dlx supabase@3.8.0 db push --dry-run --remote="<connection string>"
+```
+
+</details>
 
 <details>
 <summary><b>Set up a new Vercel project</b></summary>

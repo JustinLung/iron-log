@@ -52,7 +52,7 @@
 	class={[
 		'border border-line bg-card p-5 text-ink backdrop:bg-scrim',
 		sheet
-			? 'sheet mx-auto mt-auto mb-0 max-h-[88svh] w-full max-w-[min(64rem,100%)] rounded-t-panel border-b-0'
+			? 'sheet mx-auto mt-auto mb-0 max-h-[88svh] w-full max-w-[min(64rem,100%)] rounded-t-panel border-b-0 pb-[calc(1.25rem+env(safe-area-inset-bottom))]'
 			: 'm-auto max-h-[calc(100svh-2rem)] w-[min(34rem,calc(100%-2rem))] rounded-panel',
 		{ closing }
 	]}

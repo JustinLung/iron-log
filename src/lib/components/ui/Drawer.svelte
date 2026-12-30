@@ -27,7 +27,7 @@
 	aria-label="Menu"
 	class="m-0 h-svh max-h-none w-64 max-w-[85vw] -translate-x-full border-r border-line bg-sidebar p-0 text-ink outline-none transition-[translate,overlay,display] transition-discrete duration-200 ease-out backdrop:bg-scrim open:translate-x-0 starting:open:-translate-x-full"
 >
-	<div class="flex h-full flex-col gap-4 p-3 pb-8">
+	<div class="flex h-full flex-col gap-4 p-3 pb-[calc(2rem+env(safe-area-inset-bottom))]">
 		<div class="flex items-center justify-between gap-2">
 			<a href="/" class="px-1.5 font-semibold tracking-tight" aria-label="IRONLOG home">
 				IRON<span class="text-accent">LOG</span>

@@ -35,6 +35,8 @@
 	/* The sticky header's height, for whatever has to stay below it. */
 	:root {
 		--header-h: 3.0625rem;
+		/* Room under the tab bar: the home indicator, and a floor where no inset is reported. */
+		--tabs-pad: max(env(safe-area-inset-bottom), 0.75rem);
 		@media (width >= 40rem) {
 			--header-h: 3.8125rem;
 		}
@@ -45,6 +47,11 @@
 		overflow-x: clip;
 		background: var(--color-paper);
 		color: var(--color-ink);
+	}
+
+	/* viewport-fit=cover draws under a landscape notch too. */
+	body {
+		padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 	}
 
 	body {

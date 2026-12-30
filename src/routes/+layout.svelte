@@ -527,7 +527,7 @@
 
 			<nav
 				aria-label="Tabs"
-				class="sticky bottom-0 z-10 grid grid-cols-4 border-t border-line bg-sidebar pb-[env(safe-area-inset-bottom)] lg:hidden"
+				class="sticky bottom-0 z-10 grid grid-cols-4 border-t border-line bg-sidebar pb-(--tabs-pad) lg:hidden"
 			>
 				{#each TABS as tab (tab.href)}
 					<a

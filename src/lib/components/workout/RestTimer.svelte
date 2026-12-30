@@ -24,7 +24,7 @@
 
 {#if endsAt}
 	<div
-		class="sticky bottom-17 lg:bottom-3 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-line bg-raised p-3"
+		class="sticky bottom-[calc(4.25rem+var(--tabs-pad))] lg:bottom-3 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-line bg-raised p-3"
 	>
 		<p class="flex items-baseline gap-3">
 			<span class="figure {left ? '' : 'text-accent'}" role="timer">

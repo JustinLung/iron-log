@@ -5,6 +5,7 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import Empty from '#lib/components/ui/Empty.svelte';
+	import NextStep from '#lib/components/athlete/NextStep.svelte';
 	import {
 		blockWeek,
 		calendarEntries,
@@ -385,10 +386,18 @@
 	{/if}
 </div>
 
-{#if !inMonth.length}
+{#if !inMonth.length && (store.isCoach || store.next)}
 	<div class="panel max-md:hidden">
 		<Empty title="No training planned or logged this month.">
 			<a href="/blocks" class="btn">Open blocks</a>
+		</Empty>
+	</div>
+{/if}
+
+{#if !store.isCoach && !store.next}
+	<div class="panel">
+		<Empty title="Nothing scheduled.">
+			<NextStep />
 		</Empty>
 	</div>
 {/if}

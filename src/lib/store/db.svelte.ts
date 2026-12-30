@@ -82,8 +82,8 @@ class Store {
 	/** True when signed in to Supabase rather than running locally. */
 	readonly remote = !!supabase;
 	account = $state.raw<Account | null>(null);
-	/** False once the database says you are an athlete without a coach. */
-	private coached = $state(true);
+	/** Whether the database says you, an athlete, have a coach. Unset until it has answered. */
+	private coached = $state<boolean>();
 	/** Uploads that are not queued, so closing the page would lose them. */
 	uploading = $state(0);
 	/** Videos waiting to reach storage. */
@@ -174,7 +174,12 @@ class Store {
 
 	/** Whether an athlete may add video. Shapes the UI, as `isCoach` does. */
 	get canFilm() {
-		return !this.remote || this.coached;
+		return !this.remote || this.coached !== false;
+	}
+
+	/** Whether an athlete has a coach. Unset while unknown, and without accounts. */
+	get connected() {
+		return this.remote ? this.coached : undefined;
 	}
 
 	/** Without an answer the last one stands: an upload is checked by the database anyway. */
@@ -506,8 +511,9 @@ class Store {
 		this.sync.resolve(conflict, 'theirs');
 	}
 
-	acceptInvite() {
-		return this.invites.accept();
+	async acceptInvite() {
+		await this.invites.accept();
+		await this.checkCoached();
 	}
 
 	declineInvite() {

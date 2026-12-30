@@ -17,6 +17,9 @@
 - Supabase holds one JSON row per program, session, record, meet and custom exercise
   (`domain/sync/sync.ts`), so a new field needs no migration. A change to the schema or a policy is a new
   migration file once a project exists, with a case in `store/schema.test.ts`.
+- CI applies migrations on a push to `main`, before the new app is live. So a migration must also
+  work with the app that is running, its number must be higher than every one on `main`, and a
+  merged file is not edited: it will not run again.
 - Signed in, every row has a `revision`. A write names the one it was checked against, and a read
   downloads only rows whose revision moved, also after a reload: the rows are kept on the device and
   removed with the log's copy on signing out. Edits to different parts of one item are merged

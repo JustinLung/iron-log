@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,3 +27,30 @@ jobs:
       - run: pnpm build
       # The runner comes with Chrome, so no browser is downloaded.
       - run: pnpm test:e2e
+
+  # Vercel holds production back until the job named `check` passes, so the database is migrated
+  # here: a failed migration keeps the new app off the production domains.
+  check:
+    needs: test
+    # Never skipped: a skipped job can count as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    # One push at a time, and none is stopped halfway.
+    concurrency:
+      group: migrate-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - if: needs.test.result != 'success'
+        run: exit 1
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/checkout@v4
+      - name: Apply database migrations
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::The SUPABASE_DB_URL secret is not set. See Hosting in the README."
+            exit 1
+          fi
+          npx --yes supabase@3.8.0 db push --remote="$SUPABASE_DB_URL" --yes

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import X from '@lucide/svelte/icons/x';
+	import Confirm from '#lib/components/ui/Confirm.svelte';
 	import { formatDate } from '#lib/domain/date.ts';
-	import { commentSchema } from '#lib/domain/types.ts';
+	import { commentSchema, type VideoComment } from '#lib/domain/types.ts';
 	import { store } from '#lib/store/db.svelte.ts';
 
 	/** The thread under one video, written from both sides. */
@@ -9,6 +10,8 @@
 
 	let text = $state('');
 	let error = $state('');
+	let removing = $state.raw<VideoComment>();
+	let confirming = $state(false);
 	const me = $derived(store.isCoach ? 'coach' : 'athlete');
 	const thread = $derived(
 		store.db.comments
@@ -49,7 +52,7 @@
 						type="button"
 						class="btn btn-ghost btn-icon"
 						aria-label="Delete comment: {comment.text.slice(0, 40)}"
-						onclick={() => store.removeComment(comment.id)}
+						onclick={() => ((removing = comment), (confirming = true))}
 					>
 						<X size={16} />
 					</button>
@@ -71,3 +74,14 @@
 		<button type="submit" class="btn justify-self-end">Post comment</button>
 	</form>
 </section>
+
+<Confirm
+	bind:open={confirming}
+	title="Delete this comment?"
+	body={removing
+		? `${names[removing.author]}, ${day(removing.createdAt)}: “${removing.text}” This cannot be undone.`
+		: ''}
+	action="Delete comment"
+	danger
+	onconfirm={() => removing && store.removeComment(removing.id)}
+/>

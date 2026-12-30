@@ -35,7 +35,7 @@
 
 	let { children }: { children: Snippet } = $props();
 
-	const BACK_TO_DASHBOARD = ['/sessions', '/records', '/blocks/overview'];
+	const BACK_TO_DASHBOARD = ['/sessions', '/records'];
 
 	let collapsed = $state(true);
 	let drawer = $state(false);
@@ -352,7 +352,7 @@
 							aria-label="Breadcrumb"
 							class="flex gap-1.5 text-[0.8125rem] whitespace-nowrap text-soft"
 						>
-							<!-- A block's tab is the current block, so the way back up is the list of them. -->
+							<!-- /blocks is the current block, so the way back up is the list of them. -->
 							<a
 								href={current.href === '/blocks' ? '/blocks/overview' : current.href}
 								class="hover:text-ink"
@@ -531,7 +531,7 @@
 			>
 				{#each TABS as tab (tab.href)}
 					<a
-						href={tab.href}
+						href={tab.to}
 						aria-current={isActive(tab.href, page.url.pathname) ? 'page' : undefined}
 						class="grid min-h-14 place-content-center justify-items-center gap-1 text-xs text-soft aria-[current=page]:text-accent"
 					>

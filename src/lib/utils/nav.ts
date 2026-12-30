@@ -50,7 +50,10 @@ export const NAV: Group[] = [
 	}
 ];
 
-/** The phone's bottom bar: some of the same places, under shorter names. */
+/**
+ * The phone's bottom bar: some of the same places, under shorter names. `href` is the section a tab
+ * stands for, `to` where it leads.
+ */
 export const TABS = Object.entries({
 	'/': 'Dashboard',
 	'/blocks': 'Training',
@@ -58,7 +61,9 @@ export const TABS = Object.entries({
 	'/calendar': 'Calendar'
 }).map(([href, label]) => ({
 	...NAV.flatMap((g) => g.items).find((i) => i.href === href)!,
-	label
+	label,
+	// Training opens the list of blocks, not the current one.
+	to: href === '/blocks' ? '/blocks/overview' : href
 }));
 
 export const isActive = (href: string, path: string) =>

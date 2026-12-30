@@ -610,3 +610,22 @@ test('the current block stays on screen while its start date is moved', async ({
 	await page.getByLabel('Block starts').blur();
 	await expect(page.getByLabel('Block name')).toHaveValue('Base');
 });
+
+test('the Training tab leads to the list of blocks and stays marked inside one', async ({
+	page,
+	context
+}) => {
+	const fake = fakeSupabase();
+	fake.add('programs', programForToday());
+	await fake.attach(context);
+	await page.setViewportSize({ width: 375, height: 812 });
+	await signIn(page, '/');
+	const tab = page
+		.getByRole('navigation', { name: 'Tabs' })
+		.getByRole('link', { name: 'Training' });
+	await tab.click();
+	await expect(page).toHaveURL(/\/blocks\/overview$/);
+	await expect(tab).toHaveAttribute('aria-current', 'page');
+	await page.goto('/blocks/b1');
+	await expect(tab).toHaveAttribute('aria-current', 'page');
+});

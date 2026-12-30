@@ -629,3 +629,69 @@ test('the Training tab leads to the list of blocks and stays marked inside one',
 	await page.goto('/blocks/b1');
 	await expect(tab).toHaveAttribute('aria-current', 'page');
 });
+
+test('a video comment is only deleted after confirming', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	const set = {
+		id: 's1',
+		type: 'working',
+		targetReps: 5,
+		targetWeight: 80,
+		targetRpe: null,
+		weight: 80,
+		reps: 5,
+		rpe: 7,
+		status: 'done',
+		video: { id: 'v1', name: 'set.mp4', size: 1000, addedAt: 0 }
+	};
+	fake.add('sessions', {
+		id: 'w1',
+		dayId: null,
+		name: 'Squat day',
+		week: 'Week 1',
+		date: '2026-01-05',
+		status: 'completed',
+		startedAt: null,
+		durationMin: 60,
+		notes: '',
+		exercises: [
+			{
+				id: 'e1',
+				exerciseId: 'comp-squat',
+				restSec: 180,
+				tempo: '',
+				coachNotes: '',
+				notes: '',
+				sets: [set]
+			}
+		]
+	});
+	fake.add('comments', {
+		id: 'c1',
+		videoId: 'v1',
+		author: 'coach',
+		text: 'Brace before you unrack',
+		createdAt: Date.UTC(2026, 0, 6)
+	});
+	await fake.attach(context);
+	await signIn(page, '/sessions/w1');
+	await page.getByRole('button', { name: /^Watch video/ }).click();
+
+	const remove = page.getByRole('button', { name: /^Delete comment:/ });
+	const ask = page.getByRole('dialog', { name: 'Delete this comment?' });
+	await remove.click();
+	await expect(ask).toContainText('Brace before you unrack');
+	await ask.getByRole('button', { name: 'Cancel' }).click();
+	await expect(ask).toBeHidden();
+	await remove.click();
+	await page.keyboard.press('Escape');
+	await expect(ask).toBeHidden();
+	// Neither way out closes the video underneath, or deletes anything.
+	await expect(remove).toBeVisible();
+	expect(fake.rows('comments')).toHaveLength(1);
+
+	await remove.click();
+	await ask.getByRole('button', { name: 'Delete comment' }).click();
+	await expect(page.getByText('No comments yet.')).toBeVisible();
+	await expect.poll(() => fake.rows('comments').length).toBe(0);
+});

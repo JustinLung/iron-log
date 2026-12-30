@@ -12,7 +12,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v7
         with:
@@ -43,7 +43,7 @@ jobs:
       - if: needs.test.result != 'success'
         run: exit 1
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Apply database migrations
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:

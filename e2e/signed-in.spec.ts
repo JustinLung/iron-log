@@ -695,3 +695,25 @@ test('a video comment is only deleted after confirming', async ({ page, context 
 	await expect(page.getByText('No comments yet.')).toBeVisible();
 	await expect.poll(() => fake.rows('comments').length).toBe(0);
 });
+
+test('an athlete with nothing planned and no coach is told to open the invite link', async ({
+	page,
+	context
+}) => {
+	const fake = fakeSupabase();
+	await fake.attach(context);
+	await signIn(page, '/blocks');
+	const next = page.getByText('Open the invite link your coach sends you.');
+	for (const path of ['/blocks', '/blocks/overview', '/', '/calendar']) {
+		await page.goto(path);
+		await expect(next, path).toBeVisible();
+	}
+});
+
+test('a connected athlete with nothing planned is told to wait', async ({ page, context }) => {
+	const fake = fakeSupabase();
+	fake.coached();
+	await fake.attach(context);
+	await signIn(page, '/blocks');
+	await expect(page.getByText('You are connected to your coach.')).toBeVisible();
+});

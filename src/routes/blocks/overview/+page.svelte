@@ -5,6 +5,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import { z } from 'zod';
 	import Empty from '#lib/components/ui/Empty.svelte';
+	import NextStep from '#lib/components/athlete/NextStep.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import Segmented from '#lib/components/ui/Segmented.svelte';
 	import { blockStatus } from '#lib/domain/training/calc.ts';
@@ -110,8 +111,12 @@
 	{:else}
 		<div class="panel">
 			<Empty title={view === 'archived' ? 'Nothing is archived.' : 'No current block.'}>
-				{#if view === 'current' && store.isCoach}
-					<button type="button" class="btn" onclick={() => (creating = true)}>Create one</button>
+				{#if view === 'current'}
+					{#if store.isCoach}
+						<button type="button" class="btn" onclick={() => (creating = true)}>Create one</button>
+					{:else}
+						<NextStep />
+					{/if}
 				{/if}
 			</Empty>
 		</div>

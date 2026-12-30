@@ -14,6 +14,7 @@
 	import DayEditor from '#lib/components/program/DayEditor.svelte';
 	import DaySheet from '#lib/components/program/DaySheet.svelte';
 	import Empty from '#lib/components/ui/Empty.svelte';
+	import NextStep from '#lib/components/athlete/NextStep.svelte';
 	import NumberInput from '#lib/components/ui/NumberInput.svelte';
 	import WeekRail from '#lib/components/program/WeekRail.svelte';
 	import { allBlocks, currentBlock } from '#lib/domain/training/program.ts';
@@ -268,6 +269,7 @@
 
 {#if !block || !week}
 	<Empty title={id ? 'That block no longer exists.' : 'No training block yet.'}>
+		{#if !id && !store.isCoach}<NextStep />{/if}
 		<a href="/blocks/overview" class="btn">Block overview</a>
 	</Empty>
 {:else if !wide.current}

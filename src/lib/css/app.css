@@ -204,6 +204,13 @@
 		color: var(--color-ink);
 		font-size: 0.875rem;
 	}
+	/* iOS Safari zooms the page on focus when a field's text is under 16px. Keyed to touch,
+	   not width, so a phone held sideways is covered too. */
+	@media (pointer: coarse) {
+		.input {
+			font-size: 1rem;
+		}
+	}
 	.input:hover {
 		border-color: var(--color-soft);
 	}

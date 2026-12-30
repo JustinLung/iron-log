@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Empty from '#lib/components/ui/Empty.svelte';
+	import NextStep from '#lib/components/athlete/NextStep.svelte';
 	import type { Planned } from '#lib/domain/training/calc.ts';
 	import { formatDayDate } from '#lib/domain/date.ts';
 	import { store } from '#lib/store/db.svelte.ts';
@@ -32,7 +33,11 @@
 	{:else}
 		<li>
 			<Empty title="Nothing scheduled.">
-				<a href="/blocks" class="btn">Open blocks</a>
+				{#if store.isCoach}
+					<a href="/blocks" class="btn">Open blocks</a>
+				{:else}
+					<NextStep />
+				{/if}
 			</Empty>
 		</li>
 	{/each}

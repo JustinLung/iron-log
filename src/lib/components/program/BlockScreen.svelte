@@ -57,8 +57,8 @@
 	const week = $derived(block?.weeks[weekIndex]);
 	const fullDay = $derived(week?.days.find((d) => d.id === page.url.searchParams.get('day')));
 	const dateOf = (weekday: number) => addDays(block!.startDate, weekIndex * 7 + weekday);
-	const remaining = $derived(week?.days.filter((d) => !dayDone(store.db.sessions, d.id)) ?? []);
-	const completed = $derived(week?.days.filter((d) => dayDone(store.db.sessions, d.id)) ?? []);
+	const remaining = $derived(week?.days.filter((d) => !dayDone(store.db.sessions, d)) ?? []);
+	const completed = $derived(week?.days.filter((d) => dayDone(store.db.sessions, d)) ?? []);
 	// One list each for days and weeks, so that finishing one moves it instead of building it anew.
 	const ordered = $derived([...remaining, ...completed]);
 	const isNow = $derived(weekIndex === current);

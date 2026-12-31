@@ -15,7 +15,7 @@
 	let { week, day, date, full, oncheckin }: Props = $props();
 
 	const session = $derived(store.db.sessions.find((s) => s.dayId === day.id));
-	const completed = $derived(dayDone(store.db.sessions, day.id));
+	const completed = $derived(dayDone(store.db.sessions, day));
 	const finished = $derived(plannedDone(day, session));
 	// One dot per question of the check-in, coloured by the answer.
 	const TONE = { good: 'bg-success', ok: 'bg-warning', bad: 'bg-error' };

@@ -1,31 +1,16 @@
 <script lang="ts">
-	import PlateCalculator from '#lib/components/workout/PlateCalculator.svelte';
-	import { fromUnit, toUnit } from '#lib/domain/units.ts';
-	import { shown, unit, volume, weight as formatted } from '#lib/utils/units.ts';
+	import { volume } from '#lib/utils/units.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import Video from '@lucide/svelte/icons/video';
-	import Check from '@lucide/svelte/icons/check';
-	import Trash from '@lucide/svelte/icons/trash-2';
-	import Plus from '@lucide/svelte/icons/plus';
+	import ExerciseCard from '#lib/components/workout/ExerciseCard.svelte';
 	import CheckIn from '#lib/components/workout/CheckIn.svelte';
 	import Confirm from '#lib/components/ui/Confirm.svelte';
 	import Empty from '#lib/components/ui/Empty.svelte';
-	import NumberInput from '#lib/components/ui/NumberInput.svelte';
 	import RestTimer from '#lib/components/workout/RestTimer.svelte';
 	import SessionReadout from '#lib/components/workout/SessionReadout.svelte';
-	import VideoButton from '#lib/components/video/VideoButton.svelte';
-	import VelocityInputs from '#lib/components/workout/VelocityInputs.svelte';
-	import {
-		sessionVolume,
-		suggestLoad,
-		targetLabel,
-		velocityLoss,
-		velocityNotes
-	} from '#lib/domain/training/calc.ts';
+	import { sessionVolume } from '#lib/domain/training/calc.ts';
 	import {
 		addExercise,
 		byAthlete,
@@ -33,7 +18,6 @@
 		fillPlanned,
 		finishSession,
 		hasEntry,
-		originalOf,
 		removeExercise,
 		replacementOf,
 		settle,
@@ -41,14 +25,12 @@
 		swappedOut
 	} from '#lib/domain/training/log.ts';
 	import ExercisePicker from '#lib/components/program/ExercisePicker.svelte';
-	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import { formatClock, formatDate } from '#lib/domain/date.ts';
 	import { newsKey, replyKey, replySignature, signature } from '#lib/domain/coaching/news.ts';
 	import { markSeen } from '#lib/state/seen.svelte.ts';
 	import { readRest, writeRest } from '#lib/state/rest.ts';
-	import { primeSound } from '#lib/utils/sound.ts';
 	import { keepAwake } from '#lib/utils/wake.ts';
-	import { SET_TYPE_LABEL, type LoggedExercise, type LoggedSet } from '#lib/domain/types.ts';
+	import { type LoggedExercise, type LoggedSet } from '#lib/domain/types.ts';
 	import { sessionVideoIds, setVideoIds } from '#lib/domain/video/video.ts';
 	import { store, uid } from '#lib/store/db.svelte.ts';
 
@@ -58,12 +40,6 @@
 	const open = $derived(sets.filter((s) => s.status === 'pending').length);
 	const current = $derived(sets.find((s) => s.status === 'pending')?.id);
 	const running = $derived(session?.status === 'in_progress');
-	const velocity = $derived(store.db.velocityTracking);
-	const columns = $derived(
-		velocity
-			? 'grid-cols-5 md:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))_14rem]'
-			: 'grid-cols-3 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_14rem]'
-	);
 
 	// On a phone only the next set to do is open, with the one just finished or the one tapped.
 	const phone = new MediaQuery('width < 40rem');
@@ -94,11 +70,6 @@
 			set.status = 'pending';
 			// Filled in before it was skipped, so it is done again.
 			settle(set, set.rpe);
-			// That takes the pressed button away, so the focus stays on its row.
-			// The cast: the compiler does not see that settle changes the status.
-			if ((set.status as LoggedSet['status']) === 'done') {
-				document.querySelector<HTMLElement>(`[data-set="${set.id}"]`)?.focus();
-			}
 			return;
 		}
 		set.status = 'skipped';
@@ -183,16 +154,19 @@
 		});
 	}
 
-	async function useTarget(set: LoggedSet, exercise: LoggedExercise, load: number | null) {
+	function useTarget(set: LoggedSet, exercise: LoggedExercise, load: number | null) {
 		fillPlanned(set, load);
 		entered(set, exercise, set.reps);
-		await tick();
-		// The button is gone, so the focus moves to the first field still to fill.
-		document
-			.querySelectorAll<HTMLInputElement>(`[data-set="${set.id}"] input`)
-			.values()
-			.find((input) => !input.value)
-			?.focus();
+	}
+
+	function enter(
+		set: LoggedSet,
+		exercise: LoggedExercise,
+		patch: Partial<Pick<LoggedSet, 'weight' | 'reps' | 'rpe'>>,
+		typed: number | null
+	) {
+		Object.assign(set, patch);
+		entered(set, exercise, typed);
 	}
 
 	let removing = $state<{ set: LoggedSet; exercise: LoggedExercise }>();
@@ -283,19 +257,6 @@
 		await store.uploads.discardWhere((t) => t.kind === 'set' && t.sessionId === id);
 		await store.removeVideos(store.workspace.activeId, videos);
 	}
-
-	/** What was lifted, for a ticked set shown as one line. */
-	const logged = (set: LoggedSet) =>
-		[
-			set.weight === null ? '' : formatted(set.weight),
-			set.reps === null ? '' : `× ${set.reps}`,
-			set.rpe === null ? '' : `@ RPE ${set.rpe}`
-		]
-			.filter(Boolean)
-			.join(' ');
-
-	const gap = (set: LoggedSet) =>
-		set.rpe !== null && set.targetRpe !== null ? set.rpe - set.targetRpe : 0;
 </script>
 
 {#if !session}
@@ -341,306 +302,24 @@
 		<SessionReadout {session} />
 	{:else}
 		{#each session.exercises as exercise (exercise.id)}
-			{const name = $derived(store.exerciseName(exercise.exerciseId))}
-			{const shownSets = $derived(exercise.sets.filter(visible))}
-			{const counted = $derived(countedSets(exercise))}
-			{const complete_ = $derived(
-				counted.length > 0 && counted.every((s) => s.status !== 'pending')
-			)}
-			{const replacement = $derived(replacementOf(session, exercise))}
-			{const original = $derived(originalOf(session, exercise))}
-			{const departures = $derived(
-				[
-					original
-						? `Swapped in for ${store.exerciseName(original.exerciseId)}`
-						: exercise.added && 'Added during this workout',
-					replacement && `Swapped for ${store.exerciseName(replacement.exerciseId)}`
-				]
-					.filter(Boolean)
-					.join('. ')
-			)}
-			{#if !shownSets.length && replacement}
-				<p class="panel border border-line p-3 text-sm text-soft">
-					{name}: swapped for {store.exerciseName(replacement.exerciseId)}
-				</p>
-			{:else if phone.current && !shownSets.some((s) => isOpen(s.id))}
-				<button
-					type="button"
-					class="panel flex min-h-14 cursor-pointer items-center justify-between gap-3 border border-line p-3 text-left"
-					aria-expanded="false"
-					onclick={() => show((shownSets.find((s) => s.status === 'pending') ?? shownSets[0])?.id)}
-				>
-					<span class="min-w-0 text-sm font-medium">{name}</span>
-					<span class="flex shrink-0 items-center gap-2 text-[0.8125rem] text-soft">
-						{#if complete_}<Check size={16} class="text-success" />{/if}
-						{counted.filter((s) => s.status === 'done').length} of {counted.length}
-						<ChevronDown size={16} aria-hidden="true" />
-					</span>
-				</button>
-			{:else}
-				<fieldset class="panel grid min-w-0 gap-3 max-sm:p-3" aria-label={name}>
-					<div class="flex flex-wrap items-baseline justify-between gap-2">
-						<h2 class="flex items-center gap-2">
-							{name}
-							{#if complete_}<span class="flex items-center gap-1 text-sm font-medium text-success">
-									<Check size={16} />Complete
-								</span>{/if}
-						</h2>
-						<p class="text-[0.8125rem] text-soft">
-							Rest {Math.round((exercise.restSec / 60) * 10) / 10} min{exercise.tempo
-								? `, tempo ${exercise.tempo}`
-								: ''}
-						</p>
-					</div>
-					{#if departures}<p class="text-sm text-soft">{departures}</p>{/if}
-					{#if store.exercise(exercise.exerciseId)?.equipment === 'Barbell'}
-						{const next = $derived(exercise.sets.find((s) => s.status === 'pending'))}
-						<PlateCalculator {name} target={next?.weight ?? next?.targetWeight ?? null} />
-					{/if}
-					{#if exercise.coachNotes}<p class="text-sm text-soft">
-							Coach: {exercise.coachNotes}
-						</p>{/if}
-
-					<p class="text-[0.8125rem] text-soft">
-						A set counts once weight, reps and RPE are filled in. Enter 0 {unit()} for bodyweight.
-					</p>
-
-					<!-- Visual column names only; each input already carries its own label. -->
-					<div
-						class={['grid gap-2 px-[calc(0.5rem+1px)] text-[0.8125rem] text-soft', columns]}
-						aria-hidden="true"
-					>
-						<span class="max-md:hidden">Set</span>
-						<span>Weight, {unit()}</span>
-						<span>Reps</span>
-						<span>RPE</span>
-						{#if velocity}<span>Best m/s</span><span>Last m/s</span>{/if}
-					</div>
-
-					<ol class="grid gap-1">
-						{#each shownSets as set, i (set.id)}
-							{#if phone.current && !isOpen(set.id)}
-								<li>
-									<button
-										type="button"
-										class={[
-											'flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-control border px-2 py-1.5 text-left text-[0.8125rem]',
-											set.status === 'skipped'
-												? 'border-dashed border-muted'
-												: 'border-transparent',
-											set.status === 'done' && 'bg-raised'
-										]}
-										aria-expanded="false"
-										onclick={() => show(set.id)}
-									>
-										<span class="min-w-0">
-											<span class="font-medium">{i + 1}. {SET_TYPE_LABEL[set.type]}</span>
-											<span class="text-soft">
-												{set.status === 'done' ? logged(set) : targetLabel(set, velocity, unit())}
-											</span>
-										</span>
-										<span class="flex shrink-0 items-center gap-2 text-soft">
-											{#if set.video}<Video size={16} aria-label="Has a video" />{/if}
-											{#if set.status === 'done'}
-												<Check size={16} class="text-accent" aria-label="Done" />
-											{:else if set.status === 'skipped'}
-												Skipped
-											{:else}
-												<ChevronDown size={16} aria-hidden="true" />
-											{/if}
-										</span>
-									</button>
-								</li>
-							{:else}
-								<li
-									data-set={set.id}
-									onpointerdown={() => running && store.db.settings.restTimerSound && primeSound()}
-									data-current={running && set.id === focus}
-									tabindex="-1"
-									class={[
-										'grid items-start gap-2 rounded-control border p-2',
-										columns,
-										{
-											'border-accent': running && set.id === focus,
-											'border-transparent':
-												set.status !== 'skipped' && !(running && set.id === focus),
-											'bg-raised': set.status === 'done',
-											'border-dashed border-muted': set.status === 'skipped'
-										}
-									]}
-								>
-									{const load = $derived(
-										set.status === 'pending'
-											? suggestLoad(store.db.sessions, exercise.exerciseId, set, {
-													date: session.date,
-													rounding: store.db.settings,
-													skip: session.id
-												})
-											: null
-									)}
-									{const usable = $derived(set.weight ?? set.targetWeight ?? load)}
-									{const useReps = $derived(
-										set.type === 'amrap' ? 0 : (set.reps ?? set.targetReps)
-									)}
-									<div class="max-md:col-span-full">
-										<p class="text-sm md:pt-2.5">
-											<span class="font-medium">{i + 1}. {SET_TYPE_LABEL[set.type]}</span>
-											<span class="text-soft">{targetLabel(set, velocity, unit())}</span>
-											{#if load}<span class="block text-accent">
-													Suggested {formatted(load)}
-												</span>{/if}
-											{#if velocity}
-												{const loss = $derived(velocityLoss(set))}
-												{#if loss !== null}<span class="block">{loss}% velocity loss</span>{/if}
-												{#each velocityNotes(set) as note (note)}
-													<span class="block text-warning">{note}</span>
-												{/each}
-											{/if}
-											{#if Math.abs(gap(set)) >= 1}
-												<span class="block text-warning">
-													{Math.abs(gap(set))} RPE {gap(set) > 0 ? 'harder' : 'easier'} than planned
-												</span>
-											{/if}
-										</p>
-										{#if set.status === 'pending' && usable !== null && (set.weight === null || (set.reps === null && set.type !== 'amrap' && set.targetReps))}
-											<button
-												type="button"
-												class="btn mt-1"
-												onclick={() => useTarget(set, exercise, load)}
-											>
-												Use {formatted(usable)}{useReps ? ` × ${useReps}` : ''}<span
-													class="sr-only"
-												>
-													, set {i + 1} of {name}
-												</span>
-											</button>
-										{/if}
-									</div>
-									<NumberInput
-										label="{name} set {i + 1} weight in {unit()}"
-										placeholder={unit()}
-										value={set.weight === null ? null : shown(set.weight)}
-										min={0}
-										max={toUnit(1000, unit())}
-										oncommit={(v) => {
-											set.weight = v === null ? null : fromUnit(v, unit());
-											entered(set, exercise, v);
-										}}
-									/>
-									<NumberInput
-										label="{name} set {i + 1} reps"
-										placeholder="reps"
-										value={set.reps}
-										min={0}
-										max={100}
-										integer
-										oncommit={(v) => ((set.reps = v), entered(set, exercise, v))}
-									/>
-									<NumberInput
-										label="{name} set {i + 1} actual RPE"
-										placeholder="RPE"
-										value={set.rpe}
-										min={1}
-										max={10}
-										oncommit={(v) => ((set.rpe = v), entered(set, exercise, v))}
-									/>
-									{#if velocity}
-										<VelocityInputs
-											{set}
-											label="{name} set {i + 1}"
-											empty="m/s"
-											onedit={(change) => change(set)}
-										/>
-									{/if}
-									<div class="flex items-center justify-end gap-1 max-md:col-span-full">
-										<span
-											class="mr-auto flex items-center gap-1 text-sm text-soft md:mr-1"
-											role="status"
-										>
-											{#if set.status === 'done'}
-												<Check size={16} class="text-accent" aria-hidden="true" />Done<span
-													class="sr-only"
-												>
-													, set {i + 1} of {name}
-												</span>
-											{/if}
-										</span>
-										<VideoButton
-											holder={set}
-											target={{ kind: 'set', sessionId: session.id, setId: set.id }}
-											comments
-											label="set {i + 1} of {name}"
-										/>
-										{#if set.extra}
-											<button
-												type="button"
-												class="btn btn-ghost btn-icon btn-danger"
-												aria-label="Remove set {i + 1} of {name}"
-												onclick={() => askRemove(set, exercise)}
-											>
-												<Trash size={16} />
-											</button>
-										{/if}
-										<!--
-											Gone from a done set, where one press would wipe what was lifted. It keeps its
-											space, and comes after the video button so that Tab from RPE has a target that stays.
-										-->
-										<button
-											type="button"
-											class={['btn', set.status === 'done' && 'invisible']}
-											aria-pressed={set.status === 'skipped'}
-											onclick={() => skip(set, exercise)}
-										>
-											{set.status === 'skipped' ? 'Unskip' : 'Skip'}<span class="sr-only">
-												, set {i + 1} of {name}
-											</span>
-										</button>
-									</div>
-								</li>
-							{/if}
-						{/each}
-					</ol>
-
-					<div class="flex flex-wrap gap-2">
-						{#if exercise.sets.some((s) => s.status === 'pending')}
-							<ExercisePicker
-								label="Swap {name} for another exercise"
-								text="Swap exercise"
-								icon={ArrowLeftRight}
-								onpick={(id) => goTo(swapExercise(session, exercise, id, uid))}
-							/>
-						{/if}
-						{#if byAthlete(exercise) && !replacement}
-							<button
-								type="button"
-								class={['btn', !exercise.replaces && 'btn-danger']}
-								onclick={() => askDrop(exercise)}
-							>
-								{exercise.replaces ? 'Undo swap' : 'Remove exercise'}<span class="sr-only">
-									, {name}
-								</span>
-							</button>
-						{/if}
-					</div>
-
-					<div class="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
-						<button
-							id="add-{exercise.id}"
-							type="button"
-							class="btn"
-							onclick={() => addSet(exercise)}
-						>
-							<Plus size={16} />Add set
-						</button>
-						<input
-							class="input"
-							aria-label="Notes for {name}"
-							placeholder="Notes for this exercise"
-							bind:value={exercise.notes}
-						/>
-					</div>
-				</fieldset>
-			{/if}
+			<ExerciseCard
+				{session}
+				{exercise}
+				bind:notes={exercise.notes}
+				shownSets={exercise.sets.filter(visible)}
+				phone={phone.current}
+				{isOpen}
+				{focus}
+				{running}
+				onshow={show}
+				onentry={(set, patch, typed) => enter(set, exercise, patch, typed)}
+				onuse={(set, load) => useTarget(set, exercise, load)}
+				onskip={(set) => skip(set, exercise)}
+				onremove={(set) => askRemove(set, exercise)}
+				onadd={() => addSet(exercise)}
+				onswap={(id) => goTo(swapExercise(session, exercise, id, uid))}
+				ondrop={() => askDrop(exercise)}
+			/>
 		{/each}
 
 		<div id="add-exercise" class="grid">

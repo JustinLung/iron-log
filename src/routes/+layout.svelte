@@ -5,7 +5,6 @@
 	import { onMount, type Snippet } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import Bell from '@lucide/svelte/icons/bell';
 	import Menu from '@lucide/svelte/icons/menu';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Play from '@lucide/svelte/icons/play';
@@ -19,15 +18,12 @@
 	import ProfileSetup from '#lib/components/account/ProfileSetup.svelte';
 	import SignIn from '#lib/components/account/SignIn.svelte';
 	import Nav from '#lib/components/layout/Nav.svelte';
+	import Notifications from '#lib/components/layout/Notifications.svelte';
+	import StatusBanners from '#lib/components/layout/StatusBanners.svelte';
 	import PullToRefresh from '#lib/components/layout/PullToRefresh.svelte';
 	import NewPassword from '#lib/components/account/NewPassword.svelte';
 	import ViewSwitcher from '#lib/components/layout/ViewSwitcher.svelte';
-	import { consistency } from '#lib/domain/training/calc.ts';
-	import { addDays, formatDate, today } from '#lib/domain/date.ts';
-	import { athleteNews, coachNews } from '#lib/domain/coaching/news.ts';
-	import type { Conflict } from '#lib/domain/sync/send.ts';
-	import { changeKey, describeHidden } from '#lib/domain/sync/sync.ts';
-	import { markSeen, seenSessions } from '#lib/state/seen.svelte.ts';
+	import { formatDate } from '#lib/domain/date.ts';
 	import { setParam } from '#lib/utils/url.ts';
 	import { pageItems, staggerIn } from '#lib/utils/motion.ts';
 	import { NAV, TABS, initials, isActive } from '#lib/utils/nav.ts';
@@ -40,11 +36,7 @@
 
 	let collapsed = $state(true);
 	let drawer = $state(false);
-	let notices = $state(false);
-	let discarding = $state(false);
 	let main = $state<HTMLElement>();
-	let bell = $state<HTMLButtonElement>();
-	let noticeArea = $state<HTMLElement>();
 	// Derived, so that query changes (tabs, ranges) do not replay the entrance.
 	const path = $derived(page.url.pathname);
 	// Readable by anyone, signed in or not.
@@ -60,7 +52,6 @@
 	});
 	afterNavigate(({ from, to, type }) => {
 		drawer = false;
-		notices = false;
 		// Tabs and filters only change the query, which is no reason to read everything again.
 		// The first load ('enter') has no page to come from: `from.url` is null despite its type.
 		// Reading it would throw, which stops SvelteKit from starting its router.
@@ -112,82 +103,6 @@
 		store.ready ? store.db.sessions.find((s) => s.status === 'in_progress') : undefined
 	);
 
-	/** Everything unopened, including what is too far down to be listed. */
-	// Only a coach's news names an athlete: opening it switches to them.
-	type News = ReturnType<typeof athleteNews>[number] & { athleteId?: string };
-	const news = $derived.by((): News[] => {
-		if (!store.ready) return [];
-		return store.isCoach
-			? coachNews(store.workspace.athletes, seenSessions(), today())
-			: athleteNews(store.workspace.activeId, store.db, seenSessions());
-	});
-
-	const notifications = $derived.by(() => {
-		if (!store.ready) return [];
-		const list: { text: string; href: string; athleteId?: string }[] = news
-			.slice(0, 10)
-			.map((item) => ({
-				text: `${item.text}, ${formatDate(item.date)}`,
-				href: `/sessions/${item.sessionId}`,
-				athleteId: item.athleteId
-			}));
-		if (openSession) {
-			list.push({
-				text: `${openSession.name} is still in progress`,
-				href: `/sessions/${openSession.id}`
-			});
-		}
-		const { missed } = consistency(store.db, addDays(today(), -14), today());
-		if (missed)
-			list.push({ text: `${missed} missed in the last two weeks`, href: '/analytics#consistency' });
-		for (const meet of store.db.competitions) {
-			if (meet.status === 'upcoming' && meet.date >= today()) {
-				list.push({
-					text: `${meet.name} is on ${formatDate(meet.date)}`,
-					href: `/competitions/${meet.id}`
-				});
-			}
-		}
-		return list;
-	});
-
-	const WHAT = {
-		programs: 'Block',
-		sessions: 'Workout',
-		records: 'Record',
-		competitions: 'Meet',
-		custom_exercises: 'Exercise',
-		profile: 'Profile',
-		settings: 'Settings',
-		training_max: 'Training maxes',
-		velocity_tracking: 'Velocity tracking',
-		comments: 'Comment'
-	};
-
-	/** Such as "Workout Primary squat of 26 Dec (Sam)". */
-	function describe({ change }: Conflict) {
-		const { athleteId, table, id, value } = change;
-		const item = JSON.parse(value) as {
-			name?: string;
-			date?: string;
-			blocks?: { name: string }[];
-		};
-		const what = WHAT[table === 'athletes' ? id : table];
-		// A program's own name is never shown, so it goes by the blocks in it.
-		const label = item.blocks?.map((b) => b.name).join(', ') || item.name;
-		const name = table !== 'athletes' && label ? ` ${label}` : '';
-		const date = item.date ? ` of ${formatDate(item.date)}` : '';
-		const who = store.workspace.athletes.find((a) => a.id === athleteId)?.log.athlete.name;
-		return `${what}${name}${date}${store.isCoach && who ? ` (${who})` : ''}`;
-	}
-
-	/** Reminders stay: they go when what they are about does. */
-	function markAllRead() {
-		markSeen(Object.fromEntries(news.map((item) => [item.key, item.signature])));
-		// The button goes with the news, which would drop focus to the top of the page.
-		bell?.focus();
-	}
-
 	function quickStart() {
 		if (openSession) goto(`/sessions/${openSession.id}`);
 		else if (store.next && !store.isCoach) startWorkout(store.next.dayId);
@@ -197,14 +112,6 @@
 
 <!-- A modal drawer left open past the lg breakpoint would keep the desktop page inert. -->
 <svelte:window
-	onkeydown={(event) => {
-		if (event.key !== 'Escape' || !notices) return;
-		notices = false;
-		bell?.focus();
-	}}
-	onpointerdown={(event) => {
-		if (notices && !noticeArea?.contains(event.target as Node)) notices = false;
-	}}
 	onfocus={() => store.refresh()}
 	ononline={() => (store.refresh({ force: true }), store.uploads.run())}
 	onresize={() => matchMedia('(min-width: 64rem)').matches && (drawer = false)}
@@ -225,44 +132,13 @@
 	>
 </svelte:head>
 
-{#snippet unreadable()}
-	{#if store.account?.role === 'coach' && store.unreadable.length}
-		<p role="alert" class="bg-raised px-6 py-2 text-sm text-error">
-			Could not load {store.unreadable.join(', ')}: the saved profile is invalid. Nothing was
-			changed.
-		</p>
-	{/if}
-{/snippet}
-
-{#snippet invited()}
-	{#if store.invitation}
-		<div class="flex flex-wrap items-center gap-3 bg-raised px-6 py-2 text-sm">
-			<p>
-				Connect to <strong>{store.invitation.coach}</strong>? They will see your training log and
-				videos, and can write your training blocks.
-			</p>
-			<button type="button" class="btn btn-primary" onclick={() => store.acceptInvite()}>
-				Connect
-			</button>
-			<button type="button" class="btn" onclick={() => store.declineInvite()}> No thanks </button>
-		</div>
-	{/if}
-	{#if store.notice}
-		<div class="flex flex-wrap items-center gap-3 bg-raised px-6 py-2 text-sm">
-			<p role="status">{store.notice}</p>
-			<button type="button" class="btn" onclick={() => (store.notice = '')}> Dismiss </button>
-		</div>
-	{/if}
-{/snippet}
-
 {#if !store.ready && privacy}
 	<main class="grid justify-items-center p-4 sm:p-6">
 		{@render children()}
 	</main>
 {:else if !store.ready}
 	<div class="grid min-h-svh content-center justify-items-center gap-3 p-6 text-center">
-		{@render unreadable()}
-		{@render invited()}
+		<StatusBanners />
 		{#if store.gate === 'sign-in'}
 			<SignIn />
 		{:else if store.gate === 'new-password'}
@@ -375,56 +251,7 @@
 						</p>
 					{/if}
 				</div>
-				<div
-					bind:this={noticeArea}
-					class="relative"
-					onfocusout={(event) => {
-						// No target when a pressed button is removed, which is not leaving the panel.
-						const next = event.relatedTarget as Node | null;
-						if (next && !event.currentTarget.contains(next)) notices = false;
-					}}
-				>
-					<button
-						bind:this={bell}
-						type="button"
-						class="btn btn-ghost btn-icon"
-						aria-expanded={notices}
-						aria-label="Notifications, {notifications.length}"
-						onclick={() => (notices = !notices)}
-					>
-						<Bell size={18} />
-						{#if notifications.length}
-							<span class="-mt-3 -ml-2 text-xs text-ink">{notifications.length}</span>
-						{/if}
-					</button>
-					{#if notices}
-						<div
-							class="absolute right-0 mt-2 max-h-[70svh] w-72 max-w-[80vw] overflow-y-auto rounded-panel border border-line bg-raised p-1.5 text-sm max-sm:-right-24"
-						>
-							{#if news.length}
-								<div class="flex justify-end border-b border-line pb-1.5">
-									<button type="button" class="btn" onclick={markAllRead}> Mark all read </button>
-								</div>
-							{/if}
-							<ul>
-								<!-- Two sessions can share a name and date, and one session can have two notices. -->
-								{#each notifications as notice (`${notice.athleteId} ${notice.href} ${notice.text}`)}
-									<li>
-										<a
-											href={notice.href}
-											class="block rounded-control p-2.5 hover:bg-card"
-											onclick={() => notice.athleteId && store.select(notice.athleteId)}
-										>
-											{notice.text}
-										</a>
-									</li>
-								{:else}
-									<li class="p-2.5 text-soft">Nothing needs your attention.</li>
-								{/each}
-							</ul>
-						</div>
-					{/if}
-				</div>
+				<Notifications />
 				<a href="/profile" class="btn btn-ghost btn-icon max-sm:hidden" aria-label="Profile">
 					<span class="grid size-7 place-items-center rounded-full bg-raised text-xs">
 						{initials(store.db.athlete.name)}
@@ -446,73 +273,7 @@
 
 			<ViewSwitcher />
 
-			{@render unreadable()}
-			{@render invited()}
-
-			{#if store.hidden.length}
-				<div role="alert" class="bg-raised px-6 py-2 text-sm text-warning">
-					{#each store.hidden as entry (entry.athleteId)}
-						<p>
-							{store.isCoach ? `${entry.name}: ` : ''}{describeHidden(entry.counts)} cannot be shown or
-							exported because the saved data is invalid. Nothing was deleted.
-						</p>
-					{/each}
-				</div>
-			{/if}
-
-			{#if store.offline}
-				<p role="status" class="bg-raised px-6 py-2 text-sm text-warning">
-					Not connected. This is what this device last loaded. Changes are sent once it connects.
-				</p>
-			{/if}
-
-			{#if store.conflicts.length}
-				<ul class="grid gap-2 bg-raised px-6 py-2 text-sm" aria-label="Edited elsewhere">
-					{#each store.conflicts as conflict (changeKey(conflict.change))}
-						<li class="flex flex-wrap items-center gap-2">
-							<p role="alert" class="text-warning">
-								{describe(conflict)} was also changed elsewhere, in the same place.
-							</p>
-							<button type="button" class="btn" onclick={() => store.keepMine(conflict)}>
-								Keep mine
-							</button>
-							<button type="button" class="btn" onclick={() => store.useTheirs(conflict)}>
-								Use theirs
-							</button>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-
-			{#if store.uploads.list.length}
-				{const failed = $derived(store.uploads.list.filter((u) => u.problem))}
-				{const waiting = $derived(store.uploads.list.length - failed.length)}
-				<div class="grid gap-2 bg-raised px-6 py-2 text-sm">
-					{#if waiting}
-						<p role="status" class="text-soft">
-							{waiting === 1 ? '1 video is' : `${waiting} videos are`} waiting to upload. Kept on this
-							device.
-						</p>
-					{/if}
-					{#each failed as upload (upload.id)}
-						<div class="flex flex-wrap items-center gap-3">
-							<p role="alert" class="text-error">{upload.video.name}: {upload.problem}</p>
-							<button type="button" class="btn" onclick={() => store.uploads.discard(upload.id)}>
-								Discard<span class="sr-only">&nbsp;{upload.video.name}</span>
-							</button>
-						</div>
-					{/each}
-				</div>
-			{/if}
-
-			{#if store.error}
-				<div class="flex flex-wrap items-center gap-3 bg-raised px-6 py-2 text-sm">
-					<p role="alert" class="text-error">{store.error}</p>
-					{#if store.refused.length}
-						<button type="button" class="btn" onclick={() => (discarding = true)}>Discard</button>
-					{/if}
-				</div>
-			{/if}
+			<StatusBanners />
 
 			<main
 				bind:this={main}
@@ -547,15 +308,6 @@
 			</nav>
 		</div>
 	</div>
-
-	<Confirm
-		bind:open={discarding}
-		title="Discard what the server refused?"
-		body="Those changes are removed from this device and the saved version comes back. This cannot be undone."
-		action="Discard"
-		danger
-		onconfirm={() => store.discardRefused()}
-	/>
 
 	<Confirm
 		bind:open={offDay.open}

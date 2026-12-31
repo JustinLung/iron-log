@@ -6,6 +6,7 @@ import {
 	swapExercise,
 	swappedOut,
 	currentWeek,
+	weekProgress,
 	fillPlanned,
 	finishSession,
 	isSkipped,
@@ -128,6 +129,28 @@ test('finishing skips what is left and records how long it took', () => {
 	finishSession(session, 1000 + 45 * 60000);
 	assert.equal(session.exercises[0].sets[0].status, 'skipped');
 	assert.deepEqual([session.status, session.durationMin], ['completed', 45]);
+});
+
+test('a day counts for its week once no planned set is left to do, finished or not', () => {
+	const planned = day('comp-squat', 100, null);
+	planned.exercises.push({ ...planned.exercises[0], id: 'other' });
+	const week = { id: 'week', days: [planned] };
+	const session: Session = {
+		...logged(planned.id, '2026-03-23', 'in_progress'),
+		exercises: prescribe(planned, exerciseLibrary, athlete, { roundTo: 2.5 })
+	};
+	const [first, second] = session.exercises.map((e) => e.sets[0]);
+	const done = () => weekProgress([session], week).done;
+
+	first.status = 'done';
+	assert.equal(done(), 0);
+	second.status = 'skipped';
+	assert.equal(done(), 1);
+	// Skipping everything is only a finished day once the workout is finished.
+	first.status = 'skipped';
+	assert.equal(done(), 0);
+	session.status = 'completed';
+	assert.equal(done(), 1);
 });
 
 test('a session loads with or without a check-in', () => {

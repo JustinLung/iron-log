@@ -198,8 +198,24 @@ export function removeExercise(session: Session, exercise: LoggedExercise) {
 	}
 }
 
-export const dayDone = (sessions: Session[], dayId: string) =>
-	sessions.some((s) => s.dayId === dayId && s.status === 'completed');
+/**
+ * A day is done once its workout is finished, or once no planned set is left to do and at least one
+ * was done: ticking off or skipping the last one is enough, without "Finish day".
+ */
+export function dayDone(sessions: Session[], day: Day) {
+	return sessions.some((session) => {
+		if (session.dayId !== day.id) return false;
+		if (session.status === 'completed') return true;
+		const sets = session.exercises.flatMap((e) => e.sets);
+		return (
+			day.exercises.every((planned) =>
+				session.exercises.some((e) => e.id === `log-${planned.id}`)
+			) &&
+			sets.every((set) => set.status !== 'pending') &&
+			sets.some((set) => set.status === 'done')
+		);
+	});
+}
 
 /** Finished once no set is left to do: done if any was, else skipped. */
 export function exerciseResult(sets: LoggedSet[] | undefined) {
@@ -226,7 +242,7 @@ export function plannedDone(day: Day, session: Session | undefined) {
 
 /** How many of a week's days are done. A week with no days is never complete. */
 export function weekProgress(sessions: Session[], { days }: Week) {
-	const done = days.filter((d) => dayDone(sessions, d.id)).length;
+	const done = days.filter((d) => dayDone(sessions, d)).length;
 	return { done, total: days.length, complete: !!days.length && done === days.length };
 }
 

@@ -31,6 +31,7 @@ Expo only. No `linear`, `power*`, `back`, `bounce` or `elastic`.
 - Do not replay the entrance on data changes, filters, tabs or saving a set.
 - Switching a segmented control slides its accent bar to the new option (200 ms, `expo.inOut`).
   Lists it swaps fade back in from 6 px below (0.25 s, `expo.out`, `swapIn`), with no stagger.
+- Pull to refresh: the spinner follows the finger, then settles or leaves in 200 ms.
 - Charts are the exception: they redraw, staggered, whenever their data changes.
 - Animate `transform` and `opacity` only, and clear inline styles afterwards so sticky
   elements keep working. One exception: the desktop sidebar transitions its width (200 ms,

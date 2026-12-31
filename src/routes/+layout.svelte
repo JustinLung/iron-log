@@ -19,6 +19,7 @@
 	import ProfileSetup from '#lib/components/account/ProfileSetup.svelte';
 	import SignIn from '#lib/components/account/SignIn.svelte';
 	import Nav from '#lib/components/layout/Nav.svelte';
+	import PullToRefresh from '#lib/components/layout/PullToRefresh.svelte';
 	import NewPassword from '#lib/components/account/NewPassword.svelte';
 	import ViewSwitcher from '#lib/components/layout/ViewSwitcher.svelte';
 	import { consistency } from '#lib/domain/training/calc.ts';
@@ -437,6 +438,11 @@
 					</button>
 				{/if}
 			</header>
+
+			<!-- Without an account the log is only in this browser, so there is nothing to fetch. -->
+			{#if store.remote}
+				<PullToRefresh onrefresh={() => store.refresh({ force: true })} />
+			{/if}
 
 			<ViewSwitcher />
 

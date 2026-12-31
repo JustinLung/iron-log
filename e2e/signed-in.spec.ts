@@ -717,3 +717,68 @@ test('a connected athlete with nothing planned is told to wait', async ({ page, 
 	await signIn(page, '/blocks');
 	await expect(page.getByText('You are connected to your coach.')).toBeVisible();
 });
+
+/** A finger dragged down the page, as the browser itself would report it. */
+async function dragDown(page: Page, by = 250) {
+	const cdp = await page.context().newCDPSession(page);
+	const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+		cdp.send('Input.dispatchTouchEvent', {
+			type,
+			touchPoints: y === undefined ? [] : [{ x: 200, y }]
+		});
+	await touch('touchStart', 200);
+	for (let step = 1; step <= 10; step++) await touch('touchMove', 200 + (by * step) / 10);
+	await touch('touchEnd');
+}
+
+test.describe('pulling down on a phone', () => {
+	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+	test('brings in what was changed elsewhere', async ({ page, context }) => {
+		const fake = fakeSupabase();
+		fake.add('programs', programForToday());
+		await fake.attach(context);
+		await signIn(page, '/blocks');
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+		// As the coach would, from another device.
+		const added = structuredClone(programForToday());
+		added.blocks[0].name = 'Peaking block';
+		Object.assign(fake.rows('programs')[0], { data: added, revision: 1000 });
+		await expect(page.getByText('Peaking block')).toHaveCount(0);
+
+		// Too short a pull reads nothing.
+		await dragDown(page, 60);
+		await page.waitForTimeout(800);
+		await expect(page.getByText('Peaking block')).toHaveCount(0);
+
+		await dragDown(page);
+		await expect(page.getByText('Peaking block').first()).toBeVisible();
+	});
+
+	test('works on the other pages too', async ({ page, context }) => {
+		const fake = fakeSupabase();
+		await fake.attach(context);
+		await signIn(page, '/records');
+		await expect(page.getByRole('button', { name: 'Add record' })).toBeVisible();
+		// A copy: the fake hands out the object itself, which a test may then change.
+		fake.add('records', { ...record, weight: 135 });
+		await expect(page.getByText('135 kg')).toHaveCount(0);
+		await dragDown(page);
+		await expect(page.getByText('135 kg').first()).toBeVisible();
+	});
+
+	test('says so when nothing can be reached', async ({ page, context }) => {
+		const fake = fakeSupabase();
+		fake.add('programs', programForToday());
+		await fake.attach(context);
+		await signIn(page, '/blocks');
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		await context.route('http://supabase.test/**', (route) => route.abort('internetdisconnected'));
+		await dragDown(page);
+		await expect(page.getByText('Could not refresh. Check your connection.')).toBeVisible({
+			// A failed read is retried, with a growing wait, before it is given up.
+			timeout: 15_000
+		});
+	});
+});

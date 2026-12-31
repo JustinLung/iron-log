@@ -260,6 +260,30 @@ test('a read soon after another is skipped', async () => {
 	assert.equal(world.reads, 3);
 });
 
+test('a refresh says how it ended, and a second one shares it', async () => {
+	const store = await open();
+	const both = [store.refresh({ force: true }), store.refresh({ force: true })];
+	assert.deepEqual(await Promise.all(both), ['read', 'read']);
+	// Opening was the first.
+	assert.equal(world.reads, 2);
+
+	world.online = false;
+	assert.equal(await store.refresh({ force: true }), 'failed');
+});
+
+test('a refresh during a full read waits for that one', async () => {
+	await open();
+	world.edit(RECORD, (r) => (r.weight = 110));
+	const store = await fresh();
+	const loaded = store.loadRemote();
+	await Promise.resolve();
+	await Promise.resolve();
+	assert.equal(store.ready, true);
+	assert.equal(await store.refresh({ force: true }), 'read');
+	assert.equal(store.db.records[0].weight, 110);
+	await loaded;
+});
+
 test('athletes that have gone are not brought back by the copy', async () => {
 	await open();
 	world.cells.clear();

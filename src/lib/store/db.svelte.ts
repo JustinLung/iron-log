@@ -71,6 +71,9 @@ export type Gate = 'loading' | 'sign-in' | 'new-password' | 'set-up' | 'no-athle
 
 export type { Invitation } from './invites.svelte';
 
+/** How a refresh ended: `busy` gave way to something being done here, `failed` got no answer. */
+export type Refreshed = 'read' | 'busy' | 'failed';
+
 /**
  * Components only talk to this class. With a Supabase project configured the log lives there;
  * without one it is the local prototype in this browser.
@@ -111,10 +114,11 @@ class Store {
 	offline = $state(false);
 	/** True while what is shown is the copy on this device, not yet read from the database. */
 	private stale = false;
-	private loading = false;
+	/** The full read under way, if any. */
+	private loading: Promise<Refreshed> | undefined;
 	/** When the database was last read. */
 	private readAt = -Infinity;
-	private refreshing = false;
+	private refreshing: Promise<Refreshed> | undefined;
 	/** Athletes left out of the last read because their saved profile is invalid. */
 	unreadable = $state.raw<string[]>([]);
 	/** Saved rows left out of the logs because they are invalid. */
@@ -204,8 +208,15 @@ class Store {
 	}
 
 	/** Reads everything again, after first sending what has not been sent. */
-	async loadRemote() {
-		this.loading = true;
+	loadRemote(): Promise<Refreshed> {
+		const read: Promise<Refreshed> = this.readEverything().finally(() => {
+			// A later call may have taken its place.
+			if (this.loading === read) this.loading = undefined;
+		});
+		return (this.loading = read);
+	}
+
+	private async readEverything(): Promise<Refreshed> {
 		this.invites.take();
 		let slow: ReturnType<typeof setTimeout> | undefined;
 		try {
@@ -226,16 +237,19 @@ class Store {
 			if (account && this.account && account.id !== this.account.id) {
 				// Or the reload would open with their copy again.
 				await removeCopy();
-				return void location.assign('/');
+				location.assign('/');
+				return 'read';
 			}
 			this.account = account;
 			if (!account) {
 				this.stale = this.offline = false;
 				void removeCopy();
-				return void (this.gate = 'sign-in');
+				this.gate = 'sign-in';
+				return 'read';
 			}
 			if (new URLSearchParams(location.search).has('reset')) {
-				return void (this.gate = 'new-password');
+				this.gate = 'new-password';
+				return 'read';
 			}
 			await this.invites.offer(account, async () =>
 				(await athleteRows).some((row) => row.profile_id === account.id)
@@ -245,7 +259,8 @@ class Store {
 			// The next `refresh` reads again.
 			if (this.stale && (sent !== this.sync.sent || this.busy())) {
 				this.offline = false;
-				return void this.syncSeen();
+				void this.syncSeen();
+				return 'busy';
 			}
 			this.stale = this.offline = false;
 			this.unreadable = unreadable;
@@ -258,10 +273,10 @@ class Store {
 				if (unreadable.length && account.role === 'athlete') {
 					this.gate = 'loading';
 					this.error = 'Your saved profile is invalid, so your log could not be loaded.';
-					return;
+					return 'read';
 				}
 				this.gate = account.role === 'coach' ? 'no-athletes' : 'set-up';
-				return;
+				return 'read';
 			}
 			const chosen = this.workspace?.activeId ?? localStorage.getItem(ACTIVE);
 			this.readAt = Date.now();
@@ -270,16 +285,17 @@ class Store {
 			void this.syncSeen();
 			void this.sendVideos();
 			void this.checkCoached();
+			return 'read';
 		} catch (error) {
 			// A code means the database answered; without one it was not reached.
 			if (!(error as { code?: string }).code) {
 				if (this.stale) this.offline = true;
-				if (this.ready ? this.offline : await this.loadCache()) return;
+				if (this.ready ? this.offline : await this.loadCache()) return 'failed';
 			}
 			this.error = 'Your training log could not be loaded. Check your connection.';
+			return 'failed';
 		} finally {
 			clearTimeout(slow);
-			this.loading = false;
 		}
 	}
 
@@ -336,39 +352,49 @@ class Store {
 
 	/**
 	 * Picks up what the other side has logged or written since the last read. It gives way to
-	 * anything being edited here, and the next call tries again.
+	 * anything being edited here, and the next call tries again. A call made while a read is under
+	 * way gets the outcome of that one.
 	 */
-	async refresh({ force = false } = {}) {
-		if (!this.remote || !this.ready || !this.account || this.refreshing || this.loading) return;
-		if (!force && !this.stale && !this.offline && Date.now() - this.readAt < FRESH_MS) return;
-		if (this.busy()) return;
-		this.refreshing = true;
+	async refresh({ force = false } = {}): Promise<Refreshed> {
+		if (this.refreshing) return this.refreshing;
+		if (!this.remote || !this.ready || !this.account) return 'busy';
+		if (this.loading) return this.loading;
+		if (!force && !this.stale && !this.offline && Date.now() - this.readAt < FRESH_MS) {
+			return 'read';
+		}
+		if (this.busy()) return 'busy';
+		this.refreshing = this.readAgain(this.account).finally(() => (this.refreshing = undefined));
+		return this.refreshing;
+	}
+
+	private async readAgain(account: Account): Promise<Refreshed> {
 		try {
 			const sent = this.sync.sent;
-			const { athletes, unreadable, hidden } = await readAthletes(this.account);
-			if (sent !== this.sync.sent || this.busy()) return;
+			const { athletes, unreadable, hidden } = await readAthletes(account);
+			if (sent !== this.sync.sent || this.busy()) return 'busy';
 			void this.syncSeen();
 			this.stale = this.offline = false;
 			this.readAt = Date.now();
 			// Only someone with a profile has a log to be reading.
-			await this.invites.offer(this.account, async () => athletes.length > 0);
-			if (sent !== this.sync.sent || this.busy()) return;
+			await this.invites.offer(account, async () => athletes.length > 0);
+			if (sent !== this.sync.sent || this.busy()) return 'busy';
 			this.unreadable = unreadable;
 			const warningChanged = JSON.stringify(hidden) !== JSON.stringify(this.hidden);
 			this.hidden = hidden;
 			// Losing the last athlete changes which screen is shown.
-			if (!athletes.length) return void (await this.loadRemote());
+			if (!athletes.length) return await this.loadRemote();
 			const fresh = snapshot(athletes);
 			void this.sendVideos();
 			void this.checkCoached();
 			if (!this.sync.pending().length) this.error = '';
 			// A new invalid row changes nothing shown, but the copy has to carry its warning.
-			if (!changes(this.sync.saved, fresh).length) return void (warningChanged && this.keepCache());
-			this.adopt(this.workspace.role, this.workspace.activeId, athletes, fresh);
+			if (changes(this.sync.saved, fresh).length) {
+				this.adopt(this.workspace.role, this.workspace.activeId, athletes, fresh);
+			} else if (warningChanged) this.keepCache();
+			return 'read';
 		} catch {
 			// What is on screen stays usable; the next call tries again.
-		} finally {
-			this.refreshing = false;
+			return 'failed';
 		}
 	}
 

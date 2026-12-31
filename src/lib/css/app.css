@@ -47,6 +47,8 @@
 		overflow-x: clip;
 		background: var(--color-paper);
 		color: var(--color-ink);
+		/* Android's own pull would reload the whole app over ours (PullToRefresh.svelte). */
+		overscroll-behavior-y: contain;
 	}
 
 	/* viewport-fit=cover draws under a landscape notch too. */
